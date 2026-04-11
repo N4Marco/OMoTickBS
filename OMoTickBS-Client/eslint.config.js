@@ -31,7 +31,8 @@ export default defineConfig([
           trailingComma: 'none', // không thêm , ở cuối phần tử trong danh sách
           endOfLine: 'auto'      // tự động xử lý kết thúc dòng theo hệ điều hành (Windows, Unix, etc.)
         }
-      ]
+      ],
+      'react-refresh/only-export-components': 'off',
     }
   }
 ])

@@ -15,30 +15,66 @@ services:
       timeout: 5s
       retries: 10
 
+  redis:
+    image: redis:7-alpine
+    container_name: omotickbs_redis
+    restart: unless-stopped
+    ports:
+      - '${REDIS_PORT}:6379'
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: omotickbs_rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    ports:
+      - '${RABBITMQ_PORT}:5672'
+      - '15672:15672'
+    healthcheck:
+      test: ['CMD-SHELL', 'rabbitmq-diagnostics', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
   server:
     build:
-      context: ./server
+      context: ./OMoTickBS-Server
       dockerfile: Dockerfile
     container_name: omotickbs_server
     restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
     environment:
-      NODE_ENV: ${NODE_ENV}
-      SERVER_PORT: 3000
-      CLIENT_URL: ${CLIENT_URL}
+      SERVER_PORT: 8080
       DB_HOST: postgres
       DB_PORT: 5432
       DB_NAME: ${DB_NAME}
       DB_USER: ${DB_USER}
       DB_PASSWORD: ${DB_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
     ports:
-      - '${SERVER_PORT}:3000'
+      - '${SERVER_PORT}:8080'
 
   client:
     build:
-      context: ./client
+      context: ./OMoTickBS-Client
       dockerfile: Dockerfile
       args:
         # Truyền biến vào lúc build để dùng ngay trong code thông qua import.meta.env
@@ -52,7 +88,4 @@ services:
       - '${CLIENT_PORT}:80'
     # Cho hot reload, mount toàn bộ thư mục client vào container
     volumes:
-      - ./client:/app
-
-# Không sử dụng /uploads mà sử dụng Cloudinary, nhưng hiện tại chưa có tính năng upload
-#   nên tạm thời để trống
+      - ./OMoTickBS-Client:/app

@@ -26,4 +26,17 @@ dist-ssr
 .github/*
 !.github/workflows/
 
+# ─── Environment secrets ──────────────────────────────────────
 .env
+!.env.dev.example
+!.env.prod.example
+
+# ─── Java / Maven ─────────────────────────────────────────────
+target/
+*.class
+*.iml
+
+# ─── Spring Boot secrets ──────────────────────────────────────
+*.pem
+OMoTickBS-Server/src/main/resources/keys/
+OMoTickBS-Server/src/main/resources/firebase-service-account.json

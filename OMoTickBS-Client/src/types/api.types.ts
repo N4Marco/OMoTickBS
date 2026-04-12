@@ -1,8 +1,12 @@
+export interface ApiResponseError {
+  code: string
+  message: string
+}
+
 export interface ApiResponse<T> {
   success: boolean
   data: T | null
-  errorCode?: string
-  message?: string
+  error?: ApiResponseError
 }
 
 export interface PaginatedResponse<T> {

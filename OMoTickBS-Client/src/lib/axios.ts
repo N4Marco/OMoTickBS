@@ -30,8 +30,7 @@ interface QueuedRequest {
 
 /** Lỗi API có gắn thêm thông điệp hiển thị cho người dùng */
 export interface ApiError extends AxiosError<{
-  errorCode?: string
-  message?: string
+  error?: { code?: string; message?: string }
 }> {
   userMessage: string
 }
@@ -133,10 +132,12 @@ apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
  */
 apiClient.interceptors.response.use(
   (res) => res,
-  async (error: AxiosError<{ errorCode?: string; message?: string }>) => {
+  async (
+    error: AxiosError<{ error?: { code?: string; message?: string } }>
+  ) => {
     const originalRequest = error.config as RetryableRequestConfig | undefined
     const status = error.response?.status
-    const errorCode = error.response?.data?.errorCode
+    const errorCode = error.response?.data?.error?.code
 
     if (status === 401 && originalRequest && !originalRequest._retry) {
       // Tránh vòng lặp vô hạn nếu chính /auth/refresh trả 401
@@ -189,11 +190,12 @@ apiClient.interceptors.response.use(
  * Gắn userMessage tiếng Việt vào AxiosError để component UI hiển thị.
  */
 function buildApiError(
-  error: AxiosError<{ errorCode?: string; message?: string }>,
+  error: AxiosError<{ error?: { code?: string; message?: string } }>,
   errorCode: string | undefined
 ): ApiError {
   const userMessage = errorCode
     ? getErrorMessage(errorCode)
-    : (error.response?.data?.message ?? 'Đã xảy ra lỗi. Vui lòng thử lại.')
+    : (error.response?.data.error?.message ??
+      'Đã xảy ra lỗi. Vui lòng thử lại.')
   return Object.assign(error, { userMessage }) as ApiError
 }

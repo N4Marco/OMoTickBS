@@ -87,7 +87,7 @@
 | **Payment — VNPay** | VNPay SDK | v2 | Primary gateway |
 | **Payment — MoMo** | MoMo API | v3 | |
 | **Payment — ZaloPay** | ZaloPay API | v2 | |
-| **Authentication** | JWT (jjwt) | 0.12.x | Stateless, RS256 |
+| **Authentication** | JWT (jjwt) | 0.12.x | Stateless, HS256 (HMAC-SHA256) |
 | **API Docs** | SpringDoc OpenAPI | v3 | Swagger UI tự động |
 | **Containerization** | Docker + Docker Compose | — | Dev + Prod |
 | **CI/CD** | GitHub Actions | — | |
@@ -103,7 +103,7 @@ Client                    API Server                    Redis
   │                           │                            │
   │── POST /auth/login ──────►│                            │
   │                           │ Verify password hash       │
-  │                           │ Generate: access_token (15min, RS256)
+  │                           │ Generate: access_token (15min, HS256)
   │                           │           refresh_token (7 days)
   │◄── {access_token, ────────│                            │
   │     refresh_token}        │                            │

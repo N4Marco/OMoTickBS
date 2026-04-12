@@ -62,11 +62,11 @@ RABBITMQ_PORT=5672
 RABBITMQ_USERNAME=guest
 RABBITMQ_PASSWORD=guest
 
-# ─── JWT (RS256) ───────────────────────────────────────
-# Đặt private key trong resources/keys/private.pem
-# Public key trong resources/keys/public.pem
-JWT_EXPIRATION_MS=86400000
-JWT_REFRESH_EXPIRATION_MS=2592000000
+# ─── JWT (HS256) ───────────────────────────────────────
+# Generate secret: openssl rand -base64 32
+JWT_ACCESS_TOKEN_SECRET=<base64-encoded-min-32-bytes>
+JWT_ACCESS_EXPIRATION_MS=900000
+JWT_REFRESH_EXPIRATION_MS=604800000
 
 # ─── Cloudinary ────────────────────────────────────────
 CLOUDINARY_CLOUD_NAME=your_cloud_name
@@ -190,18 +190,15 @@ docker exec -it omotickbs-postgres psql -U omotickbs_user -d omotickbs
 
 ---
 
-## 8. Generate JWT RS256 Keys
+## 8. Generate JWT HS256 Secret
 
 ```bash
-# Tạo private key
-openssl genrsa -out OMoTickBS-Server/src/main/resources/keys/private.pem 2048
-
-# Tạo public key từ private key
-openssl rsa -in OMoTickBS-Server/src/main/resources/keys/private.pem \
-  -pubout -out OMoTickBS-Server/src/main/resources/keys/public.pem
+# Tạo secret ngẫu nhiên (Base64, 32 bytes)
+openssl rand -base64 32
+# Sao chép output vào JWT_ACCESS_TOKEN_SECRET trong .env
 ```
 
-> **Không commit** file `private.pem` lên Git. File đã được thêm vào `.gitignore`.
+> **Không commit** file `.env` lên Git. File đã được thêm vào `.gitignore`.
 
 ---
 

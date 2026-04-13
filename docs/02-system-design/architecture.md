@@ -75,7 +75,7 @@
 | **UI Library** | Ant Design | v6 | Component library |
 | **Styling** | Tailwind CSS | v4 | Utility-first |
 | **Form Validation** | Zod + React Hook Form | latest | Schema-driven |
-| **Backend** | Spring Boot | 3.x (Java 21) | Modular Monolith |
+| **Backend** | Spring Boot | 4.x (Java 21) | Modular Monolith |
 | **ORM** | Spring Data JPA + Hibernate | — | |
 | **DB Migration** | Flyway | latest | Version-controlled SQL |
 | **Primary DB** | PostgreSQL | 16 | Main data store |

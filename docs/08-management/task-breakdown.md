@@ -33,7 +33,7 @@
 | ID | Task | UC/BL Ref | Priority | Dependency |
 |---|---|---|---|---|
 | BE-011 | Flyway V1: RBAC tables (roles, permissions, user_roles) | - | P0 | BE-002 |
-| BE-012 | Flyway V2: users table + seed Super Admin | - | P0 | BE-011 |
+| BE-012 | Flyway V2: users table + user_role_scopes table + DataSeeder (CommandLineRunner, SETUP_ADMIN_EMAIL/PASSWORD) | - | P0 | BE-011 |
 | BE-013 | Implement JWT HS256 (HMAC secret) + JwtUtil| - | P0 | BE-001 |
 | BE-014 | JwtAuthFilter (request filter) | - | P0 | BE-013 |
 | BE-015 | POST /auth/register — Member registration | UC-043 | P0 | BE-014 |

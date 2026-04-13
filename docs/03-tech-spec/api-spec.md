@@ -1,6 +1,7 @@
 # API Specification — OMoTickBS
 
 > Base URL: `/api/v1`  
+> **Cách implement:** `server.servlet.context-path=/api/v1` trong `application.properties`. Controllers chỉ khai báo path ngắn (ví dụ: `@RequestMapping("auth")`), không lặp lại prefix.  
 > Tất cả endpoints trả về JSON với format chuẩn:
 > ```json
 > { "success": true, "data": {...}, "message": "OK" }

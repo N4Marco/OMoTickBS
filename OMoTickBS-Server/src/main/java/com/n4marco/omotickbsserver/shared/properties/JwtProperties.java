@@ -6,7 +6,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
 /**
- * Bind cấu hình {@code jwt.*} từ application.yml.
+ * Bind cấu hình {@code jwt.*} từ application.properties.
  */
 @Getter
 @Setter

@@ -1,6 +1,8 @@
 
 -- ============================================================================== 
--- V2: bảng users, user_role_scopes + seed Super Admin 
+-- V2: bảng users, user_role_scopes 
+-- Lưu ý: Tài khoản Super Admin được tạo lúc khởi động qua DataSeeder (CommandLineRunner),
+--        không seed trong migration. Xem SETUP_ADMIN_EMAIL / SETUP_ADMIN_PASSWORD ở .env.
 -- ============================================================================== 
 
 -- ─── Bảng người dùng (users) ─────────────────────────────────────────────────
@@ -33,21 +35,3 @@ CREATE TABLE user_role_scopes (
 );
 
 CREATE INDEX idx_user_role_scopes_user_id ON user_role_scopes(user_id);
-
--- ─── Dữ liệu mẫu: Tài khoản Super Admin ──────────────────────────────────────
--- Mật khẩu là BCrypt hash của biến môi trường SEED_ADMIN_PASSWORD.
--- Hash mặc định dưới đây là cho "Admin@1234" — PHẢI ĐỔI khi lên production.
-INSERT INTO users (user_id, email, password_hash, full_name)
-VALUES (
-    'f0000000-0000-0000-0000-000000000001',
-    'admin@omotickbs.com',
-    '$2a$12$7K2J7Q8v1pZ5L3N6M4O8u.pQRsT1uVwXyZABCDEFGHIJKLMNOPQ',
-    N'Quản trị viên hệ thống'
-);
-
--- Gán vai trò SUPER_ADMIN ở phạm vi toàn hệ thống (brand_id=NULL, cinema_id=NULL)
-INSERT INTO user_role_scopes (user_id, role_id)
-VALUES (
-    'f0000000-0000-0000-0000-000000000001',
-    '00000000-0000-0000-0000-000000000001'
-);

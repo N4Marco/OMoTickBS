@@ -42,13 +42,19 @@ public class SecurityConfig {
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         // Endpoint xác thực (auth) công khai
-                        .requestMatchers("/api/v1/auth/**").permitAll()
+                        .requestMatchers("/auth/**").permitAll()
                         // Public content
-                        .requestMatchers(HttpMethod.GET, "/api/v1/movies/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/cinemas/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/genres/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/movies/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/cinemas/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/genres/**").permitAll()
                         // Swagger / Actuator
-                        .requestMatchers("/swagger-ui/**", "/api-docs/**", "/actuator/health").permitAll()
+                        .requestMatchers(
+                                "/swagger-ui.html",
+                                "/swagger-ui/**",
+                                "/v3/api-docs/**",
+                                "/api-docs/**",
+                                "/actuator/health"
+                        ).permitAll()
                         // Các endpoint còn lại yêu cầu xác thực
                         .anyRequest().authenticated()
                 )

@@ -1,12 +1,12 @@
-import { useForm } from 'react-hook-form'
+import { useState } from 'react'
+import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Link, useNavigate } from 'react-router-dom'
-import { useState } from 'react'
 import { Alert, Button, Form, Input, message } from 'antd'
 import { register as registerUser } from '@/api/auth.api'
-import { registerSchema, type RegisterFormValues } from '@/schemas/auth.schema'
 import { ROUTES } from '@/constants/routes.constants'
 import type { ApiError } from '@/lib/axios'
+import { registerSchema, type RegisterFormValues } from '@/schemas/auth.schema'
 
 export default function RegisterPage() {
   const navigate = useNavigate()
@@ -14,11 +14,18 @@ export default function RegisterPage() {
   const [messageApi, contextHolder] = message.useMessage()
 
   const {
-    register,
+    control,
     handleSubmit,
     formState: { errors, isSubmitting }
   } = useForm<RegisterFormValues>({
-    resolver: zodResolver(registerSchema)
+    resolver: zodResolver(registerSchema),
+    defaultValues: {
+      fullName: '',
+      email: '',
+      phoneNumber: '',
+      password: '',
+      confirmPassword: ''
+    }
   })
 
   const onSubmit = async (values: RegisterFormValues) => {
@@ -59,11 +66,18 @@ export default function RegisterPage() {
             validateStatus={errors.fullName ? 'error' : ''}
             help={errors.fullName?.message}
           >
-            <Input
-              {...register('fullName')}
-              placeholder='Họ và tên'
-              size='large'
-              autoComplete='name'
+            <Controller
+              name='fullName'
+              control={control}
+              render={({ field }) => (
+                <Input
+                  {...field}
+                  value={field.value ?? ''}
+                  placeholder='Họ và tên'
+                  size='large'
+                  autoComplete='name'
+                />
+              )}
             />
           </Form.Item>
 
@@ -71,12 +85,19 @@ export default function RegisterPage() {
             validateStatus={errors.email ? 'error' : ''}
             help={errors.email?.message}
           >
-            <Input
-              {...register('email')}
-              type='email'
-              placeholder='Email'
-              size='large'
-              autoComplete='email'
+            <Controller
+              name='email'
+              control={control}
+              render={({ field }) => (
+                <Input
+                  {...field}
+                  value={field.value ?? ''}
+                  type='email'
+                  placeholder='Email'
+                  size='large'
+                  autoComplete='email'
+                />
+              )}
             />
           </Form.Item>
 
@@ -84,12 +105,19 @@ export default function RegisterPage() {
             validateStatus={errors.phoneNumber ? 'error' : ''}
             help={errors.phoneNumber?.message}
           >
-            <Input
-              {...register('phoneNumber')}
-              type='tel'
-              placeholder='Số điện thoại (tuỳ chọn)'
-              size='large'
-              autoComplete='tel'
+            <Controller
+              name='phoneNumber'
+              control={control}
+              render={({ field }) => (
+                <Input
+                  {...field}
+                  value={field.value ?? ''}
+                  type='tel'
+                  placeholder='Số điện thoại (tùy chọn)'
+                  size='large'
+                  autoComplete='tel'
+                />
+              )}
             />
           </Form.Item>
 
@@ -97,11 +125,18 @@ export default function RegisterPage() {
             validateStatus={errors.password ? 'error' : ''}
             help={errors.password?.message}
           >
-            <Input.Password
-              {...register('password')}
-              placeholder='Mật khẩu (tối thiểu 8 ký tự)'
-              size='large'
-              autoComplete='new-password'
+            <Controller
+              name='password'
+              control={control}
+              render={({ field }) => (
+                <Input.Password
+                  {...field}
+                  value={field.value ?? ''}
+                  placeholder='Mật khẩu (tối thiểu 8 ký tự)'
+                  size='large'
+                  autoComplete='new-password'
+                />
+              )}
             />
           </Form.Item>
 
@@ -109,11 +144,18 @@ export default function RegisterPage() {
             validateStatus={errors.confirmPassword ? 'error' : ''}
             help={errors.confirmPassword?.message}
           >
-            <Input.Password
-              {...register('confirmPassword')}
-              placeholder='Xác nhận mật khẩu'
-              size='large'
-              autoComplete='new-password'
+            <Controller
+              name='confirmPassword'
+              control={control}
+              render={({ field }) => (
+                <Input.Password
+                  {...field}
+                  value={field.value ?? ''}
+                  placeholder='Xác nhận mật khẩu'
+                  size='large'
+                  autoComplete='new-password'
+                />
+              )}
             />
           </Form.Item>
 

@@ -1,13 +1,13 @@
-import { useForm } from 'react-hook-form'
+import { useState } from 'react'
+import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { useState } from 'react'
 import { Alert, Button, Form, Input } from 'antd'
 import { login } from '@/api/auth.api'
-import { loginSchema, type LoginFormValues } from '@/schemas/auth.schema'
-import { useAuthStore, selectIsAuthenticated } from '@/store'
 import { ROUTES } from '@/constants/routes.constants'
 import type { ApiError } from '@/lib/axios'
+import { loginSchema, type LoginFormValues } from '@/schemas/auth.schema'
+import { useAuthStore, selectIsAuthenticated } from '@/store'
 
 export default function LoginPage() {
   const isAuthenticated = useAuthStore(selectIsAuthenticated)
@@ -20,11 +20,15 @@ export default function LoginPage() {
   const [serverError, setServerError] = useState<string | null>(null)
 
   const {
-    register,
+    control,
     handleSubmit,
     formState: { errors, isSubmitting }
   } = useForm<LoginFormValues>({
-    resolver: zodResolver(loginSchema)
+    resolver: zodResolver(loginSchema),
+    defaultValues: {
+      email: '',
+      password: ''
+    }
   })
 
   if (isAuthenticated) {
@@ -63,12 +67,19 @@ export default function LoginPage() {
             validateStatus={errors.email ? 'error' : ''}
             help={errors.email?.message}
           >
-            <Input
-              {...register('email')}
-              type='email'
-              placeholder='Email'
-              size='large'
-              autoComplete='email'
+            <Controller
+              name='email'
+              control={control}
+              render={({ field }) => (
+                <Input
+                  {...field}
+                  value={field.value ?? ''}
+                  type='email'
+                  placeholder='Email'
+                  size='large'
+                  autoComplete='email'
+                />
+              )}
             />
           </Form.Item>
 
@@ -76,11 +87,18 @@ export default function LoginPage() {
             validateStatus={errors.password ? 'error' : ''}
             help={errors.password?.message}
           >
-            <Input.Password
-              {...register('password')}
-              placeholder='Mật khẩu'
-              size='large'
-              autoComplete='current-password'
+            <Controller
+              name='password'
+              control={control}
+              render={({ field }) => (
+                <Input.Password
+                  {...field}
+                  value={field.value ?? ''}
+                  placeholder='Mật khẩu'
+                  size='large'
+                  autoComplete='current-password'
+                />
+              )}
             />
           </Form.Item>
 

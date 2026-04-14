@@ -176,10 +176,12 @@
       [⚙️ POST /brands/draft → nhận brandId; status=DRAFT]
           │
           ▼
-    [Bước 3 — Giấy tờ pháp lý]
-      ├── Upload 6 loại giấy tờ, mỗi loại có trường note tùy chọn
+    [Bước 3 — Giấy tờ pháp lý Brand]
+      ├── Upload 3 giấy tờ Brand (bắt buộc tất cả):
+      │     BUSINESS_REGISTRATION_CERTIFICATE / FILM_SCREENING_LICENSE / TRADEMARK_CERTIFICATE
+      ├── Mỗi loại có trường note tùy chọn
       │
-      ◆ Đủ giấy tờ bắt buộc?
+      ◆ Đủ 3 giấy tờ Brand?
       ├── KHÔNG → Highlight các mục còn thiếu, block Submit
       └── CÓ
           │
@@ -187,16 +189,29 @@
       [⚙️ POST /brands/{brandId}/documents; status=DRAFT]
           │
           ▼
-    [Bước 4 — Rạp chính]
+    [Bước 4 — Thông tin Rạp chính]
       ├── Nhập: Tên rạp, địa chỉ, tỉnh/thành, tọa độ, v.v.
       ├── Hệ thống tự gán is_primary=true
-      ├── Không cần upload giấy tờ riêng (dùng KYB của Brand ở Bước 3)
           │
           ▼
-      [⚙️ POST /brands/{brandId}/cinemas; status=DRAFT]
+      [⚙️ POST /brands/{brandId}/cinemas; status=DRAFT → nhận cinemaId]
           │
           ▼
-    [Bước 5 — Xác nhận & Submit]
+    [Bước 5 — Giấy tờ pháp lý Rạp chính]
+      ├── Upload 5 giấy tờ Rạp:
+      │     Bắt buộc (3): BRANCH_BUSINESS_CERTIFICATE / FIRE_SAFETY_CERTIFICATE / PREMISES_LEASE_CONTRACT
+      │     Tùy chọn (2): FOOD_SAFETY_LICENSE / CINEMA_LOCATION_LICENSE (cho phép null nếu không áp dụng)
+      ├── Mỗi loại có trường note tùy chọn
+      │
+      ◆ Đủ 3 giấy tờ Rạp bắt buộc?
+      ├── KHÔNG → Highlight các mục còn thiếu, block Submit
+      └── CÓ
+          │
+          ▼
+      [⚙️ POST /cinemas/{cinemaId}/documents; status=DRAFT]
+          │
+          ▼
+    [Bước 6 — Xác nhận & Submit]
       ├── Hiển thị tóm tắt toàn bộ thông tin đã điền
       ├── Tích chọn: "Tôi chịu trách nhiệm... Tôi đồng ý điều khoản"
           │

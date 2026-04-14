@@ -95,66 +95,85 @@ CREATE TABLE user_role_scopes (
 -- 4. NHÓM BẢNG MINH CHỨNG PHÁP LÝ (VERIFICATION & MEDIA)
 -- ==============================================================================
 
--- Bảng Hồ sơ minh chứng pháp lý
+-- Trạng thái xét duyệt chung cho tất cả tài liệu
 CREATE TYPE verification_status_enum AS ENUM (
     'PENDING', 'VERIFIED', 'REJECTED'
 );
-CREATE TABLE cinema_verification_documents (
+
+-- Loại tài liệu pháp lý cấp Brand (bắt buộc nộp đủ 3 loại khi đăng ký chuỗi)
+CREATE TYPE brand_document_type_enum AS ENUM (
+    'BUSINESS_REGISTRATION_CERTIFICATE',  -- Giấy chứng nhận đăng ký doanh nghiệp (GCNĐKDN)
+    'FILM_SCREENING_LICENSE',             -- Giấy phép chiếu phim (cấp cho công ty)
+    'TRADEMARK_CERTIFICATE'               -- Giấy chứng nhận nhãn hiệu SHTT
+);
+
+-- Bảng Tài liệu pháp lý cấp Brand
+CREATE TABLE brand_documents (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    cinema_id UUID NOT NULL REFERENCES cinemas(cinema_id) ON DELETE CASCADE,
-    
-    document_type VARCHAR(50) NOT NULL,
+    brand_id UUID NOT NULL REFERENCES brands(brand_id) ON DELETE CASCADE,
+    document_type brand_document_type_enum NOT NULL,
     document_number VARCHAR(100),
     legal_representative_name VARCHAR(100),
     issue_date DATE,
     expiry_date DATE,
-    
     verification_status verification_status_enum DEFAULT 'PENDING',
     document_note TEXT,
-    
     verified_by UUID REFERENCES users(user_id) ON DELETE SET NULL,
     verified_at TIMESTAMP WITH TIME ZONE,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (brand_id, document_type)   -- Mỗi brand chỉ có 1 bản của mỗi loại
 );
-CREATE TYPE document_category_enum AS ENUM (
-    'BUSINESS_LICENSE',
-    'RENTAL_CONTRACT',
-    'MANAGER_ID',
-    'OTHER'
-);
-ALTER TABLE cinema_verification_documents 
-ALTER COLUMN document_type TYPE document_category_enum 
-USING document_type::text::document_category_enum;
 
--- Bảng Lưu trữ các file đính kèm (Nhiều ảnh cho 1 hồ sơ)
-CREATE TYPE media_type_enum AS ENUM (
-    'IMAGE', 'VIDEO', 'PDF'
+-- Loại tài liệu pháp lý cấp Cinema (thu thập mỗi lần mở rạp, kể cả rạp HQ đầu tiên)
+-- FOOD_SAFETY_LICENSE và CINEMA_LOCATION_LICENSE được phép để trống nếu không áp dụng
+CREATE TYPE cinema_document_type_enum AS ENUM (
+    'BRANCH_BUSINESS_CERTIFICATE',  -- Giấy CN chi nhánh / địa điểm kinh doanh
+    'FIRE_SAFETY_CERTIFICATE',      -- Giấy CN PCCC (địa điểm)
+    'FOOD_SAFETY_LICENSE',          -- Giấy phép ATTP (nếu có F&B)
+    'PREMISES_LEASE_CONTRACT',      -- Hợp đồng thuê mặt bằng
+    'CINEMA_LOCATION_LICENSE'       -- Giấy phép địa điểm chiếu phim (nếu yêu cầu)
 );
+
+-- Bảng Tài liệu pháp lý cấp Cinema
+CREATE TABLE cinema_documents (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    cinema_id UUID NOT NULL REFERENCES cinemas(cinema_id) ON DELETE CASCADE,
+    document_type cinema_document_type_enum NOT NULL,
+    document_number VARCHAR(100),       -- NULL = không áp dụng (dành cho loại tùy chọn)
+    legal_representative_name VARCHAR(100),
+    issue_date DATE,
+    expiry_date DATE,
+    verification_status verification_status_enum DEFAULT 'PENDING',
+    document_note TEXT,
+    verified_by UUID REFERENCES users(user_id) ON DELETE SET NULL,
+    verified_at TIMESTAMP WITH TIME ZONE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (cinema_id, document_type)   -- Mỗi cinema chỉ có 1 bản của mỗi loại
+);
+
+-- Bảng Tệp đính kèm (nhiều file cho 1 tài liệu)
+-- Liên kết đến brand_documents hoặc cinema_documents thông qua 2 FK nullable
+CREATE TYPE media_type_enum AS ENUM (
+    'IMAGE', 'PDF'
+);
+
 CREATE TABLE verification_media (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    document_id UUID NOT NULL REFERENCES cinema_verification_documents(id) ON DELETE CASCADE,
+    brand_document_id UUID REFERENCES brand_documents(id) ON DELETE CASCADE,
+    cinema_document_id UUID REFERENCES cinema_documents(id) ON DELETE CASCADE,
     file_url VARCHAR(255) NOT NULL,
     file_type media_type_enum NOT NULL,
-    document_category VARCHAR(50)
+    CONSTRAINT exactly_one_parent CHECK (
+        (brand_document_id IS NOT NULL)::int + (cinema_document_id IS NOT NULL)::int = 1
+    )
 );
-CREATE TYPE media_category_enum AS ENUM (
-    'BUSINESS_LICENSE_FRONT',  -- Giấy phép KD (Mặt trước/Trang 1)
-    'BUSINESS_LICENSE_BACK',   -- Giấy phép KD (Mặt sau/Trang 2)
-    'RENTAL_CONTRACT',         -- Hợp đồng thuê mặt bằng
-    'MANAGER_ID_FRONT',        -- CCCD Quản lý mặt trước
-    'MANAGER_ID_BACK',         -- CCCD Quản lý mặt sau
-    'OTHER'                    -- Giấy tờ khác
-);
-ALTER TABLE verification_media 
-ALTER COLUMN document_category TYPE media_category_enum 
-USING document_category::text::media_category_enum;
 
 -- ==============================================================================
 -- 5. BẢNG NHẬT KÝ HOẠT ĐỘNG (AUDIT TRAIL)
 -- ==============================================================================
 
--- Bảng Ghi chú lịch sử chuyển trạng thái (Polymorphic Design)
-CREATE TABLE cinema_status_action_logs (
+-- Bảng Nhật ký chuyển trạng thái cho Brand và Cinema (Polymorphic Design)
+CREATE TABLE status_action_logs (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     
     entity_type VARCHAR(50) NOT NULL,
@@ -175,7 +194,9 @@ CREATE TABLE cinema_status_action_logs (
 CREATE INDEX idx_user_role_scopes_user ON user_role_scopes(user_id);
 CREATE INDEX idx_user_role_scopes_cinema ON user_role_scopes(cinema_id);
 CREATE INDEX idx_cinemas_lat_long ON cinemas(lat, long);
-CREATE INDEX idx_status_logs_entity ON cinema_status_action_logs(entity_type, entity_id);
+CREATE INDEX idx_brand_documents_brand ON brand_documents(brand_id);
+CREATE INDEX idx_cinema_documents_cinema ON cinema_documents(cinema_id);
+CREATE INDEX idx_status_logs_entity ON status_action_logs(entity_type, entity_id);
 
 -- ==============================================================================
 -- 6. NHÓM BẢNG PHIM & DANH MỤC (MOVIE CATALOG)
@@ -557,144 +578,247 @@ SELECT
 -- ĐỐI TÁC ĐĂNG KÝ CHUỖI RẠP (BRAND ONBOARDING)
 -- ==============================================================================
 BEGIN;
--- PHẦN 1: TẠO THỰC THỂ CHUỖI & NGƯỜI ĐẠI DIỆN CẤP CAO
--- Tạo Chuỗi rạp Galaxy
-INSERT INTO brands (name, logo_url) 
-VALUES ('Galaxy Cinema', 'https://s3.omotick.com/logos/galaxy.png');
-
--- Tạo tài khoản cho Giám đốc của Galaxy
-INSERT INTO users (email, phone, password_hash, full_name) 
+-- PHẦN 1: TẠO TÀI KHOẢN ĐỐI TÁC, BRAND & GÁN QUYỀN
+INSERT INTO users (email, phone, password_hash, full_name)
 VALUES ('director@galaxy.com.vn', '0988888888', 'hashed_pwd_456', 'Trần Giám Đốc');
 
--- Gán Role BRAND_ADMIN cho Giám đốc
+INSERT INTO brands (name, logo_url, owner_id, status)
+VALUES (
+    'Galaxy Cinema',
+    'https://s3.omotick.com/logos/galaxy.png',
+    (SELECT user_id FROM users WHERE email = 'director@galaxy.com.vn'),
+    'PENDING'
+);
+
 INSERT INTO user_role_scopes (user_id, role_id, brand_id)
-SELECT 
+SELECT
     (SELECT user_id FROM users WHERE email = 'director@galaxy.com.vn'),
     (SELECT role_id FROM roles WHERE role_name = 'BRAND_ADMIN'),
     (SELECT brand_id FROM brands WHERE name = 'Galaxy Cinema');
 
--- PHẦN 2: TẠO RẠP CHÍNH (HEADQUARTER) & QUẢN LÝ RẠP
--- Tạo rạp chính đầu tiên (Galaxy Nguyễn Du) - Trạng thái PENDING
-INSERT INTO cinemas (brand_id, name, address, province_name, lat, long, status)
-SELECT 
-    (SELECT brand_id FROM brands WHERE name = 'Galaxy Cinema'),
-    'Galaxy Nguyễn Du', '116 Nguyễn Du, Quận 1', 'TP.HCM', 10.7745, 106.6970, 'PENDING';
+-- PHẦN 2: NỘP HỒ SƠ PHÁP LÝ BRAND (3 LOẠI BẮT BUỘC)
+INSERT INTO brand_documents (brand_id, document_type, document_number, legal_representative_name, issue_date)
+SELECT brand_id, 'BUSINESS_REGISTRATION_CERTIFICATE'::brand_document_type_enum,
+    '0312345678', 'Trần Giám Đốc', '2018-03-15'
+FROM brands WHERE name = 'Galaxy Cinema';
 
--- Tạo tài khoản cho Quản lý rạp chính
-INSERT INTO users (email, phone, password_hash, full_name) 
+INSERT INTO brand_documents (brand_id, document_type, document_number, legal_representative_name, issue_date)
+SELECT brand_id, 'FILM_SCREENING_LICENSE'::brand_document_type_enum,
+    'GPCPF-HCM-2019-001', 'Trần Giám Đốc', '2019-06-01'
+FROM brands WHERE name = 'Galaxy Cinema';
+
+INSERT INTO brand_documents (brand_id, document_type, document_number, legal_representative_name, issue_date)
+SELECT brand_id, 'TRADEMARK_CERTIFICATE'::brand_document_type_enum,
+    'NH-2017-00123', 'Trần Giám Đốc', '2017-09-10'
+FROM brands WHERE name = 'Galaxy Cinema';
+
+-- Đính kèm file cho từng tài liệu Brand
+INSERT INTO verification_media (brand_document_id, file_url, file_type)
+SELECT id, 'https://s3.omotick.com/docs/galaxy_GCNDKDN.pdf', 'PDF'::media_type_enum
+FROM brand_documents
+WHERE brand_id = (SELECT brand_id FROM brands WHERE name = 'Galaxy Cinema')
+  AND document_type = 'BUSINESS_REGISTRATION_CERTIFICATE'::brand_document_type_enum;
+
+INSERT INTO verification_media (brand_document_id, file_url, file_type)
+SELECT id, 'https://s3.omotick.com/docs/galaxy_GPCPF.pdf', 'PDF'::media_type_enum
+FROM brand_documents
+WHERE brand_id = (SELECT brand_id FROM brands WHERE name = 'Galaxy Cinema')
+  AND document_type = 'FILM_SCREENING_LICENSE'::brand_document_type_enum;
+
+INSERT INTO verification_media (brand_document_id, file_url, file_type)
+SELECT id, 'https://s3.omotick.com/docs/galaxy_NH_SHTT.pdf', 'PDF'::media_type_enum
+FROM brand_documents
+WHERE brand_id = (SELECT brand_id FROM brands WHERE name = 'Galaxy Cinema')
+  AND document_type = 'TRADEMARK_CERTIFICATE'::brand_document_type_enum;
+
+-- PHẦN 3: TẠO RẠP HQ & QUẢN LÝ RẠP
+INSERT INTO cinemas (brand_id, name, address, province_name, lat, long)
+SELECT brand_id, 'Galaxy Nguyễn Du', '116 Nguyễn Du, Quận 1', 'TP.HCM', 10.7745, 106.6970
+FROM brands WHERE name = 'Galaxy Cinema';
+
+INSERT INTO users (email, phone, password_hash, full_name)
 VALUES ('manager.nguyendu@galaxy.com.vn', '0911112222', 'hashed_pwd_789', 'Lê Quản Lý');
 
--- Gán Role CINEMA_MANAGER cho Quản lý rạp
 INSERT INTO user_role_scopes (user_id, role_id, brand_id, cinema_id)
-SELECT 
+SELECT
     (SELECT user_id FROM users WHERE email = 'manager.nguyendu@galaxy.com.vn'),
     (SELECT role_id FROM roles WHERE role_name = 'CINEMA_MANAGER'),
     (SELECT brand_id FROM brands WHERE name = 'Galaxy Cinema'),
     (SELECT cinema_id FROM cinemas WHERE name = 'Galaxy Nguyễn Du');
 
--- Cập nhật khóa ngoại manager_id ngược lại cho Rạp
-UPDATE cinemas 
+UPDATE cinemas
 SET manager_id = (SELECT user_id FROM users WHERE email = 'manager.nguyendu@galaxy.com.vn')
 WHERE name = 'Galaxy Nguyễn Du';
 
--- PHẦN 3: NỘP HỒ SƠ MINH CHỨNG NGAY TRONG LÚC ĐĂNG KÝ
--- Tạo Record Hồ sơ minh chứng pháp lý
-INSERT INTO cinema_verification_documents (cinema_id, document_type, document_number, legal_representative_name, issue_date, verification_status, document_note)
-SELECT 
-    (SELECT cinema_id FROM cinemas WHERE name = 'Galaxy Nguyễn Du'),
-    'BUSINESS_LICENSE'::document_category_enum, '0312345678', 'Trần Giám Đốc', '2020-01-01', 'PENDING', 'Hồ sơ mở chuỗi và rạp chính HQ';
+-- PHẦN 4: NỘP HỒ SƠ PHÁP LÝ RẠP HQ (5 LOẠI, 2 LOẠI TÙY CHỌN CHO PHÉP NULL)
+INSERT INTO cinema_documents (cinema_id, document_type, document_number, legal_representative_name, issue_date)
+SELECT cinema_id, 'BRANCH_BUSINESS_CERTIFICATE'::cinema_document_type_enum,
+    'DC-0312345678-01', 'Lê Quản Lý', '2020-01-15'
+FROM cinemas WHERE name = 'Galaxy Nguyễn Du';
 
--- Đính kèm các hình ảnh minh chứng
-INSERT INTO verification_media (document_id, file_url, file_type, document_category)
-SELECT 
-    (SELECT id FROM cinema_verification_documents WHERE document_number = '0312345678'),
-    'https://s3.omotick.com/docs/GPKD_Trang1.jpg', 
-    'IMAGE'::media_type_enum, 
-    'BUSINESS_LICENSE_FRONT'::media_category_enum
-UNION ALL
-SELECT 
-    (SELECT id FROM cinema_verification_documents WHERE document_number = '0312345678'),
-    'https://s3.omotick.com/docs/GPKD_Trang2.jpg', 
-    'IMAGE'::media_type_enum, 
-    'BUSINESS_LICENSE_BACK'::media_category_enum;
+INSERT INTO cinema_documents (cinema_id, document_type, document_number, legal_representative_name, issue_date)
+SELECT cinema_id, 'FIRE_SAFETY_CERTIFICATE'::cinema_document_type_enum,
+    'PCCC-HCM-2020-ND01', 'Lê Quản Lý', '2020-02-20'
+FROM cinemas WHERE name = 'Galaxy Nguyễn Du';
+
+INSERT INTO cinema_documents (cinema_id, document_type, document_number, document_note)
+SELECT cinema_id, 'FOOD_SAFETY_LICENSE'::cinema_document_type_enum,
+    NULL, 'Chưa có khu F&B, bổ sung sau khi mở quầy'
+FROM cinemas WHERE name = 'Galaxy Nguyễn Du';
+
+INSERT INTO cinema_documents (cinema_id, document_type, document_number, legal_representative_name, issue_date)
+SELECT cinema_id, 'PREMISES_LEASE_CONTRACT'::cinema_document_type_enum,
+    'HDTMB-116ND-2019', 'Lê Quản Lý', '2019-11-01'
+FROM cinemas WHERE name = 'Galaxy Nguyễn Du';
+
+INSERT INTO cinema_documents (cinema_id, document_type, document_number, document_note)
+SELECT cinema_id, 'CINEMA_LOCATION_LICENSE'::cinema_document_type_enum,
+    NULL, 'Địa phương chưa yêu cầu giấy phép riêng cho địa điểm chiếu phim'
+FROM cinemas WHERE name = 'Galaxy Nguyễn Du';
+
+-- Đính kèm file cho các tài liệu có nội dung
+INSERT INTO verification_media (cinema_document_id, file_url, file_type)
+SELECT id, 'https://s3.omotick.com/docs/nguyendu_GCNCN.pdf', 'PDF'::media_type_enum
+FROM cinema_documents
+WHERE cinema_id = (SELECT cinema_id FROM cinemas WHERE name = 'Galaxy Nguyễn Du')
+  AND document_type = 'BRANCH_BUSINESS_CERTIFICATE'::cinema_document_type_enum;
+
+INSERT INTO verification_media (cinema_document_id, file_url, file_type)
+SELECT id, 'https://s3.omotick.com/docs/nguyendu_PCCC.pdf', 'PDF'::media_type_enum
+FROM cinema_documents
+WHERE cinema_id = (SELECT cinema_id FROM cinemas WHERE name = 'Galaxy Nguyễn Du')
+  AND document_type = 'FIRE_SAFETY_CERTIFICATE'::cinema_document_type_enum;
+
+INSERT INTO verification_media (cinema_document_id, file_url, file_type)
+SELECT id, 'https://s3.omotick.com/docs/nguyendu_HDTMB.pdf', 'PDF'::media_type_enum
+FROM cinema_documents
+WHERE cinema_id = (SELECT cinema_id FROM cinemas WHERE name = 'Galaxy Nguyễn Du')
+  AND document_type = 'PREMISES_LEASE_CONTRACT'::cinema_document_type_enum;
 
 COMMIT;
 
 -- ==============================================================================
--- MỞ RẠP MỚI & DUYỆT HỒ SƠ (CINEMA KYB FLOW)
+-- BRAND MỞ THÊM RẠP (NEW CINEMA FLOW)
 -- ==============================================================================
 BEGIN;
--- PHẦN 1: TẠO RẠP CHI NHÁNH + MANAGER ACCOUNT
--- Giám đốc tạo rạp Galaxy Quang Trung (Trạng thái mặc định là PENDING)
-INSERT INTO cinemas (brand_id, name, address, province_name, lat, long, status)
-SELECT 
-    (SELECT brand_id FROM brands WHERE name = 'Galaxy Cinema'),
-    'Galaxy Quang Trung', '116 Quang Trung, Quận 5', 'TP.HCM', 10.8231, 106.6297, 'PENDING';
+-- PHẦN 1: TẠO RẠP CHI NHÁNH & QUẢN LÝ RẠP
+INSERT INTO cinemas (brand_id, name, address, province_name, lat, long)
+SELECT brand_id, 'Galaxy Quang Trung', '116 Quang Trung, Quận 5', 'TP.HCM', 10.8231, 106.6297
+FROM brands WHERE name = 'Galaxy Cinema';
 
--- Tạo tài khoản cho Quản lý rạp Quang Trung
-INSERT INTO users (email, phone, password_hash, full_name) 
+INSERT INTO users (email, phone, password_hash, full_name)
 VALUES ('manager.quangtrung@galaxy.com.vn', '0933334444', 'hashed_pwd_789', 'Nguyễn Quản Lý');
 
--- Gán Role CINEMA_MANAGER, scope gắn chặt vào Rạp Galaxy Quang Trung
 INSERT INTO user_role_scopes (user_id, role_id, brand_id, cinema_id)
-SELECT 
+SELECT
     (SELECT user_id FROM users WHERE email = 'manager.quangtrung@galaxy.com.vn'),
     (SELECT role_id FROM roles WHERE role_name = 'CINEMA_MANAGER'),
     (SELECT brand_id FROM brands WHERE name = 'Galaxy Cinema'),
     (SELECT cinema_id FROM cinemas WHERE name = 'Galaxy Quang Trung');
 
--- Cập nhật manager_id cho rạp (Khớp đúng email)
-UPDATE cinemas 
+UPDATE cinemas
 SET manager_id = (SELECT user_id FROM users WHERE email = 'manager.quangtrung@galaxy.com.vn')
 WHERE name = 'Galaxy Quang Trung';
 
--- PHẦN 2: NỘP HỒ SƠ PHÁP LÝ CHO CHI NHÁNH MỚI
--- Tạo Record Hồ sơ minh chứng pháp lý (Giấy phép chi nhánh)
-INSERT INTO cinema_verification_documents (cinema_id, document_type, document_number, legal_representative_name, issue_date, verification_status, document_note)
-SELECT 
-    (SELECT cinema_id FROM cinemas WHERE name = 'Galaxy Quang Trung'),
-    'BUSINESS_LICENSE'::document_category_enum, '0312345678-001', 'Trần Giám Đốc', '2021-05-15', 'PENDING', 'Hồ sơ xin cấp phép hoạt động rạp Quang Trung, PCCC đã đính kèm.';
+-- PHẦN 2: NỘP HỒ SƠ PHÁP LÝ RẠP (5 LOẠI, 2 LOẠI TÙY CHỌN CHO PHÉP NULL)
+INSERT INTO cinema_documents (cinema_id, document_type, document_number, legal_representative_name, issue_date)
+SELECT cinema_id, 'BRANCH_BUSINESS_CERTIFICATE'::cinema_document_type_enum,
+    'DC-0312345678-02', 'Nguyễn Quản Lý', '2021-04-10'
+FROM cinemas WHERE name = 'Galaxy Quang Trung';
 
--- Đính kèm hình ảnh minh chứng
-INSERT INTO verification_media (document_id, file_url, file_type, document_category)
-SELECT 
-    (SELECT id FROM cinema_verification_documents WHERE document_number = '0312345678-001'),
-    'https://s3.omotick.com/docs/quangtrung_GPKD_Trang1.jpg', 
-    'IMAGE'::media_type_enum, 
-    'BUSINESS_LICENSE_FRONT'::media_category_enum
-UNION ALL
-SELECT 
-    (SELECT id FROM cinema_verification_documents WHERE document_number = '0312345678-001'),
-    'https://s3.omotick.com/docs/quangtrung_GPKD_Trang2.jpg', 
-    'IMAGE'::media_type_enum,
-    'BUSINESS_LICENSE_BACK'::media_category_enum;
+INSERT INTO cinema_documents (cinema_id, document_type, document_number, legal_representative_name, issue_date)
+SELECT cinema_id, 'FIRE_SAFETY_CERTIFICATE'::cinema_document_type_enum,
+    'PCCC-HCM-2021-QT01', 'Nguyễn Quản Lý', '2021-05-01'
+FROM cinemas WHERE name = 'Galaxy Quang Trung';
+
+INSERT INTO cinema_documents (cinema_id, document_type, document_number, legal_representative_name, issue_date)
+SELECT cinema_id, 'FOOD_SAFETY_LICENSE'::cinema_document_type_enum,
+    'ATTP-HCM-2021-QT01', 'Nguyễn Quản Lý', '2021-05-10'
+FROM cinemas WHERE name = 'Galaxy Quang Trung';
+
+INSERT INTO cinema_documents (cinema_id, document_type, document_number, legal_representative_name, issue_date)
+SELECT cinema_id, 'PREMISES_LEASE_CONTRACT'::cinema_document_type_enum,
+    'HDTMB-116QT-2020', 'Nguyễn Quản Lý', '2020-12-01'
+FROM cinemas WHERE name = 'Galaxy Quang Trung';
+
+INSERT INTO cinema_documents (cinema_id, document_type, document_number, document_note)
+SELECT cinema_id, 'CINEMA_LOCATION_LICENSE'::cinema_document_type_enum,
+    NULL, 'Địa phương chưa yêu cầu'
+FROM cinemas WHERE name = 'Galaxy Quang Trung';
+
+-- Đính kèm file cho các tài liệu có nội dung
+INSERT INTO verification_media (cinema_document_id, file_url, file_type)
+SELECT id, 'https://s3.omotick.com/docs/quangtrung_GCNCN.pdf', 'PDF'::media_type_enum
+FROM cinema_documents
+WHERE cinema_id = (SELECT cinema_id FROM cinemas WHERE name = 'Galaxy Quang Trung')
+  AND document_type = 'BRANCH_BUSINESS_CERTIFICATE'::cinema_document_type_enum;
+
+INSERT INTO verification_media (cinema_document_id, file_url, file_type)
+SELECT id, 'https://s3.omotick.com/docs/quangtrung_PCCC.pdf', 'PDF'::media_type_enum
+FROM cinema_documents
+WHERE cinema_id = (SELECT cinema_id FROM cinemas WHERE name = 'Galaxy Quang Trung')
+  AND document_type = 'FIRE_SAFETY_CERTIFICATE'::cinema_document_type_enum;
+
+INSERT INTO verification_media (cinema_document_id, file_url, file_type)
+SELECT id, 'https://s3.omotick.com/docs/quangtrung_ATTP.pdf', 'PDF'::media_type_enum
+FROM cinema_documents
+WHERE cinema_id = (SELECT cinema_id FROM cinemas WHERE name = 'Galaxy Quang Trung')
+  AND document_type = 'FOOD_SAFETY_LICENSE'::cinema_document_type_enum;
+
+INSERT INTO verification_media (cinema_document_id, file_url, file_type)
+SELECT id, 'https://s3.omotick.com/docs/quangtrung_HDTMB.pdf', 'PDF'::media_type_enum
+FROM cinema_documents
+WHERE cinema_id = (SELECT cinema_id FROM cinemas WHERE name = 'Galaxy Quang Trung')
+  AND document_type = 'PREMISES_LEASE_CONTRACT'::cinema_document_type_enum;
 
 COMMIT;
 
--- =======================================================
--- SUPER ADMIN VÀO DUYỆT HỒ SƠ
--- =======================================================
+-- ==============================================================================
+-- SUPER ADMIN DUYỆT HỒ SƠ (APPROVAL FLOW)
+-- ==============================================================================
 BEGIN;
--- Super Admin bấm "Duyệt". Hệ thống cập nhật trạng thái hồ sơ thành VERIFIED
-UPDATE cinema_verification_documents 
+-- Bước 1: Duyệt toàn bộ tài liệu Brand → kích hoạt Brand thành ACTIVE
+UPDATE brand_documents
 SET verification_status = 'VERIFIED'::verification_status_enum,
-    verified_by = (SELECT user_id FROM users WHERE phone = '0784223560'),
+    verified_by = (SELECT user_id FROM users WHERE email = 'n4marco@omotick.com'),
     verified_at = CURRENT_TIMESTAMP
-WHERE document_number = '0312345678';
+WHERE brand_id = (SELECT brand_id FROM brands WHERE name = 'Galaxy Cinema');
 
--- Đồng thời, kích hoạt Rạp thành ACTIVE
-UPDATE cinemas 
-SET status = 'ACTIVE'::cinema_status_enum, 
+UPDATE brands
+SET status = 'ACTIVE'::brand_status_enum,
+    updated_at = CURRENT_TIMESTAMP
+WHERE name = 'Galaxy Cinema';
+
+INSERT INTO status_action_logs (entity_type, entity_id, previous_status, next_status, action_reason, action_by)
+VALUES (
+    'BRAND',
+    (SELECT brand_id FROM brands WHERE name = 'Galaxy Cinema'),
+    'PENDING', 'ACTIVE',
+    'Hồ sơ pháp lý Brand hợp lệ, đủ điều kiện vận hành chuỗi rạp',
+    (SELECT user_id FROM users WHERE email = 'n4marco@omotick.com')
+);
+
+-- Bước 2: Duyệt tài liệu Rạp HQ → kích hoạt Rạp thành ACTIVE
+-- Các loại tùy chọn không có nội dung (document_number IS NULL) không cần VERIFIED
+UPDATE cinema_documents
+SET verification_status = 'VERIFIED'::verification_status_enum,
+    verified_by = (SELECT user_id FROM users WHERE email = 'n4marco@omotick.com'),
+    verified_at = CURRENT_TIMESTAMP
+WHERE cinema_id = (SELECT cinema_id FROM cinemas WHERE name = 'Galaxy Nguyễn Du')
+  AND document_number IS NOT NULL;
+
+UPDATE cinemas
+SET status = 'ACTIVE'::cinema_status_enum,
     updated_at = CURRENT_TIMESTAMP
 WHERE name = 'Galaxy Nguyễn Du';
 
--- Ghi Log Audit: Ai đã chuyển trạng thái rạp từ PENDING -> ACTIVE?
-INSERT INTO cinema_status_action_logs (entity_type, entity_id, previous_status, next_status, action_reason, action_by)
-SELECT 
+INSERT INTO status_action_logs (entity_type, entity_id, previous_status, next_status, action_reason, action_by)
+VALUES (
     'CINEMA',
     (SELECT cinema_id FROM cinemas WHERE name = 'Galaxy Nguyễn Du'),
     'PENDING', 'ACTIVE',
     'Hồ sơ hợp lệ, đủ điều kiện kinh doanh online',
-    (SELECT user_id FROM users WHERE email = 'n4marco@omotick.com');
+    (SELECT user_id FROM users WHERE email = 'n4marco@omotick.com')
+);
 
 COMMIT;

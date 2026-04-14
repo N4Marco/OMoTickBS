@@ -126,21 +126,21 @@ sequenceDiagram
         Client-->>Partner: Chuyển Bước 3
     end
 
-    Note over Partner,Client: Bước 3 — Giấy tờ pháp lý
+    Note over Partner,Client: Bước 3 — Giấy tờ pháp lý Brand (3 loại bắt buộc)
 
-    Partner->>Client: Upload giấy tờ (6 loại + note)
+    Partner->>Client: Upload 3 giấy tờ Brand + note
     Client->>API: POST /brands/{brandId}/documents (multipart)
     
-    loop Mỗi file
+    loop Mỗi file (BUSINESS_REGISTRATION_CERTIFICATE / FILM_SCREENING_LICENSE / TRADEMARK_CERTIFICATE)
         API->>Cloud: Upload file (@RequestPart)
         Cloud-->>API: secure_url
-        API->>DB: INSERT brand_documents (type, note, file_url, status=DRAFT)
+        API->>DB: INSERT brand_documents (brand_id, document_type, note, file_url, status=DRAFT)
     end
     
     API-->>Client: {documentIds[]}
     Client-->>Partner: Chuyển Bước 4
 
-    Note over Partner,Client: Bước 4 — Rạp chính
+    Note over Partner,Client: Bước 4 — Thông tin Rạp chính
 
     Partner->>Client: Nhập thông tin rạp chính
     Client->>API: POST /brands/{brandId}/cinemas {name, address, ...}
@@ -149,14 +149,30 @@ sequenceDiagram
     API-->>Client: {cinemaId}
     Client-->>Partner: Chuyển Bước 5
 
-    Note over Partner,Client: Bước 5 — Submit
+    Note over Partner,Client: Bước 5 — Giấy tờ pháp lý Rạp chính (5 loại, 2 tùy chọn)
+
+    Partner->>Client: Upload 5 giấy tờ Rạp + note (FOOD_SAFETY_LICENSE & CINEMA_LOCATION_LICENSE cho phép null)
+    Client->>API: POST /cinemas/{cinemaId}/documents (multipart)
+    
+    loop Mỗi file có nội dung (BRANCH_BUSINESS_CERTIFICATE / FIRE_SAFETY_CERTIFICATE / PREMISES_LEASE_CONTRACT / ...)
+        API->>Cloud: Upload file (@RequestPart)
+        Cloud-->>API: secure_url
+        API->>DB: INSERT cinema_documents (cinema_id, document_type, note, file_url, status=DRAFT)
+    end
+    Note right of API: Record tùy chọn không có file vẫn INSERT với document_number = null
+    
+    API-->>Client: {documentIds[]}
+    Client-->>Partner: Chuyển Bước 6
+
+    Note over Partner,Client: Bước 6 — Submit
 
     Partner->>Client: Tích điều khoản → Bấm Submit
     Client->>API: POST /brands/{brandId}/submit
     API->>DB: BEGIN TRANSACTION
     API->>DB: UPDATE brands SET status = PENDING
     API->>DB: UPDATE cinemas SET status = PENDING WHERE is_primary = true
-    API->>DB: INSERT brand_status_action_logs (DRAFT→PENDING)
+    API->>DB: INSERT status_action_logs (entity_type=BRAND, DRAFT→PENDING)
+    API->>DB: INSERT status_action_logs (entity_type=CINEMA, DRAFT→PENDING)
     API->>DB: COMMIT TRANSACTION
     DB-->>API: OK
     API->>MQ: Publish brand.notification {brandId, ownerEmail}
@@ -176,8 +192,8 @@ sequenceDiagram
 
     SuperAdmin->>Client: Mở hồ sơ
     Client->>API: GET /admin/brands/{brandId}
-    API->>DB: SELECT brand + documents + cinema is_primary
-    DB-->>API: {brand, documents[], cinema}
+    API->>DB: SELECT brand + brand_documents + cinema (is_primary) + cinema_documents
+    DB-->>API: {brand, brandDocuments[], cinema, cinemaDocuments[]}
     API-->>Client: chi tiết hồ sơ + Cloudinary URLs
     Client-->>SuperAdmin: Preview tài liệu
 
@@ -185,10 +201,13 @@ sequenceDiagram
         SuperAdmin->>Client: PATCH /admin/brands/{brandId}/approve
         Client->>API: PATCH /admin/brands/{brandId}/approve
         API->>DB: BEGIN TRANSACTION
+        API->>DB: UPDATE brand_documents SET verification_status = VERIFIED, verified_by = superAdminId
+        API->>DB: UPDATE cinema_documents SET verification_status = VERIFIED, verified_by = superAdminId WHERE document_number IS NOT NULL
         API->>DB: UPDATE brands SET status = ACTIVE
         API->>DB: UPDATE cinemas SET status = ACTIVE WHERE is_primary = true
         API->>DB: INSERT user_role_scopes (owner_id, BRAND_ADMIN, brand_id)
-        API->>DB: INSERT brand_status_action_logs (PENDING→ACTIVE, actor=superAdminId)
+        API->>DB: INSERT status_action_logs (entity_type=BRAND, PENDING→ACTIVE, actor=superAdminId)
+        API->>DB: INSERT status_action_logs (entity_type=CINEMA, PENDING→ACTIVE, actor=superAdminId)
         API->>DB: COMMIT TRANSACTION
         API->>MQ: Publish brand.result {ownerEmail, result: "approved"}
         MQ->>Worker: Consume
@@ -201,7 +220,7 @@ sequenceDiagram
         SuperAdmin->>Client: PATCH /admin/brands/{brandId}/reject {reason}
         Client->>API: PATCH /admin/brands/{brandId}/reject {reason}
         API->>DB: BEGIN TRANSACTION
-        API->>DB: INSERT brand_status_action_logs (PENDING→PENDING, reason, actor)
+        API->>DB: INSERT status_action_logs (entity_type=BRAND, PENDING→PENDING, reason, actor=superAdminId)
         API->>DB: COMMIT TRANSACTION
         API->>MQ: Publish brand.result {ownerEmail, result: "rejected", reason}
         MQ->>Worker: Consume

@@ -184,12 +184,13 @@
 **UC:** UC-020
 
 **Acceptance Criteria:**
-- [ ] Form chia 4 bước rõ ràng: (1) Thông tin Brand → (2) Giấy tờ pháp lý → (3) Rạp chính → (4) Xác nhận
+- [ ] Form chia 5 bước rõ ràng: (1) Thông tin Brand → (2) Giấy tờ Brand → (3) Thông tin Rạp chính → (4) Giấy tờ Rạp chính → (5) Xác nhận
 - [ ] `onBlur` input tên brand: tự động kiểm tra trùng, hiển thị lỗi inline nếu đã tồn tại
-- [ ] Bước 2 — mỗi loại giấy tờ có: tiêu đề, mô tả mục đích, hướng dẫn chụp, trường note tùy chọn
+- [ ] Bước 2 — 3 loại giấy tờ Brand (bắt buộc tất cả): `BUSINESS_REGISTRATION_CERTIFICATE`, `FILM_SCREENING_LICENSE`, `TRADEMARK_CERTIFICATE`; mỗi loại có tiêu đề, mô tả mục đích, hướng dẫn chụp, trường note tùy chọn
 - [ ] Hỗ trợ định dạng: JPG, PNG, PDF; tối đa 10MB / file
-- [ ] Bước 3 — nhập thông tin rạp chính; hệ thống tự gán `is_primary=true`, không yêu cầu giấy tờ riêng
-- [ ] Bước 4 — tích chọn điều khoản trước khi submit
+- [ ] Bước 3 — nhập thông tin rạp chính; hệ thống tự gán `is_primary=true`
+- [ ] Bước 4 — 5 loại giấy tờ Rạp; bắt buộc (3): `BRANCH_BUSINESS_CERTIFICATE`, `FIRE_SAFETY_CERTIFICATE`, `PREMISES_LEASE_CONTRACT`; tùy chọn cho phép null (2): `FOOD_SAFETY_LICENSE`, `CINEMA_LOCATION_LICENSE`; mỗi loại có trường note tùy chọn
+- [ ] Bước 5 — tích chọn điều khoản trước khi submit
 - [ ] Submit cuối cùng chuyển trạng thái `DRAFT → PENDING` bằng transaction nguyên tử
 
 ---

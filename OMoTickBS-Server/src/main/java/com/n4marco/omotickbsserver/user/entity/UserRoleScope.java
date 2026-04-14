@@ -1,5 +1,7 @@
 package com.n4marco.omotickbsserver.user.entity;
 
+import com.n4marco.omotickbsserver.brand.entity.Brand;
+import com.n4marco.omotickbsserver.cinema.entity.Cinema;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -9,7 +11,7 @@ import java.util.UUID;
 
 /**
  * Maps a user to a role within an optional scope (brand or cinema).
- * NULL brand_id + NULL cinema_id = platform-level scope (SUPER_ADMIN, MEMBER).
+ * NULL brand + NULL cinema = platform-level scope (SUPER_ADMIN, MEMBER).
  */
 @Entity
 @Table(name = "user_role_scopes")
@@ -34,12 +36,14 @@ public class UserRoleScope {
     private Role role;
 
     /** NULL = platform-level (no brand constraint). */
-    @Column(name = "brand_id")
-    private UUID brandId;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "brand_id")
+    private Brand brand;
 
     /** NULL = brand-level or platform-level (no cinema constraint). */
-    @Column(name = "cinema_id")
-    private UUID cinemaId;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "cinema_id")
+    private Cinema cinema;
 
     @CreationTimestamp
     @Column(name = "assigned_at", updatable = false)

@@ -162,6 +162,39 @@ Thanh Hòa chịu trách nhiệm toàn bộ vận hành rạp Galaxy Quang Trung
 
 ---
 
+## P-06: Đối Tác Mới (New Partner / Brand Applicant)
+
+**Tên đại diện:** Hoàng Kiên, 38 tuổi, CEO chuỗi rạp địa phương tỉnh Bình Dương
+
+**Mô tả:**
+Hoàng Kiên sở hữu 3 rạp chiếu phim ở Bình Dương và muốn đưa hệ thống bán vé lên online thay vì bán tại quầy. Anh tìm hiểu về OMoTickBS qua giới thiệu, vào website, tự đăng ký tài khoản và điền form đăng ký đối tác. Anh không có đội kỹ thuật hỗ trợ nên cần hướng dẫn rõ ràng từng bước. Sau khi được phê duyệt, anh trở thành Brand Admin và tiếp tục mở thêm chi nhánh.
+
+**Mục tiêu chính:**
+- Đăng ký thương hiệu và rạp chính trên OMoTickBS mà không cần qua đại diện bán hàng
+- Biết chính xác mình đang ở bước nào và cần chuẩn bị gì
+- Không mất công làm lại từ đầu nếu bị gián đoạn giữa chừng
+- Nhận phản hồi rõ ràng từ Super Admin nếu hồ sơ bị từ chối
+
+**Điểm đau (Pain Points):**
+- Không biết cần chuẩn bị giấy tờ gì, loại nào là bắt buộc
+- Lo ngại về độ phức tạp của quy trình pháp lý
+- Muốn biết tiến độ duyệt hồ sơ mà không phải gọi điện hỏi
+
+**Hành vi kỹ thuật:**
+- Dùng Desktop, thường làm ngoài giờ hành chính
+- Kỹ năng kỹ thuật trung bình: dùng email, upload file được
+- Có thể thoát giữa chừng và quay lại sau vài ngày
+
+**Kỳ vọng hệ thống:**
+- Form chia bước rõ ràng, lưu tự động sau mỗi bước
+- Hướng dẫn chi tiết cho từng loại giấy tờ (mô tả, ví dụ, định dạng chấp nhận)
+- Trạng thái hồ sơ minh bạch: đang duyệt / cần bổ sung / đã duyệt
+- Sau khi duyệt, tài khoản hiện tại tự động được nâng quyền (không cần tạo mới)
+
+**Quyền hệ thống:** Ban đầu không có quyền đặc biệt (như P-02); sau khi UC-020 + UC-035 hoàn thành → được gán thêm scope `BRAND_ADMIN`.
+
+---
+
 ## Tóm tắt Persona Map
 
 | Persona | Loại tài khoản | Quyền hệ thống | Primary Surface |
@@ -171,3 +204,4 @@ Thanh Hòa chịu trách nhiệm toàn bộ vận hành rạp Galaxy Quang Trung
 | P-03 Cinema Manager | Staff account | `CINEMA_MANAGER` (1 cinema) | Cinema Dashboard |
 | P-04 Brand Admin | Staff account | `BRAND_ADMIN` (1 brand) | Brand Dashboard |
 | P-05 Super Admin | Platform account | `SUPER_ADMIN` (global) | Admin Dashboard |
+| P-06 New Partner | Tài khoản cơ bản (P-02) | — → `BRAND_ADMIN` sau khi duyệt | Customer Web → Brand Dashboard |

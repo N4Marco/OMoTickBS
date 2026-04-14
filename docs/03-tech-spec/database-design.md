@@ -43,10 +43,16 @@ CREATE TABLE role_permissions (
 -- ==============================================================================
 
 -- Bảng Chuỗi rạp (Brand)
+CREATE TYPE brand_status_enum AS ENUM ('DRAFT', 'PENDING', 'ACTIVE');
 CREATE TABLE brands (
     brand_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    name VARCHAR(100) NOT NULL,
-    logo_url VARCHAR(255)
+    name VARCHAR(100) UNIQUE NOT NULL,
+    logo_url VARCHAR(255),
+    description TEXT,
+    owner_id UUID REFERENCES users(user_id) ON DELETE SET NULL,  -- tài khoản đối tác tạo brand; sau khi duyệt sẽ được gán thêm role BRAND_ADMIN
+    status brand_status_enum DEFAULT 'DRAFT',
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
 -- Bảng Cụm rạp (Cinema)

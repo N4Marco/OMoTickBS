@@ -163,6 +163,19 @@
 
 ## Nhóm 3: Quản lý Chuỗi Rạp (Brand Management)
 
+### UC-020: Đăng ký Brand — Self-Service Onboarding
+
+| Thuộc tính | Nội dung |
+|---|---|
+| **Actor** | Đối tác (P-06) muốn trở thành Brand Admin |
+| **Tiền điều kiện** | Đối tác đã đăng ký và đăng nhập tài khoản cơ bản (UC-041) |
+| **Luồng chính** | 1. Đăng nhập tài khoản cơ bản → 2. Nhập Tên brand, Logo, Mô tả; `onBlur` tên auto-gọi `GET /brands/check-name` → `POST /brands/draft` nhận `brandId` → 3. Upload 6 loại giấy tờ pháp lý, mỗi loại có trường `note` tùy chọn → `POST /brands/{brandId}/documents` → 4. Nhập thông tin rạp chính, hệ thống gán `is_primary=true` → `POST /brands/{brandId}/cinemas` → 5. Tích chọn điều khoản → `POST /brands/{brandId}/submit`; transaction chuyển `DRAFT→PENDING`. Mỗi bước hoàn thành đều lưu ngay vào DB với `status=DRAFT`; nếu thoát giữa chừng, lần sau đăng nhập tiếp tục từ bước chưa xong. |
+| **Luồng thay thế — Tên trùng** | `check-name` trả về `true` → hiển thị lỗi inline, block Submit Step 2 cho đến khi đổi tên. |
+| **Luồng thay thế — Super Admin tự tạo** | Có thể bỏ qua Step 3 (giấy tờ), tự gán sau; sau khi submit Brand tự động chuyển `ACTIVE` bỏ qua bước `PENDING`. |
+| **Hậu điều kiện** | Brand `PENDING`; `owner_id` = tài khoản người gửi; chờ Super Admin duyệt (UC-035). |
+
+---
+
 ### UC-021: Kéo phim về danh mục chuỗi (Pull Movie)
 
 | Thuộc tính | Nội dung |
@@ -254,6 +267,18 @@
 
 ---
 
+### UC-035: Duyệt đăng ký Brand
+
+| Thuộc tính | Nội dung |
+|---|---|
+| **Actor** | Super Admin (P-05) |
+| **Tiền điều kiện** | Có Brand ở trạng thái `PENDING` (từ UC-020) |
+| **Luồng chính** | 1. Vào "Duyệt Brand" → 2. Chọn hồ sơ → 3. Hệ thống chỉ hiển thị các bước đối tác đã hoàn thành → 4A. Duyệt: Brand → `ACTIVE`; thêm `user_role_scopes` cho `owner_id` với role `BRAND_ADMIN` + `brand_id`; gửi email thông báo; ghi audit log → 4B. Từ chối: nhập lý do; Brand giữ `PENDING`; gửi email phản hồi đến tài khoản `owner_id`. |
+| **Luồng thay thế** | Đối tác bổ sung tài liệu và submit lại → Brand quay về `PENDING`, tạo phiên bản mới cho documents. |
+| **Hậu điều kiện** | Duyệt: Brand `ACTIVE`; `owner_id` được gán thêm scope `BRAND_ADMIN`. Từ chối: Brand `PENDING`; đối tác nhận email lý do. |
+
+---
+
 ## Nhóm 5: Tài khoản & Loyalty (Member)
 
 ### UC-041: Đăng ký tài khoản thành viên
@@ -320,14 +345,16 @@
 | UC-013 | Lập lịch chiếu | Cinema Manager | P0 |
 | UC-014 | Tạo sự kiện khuyến mãi | Cinema Manager | P1 |
 | UC-015 | Báo cáo doanh thu | Cinema Manager, Brand Admin | P1 |
+| UC-020 | Đăng ký Brand (Self-Service Onboarding) | Đối tác (Partner) | P0 |
 | UC-021 | Pull phim về catalog | Brand Admin | P0 |
 | UC-022 | Phân bổ phim cho cinema | Brand Admin | P0 |
 | UC-023 | Nộp hồ sơ KYB rạp mới | Brand Admin | P0 |
 | UC-024 | Quản lý Cinema Manager | Brand Admin | P1 |
 | UC-031 | Push phim lên nền tảng | Super Admin | P0 |
-| UC-032 | Duyệt hồ sơ KYB | Super Admin | P0 |
+| UC-032 | Duyệt hồ sơ KYB (Cinema) | Super Admin | P0 |
 | UC-033 | Quản lý người dùng | Super Admin | P1 |
 | UC-034 | Xem Audit Log | Super Admin | P1 |
+| UC-035 | Duyệt đăng ký Brand | Super Admin | P0 |
 | UC-041 | Đăng ký tài khoản | Guest | P0 |
 | UC-042 | Đăng nhập | All staff + Member | P0 |
 | UC-043 | Đổi điểm lấy voucher | Member | P1 |

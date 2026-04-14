@@ -14,7 +14,8 @@
 | Feature | Actor | Priority |
 |---|---|---|
 | Đăng ký / Đăng nhập (JWT + Redis blacklist) | All | P0 |
-| KYB registration & approval workflow | Brand Admin + Super Admin | P0 |
+| Brand self-service onboarding & KYB review (UC-020, UC-035) | Partner (P-06) + Super Admin | P0 |
+| Cinema branch KYB registration & approval (UC-023, UC-032) | Brand Admin + Super Admin | P0 |
 | Cinema, Room, Seat Type, Seat management | Cinema Manager + Brand Admin | P0 |
 | Movie catalog (Admin) + Distribution pipeline | Super Admin + Brand Admin + Cinema Manager | P0 |
 | Screening schedule (with overlap detection) | Cinema Manager | P0 |
@@ -76,7 +77,7 @@
 | Feature | Actor | Rationale |
 |---|---|---|
 | Admin analytics dashboard (revenue, heatmaps) | Super Admin | Business insight |
-| Self-service brand onboarding (no manual KYB approval required for trusted brands) | Brand Admin | Scale |
+| Trusted brand fast-track (auto-approve or skip manual KYB review for pre-screened partners) | Super Admin + Brand Admin | Scale |
 | Mobile apps (React Native) | Guest + Member | Mobile-first Vietnam |
 | Reserved seat pre-sale (before general availability) | Member (premium tier) | Premium value |
 | Partner API (3rd party ticketing integrations) | 3rd parties | Ecosystem |
@@ -92,7 +93,7 @@
 | Phase | Tasks | Duration |
 |---|---|---|
 | Phase 0: Setup | Repo, CI/CD, DB, Auth | 1 tuần |
-| Phase 1: KYB + Cinema Ops | Brand, Cinema, KYB, Rooms, Seats | 2 tuần |
+| Phase 1: Brand Onboarding + Cinema Ops | Brand self-service onboarding (UC-020/UC-035), Cinema, KYB, Rooms, Seats | 2.5 tuần |
 | Phase 2: Movie Pipeline | Movie catalog, Distribution, Screenings | 1.5 tuần |
 | Phase 3: Booking Core | Seat hold, Guest/Member booking | 2 tuần |
 | Phase 4: Payment | VNPay + MoMo + ZaloPay integration | 1.5 tuần |
@@ -100,4 +101,4 @@
 | Phase 6: Notifications | Resend email, QR generation | 0.5 tuần |
 | Phase 7: Frontend | All UI pages + integration | 4 tuần (parallel) |
 | Phase 8: QA & Launch | E2E tests, security scan, staging validation | 1 tuần |
-| **Total** | | **~10–12 tuần** |
+| **Total** | | **~11–13 tuần** |

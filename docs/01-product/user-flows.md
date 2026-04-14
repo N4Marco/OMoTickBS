@@ -147,68 +147,94 @@
 
 ---
 
-## Flow 3: Brand + Cinema Onboarding & KYB
+## Flow 3: Brand Self-Service Onboarding & Review (UC-020 + UC-035)
 
-**Actor:** Đại diện Brand mới (sau khi liên hệ bán hàng với OMoTickBS team)  
+**Actor:** Đối tác mới (P-06), Super Admin (P-05)  
 **Entry point:** Trang đăng ký đối tác  
-**Exit point:** Cinema ở trạng thái ACTIVE, sẵn sàng bán vé
+**Exit point:** Brand `ACTIVE`, Brand Admin sẵn sàng vận hành
 
 ```
 [Trang đăng ký đối tác]
     │
-    ▼
-[Bước 1: Thông tin Brand]
-  ├── Tên chuỗi rạp
-  ├── Logo URL
-  └── Thông tin đại diện (Brand Admin)
-    │
-    ▼
-[Bước 2: Thông tin Rạp Chính (HQ Cinema)]
-  ├── Tên rạp, địa chỉ, tỉnh/thành, tọa độ
-  └── Thông tin Cinema Manager
-    │
-    ▼
-[Bước 3: Upload Hồ sơ Pháp lý]
-  ├── GPKD (mặt trước, mặt sau)
-  ├── Hợp đồng thuê mặt bằng
-  └── CCCD đại diện pháp lý (mặt trước, mặt sau)
-    │
-    ◆ Đủ tài liệu tối thiểu?
-    ├── KHÔNG → Highlight tài liệu còn thiếu
-    └── CÓ
+    ◆ Đã có tài khoản?
+    ├── KHÔNG → [Đăng ký tài khoản cơ bản (UC-041)] → Xác minh email
+    └── CÓ → Đăng nhập
+        │
+        ◆ Có DRAFT đang dở?
+        ├── CÓ → Hiển thị "Tiếp tục hồ sơ còn dang dở" → nhảy đến bước chưa xong
+        └── KHÔNG → Bắt đầu từ đầu
+            │
+            ▼
+    [Bước 2 — Thông tin Brand]
+      ├── Nhập: Tên brand, Logo (upload), Mô tả
+      │
+      ◆ onBlur input tên: GET /brands/check-name?name=...
+      ├── Tên đã tồn tại → Lỗi inline, block Submit
+      └── Tên chưa tồn tại
+          │
+          ▼
+      [⚙️ POST /brands/draft → nhận brandId; status=DRAFT]
+          │
+          ▼
+    [Bước 3 — Giấy tờ pháp lý]
+      ├── Upload 6 loại giấy tờ, mỗi loại có trường note tùy chọn
+      │
+      ◆ Đủ giấy tờ bắt buộc?
+      ├── KHÔNG → Highlight các mục còn thiếu, block Submit
+      └── CÓ
+          │
+          ▼
+      [⚙️ POST /brands/{brandId}/documents; status=DRAFT]
+          │
+          ▼
+    [Bước 4 — Rạp chính]
+      ├── Nhập: Tên rạp, địa chỉ, tỉnh/thành, tọa độ, v.v.
+      ├── Hệ thống tự gán is_primary=true
+      ├── Không cần upload giấy tờ riêng (dùng KYB của Brand ở Bước 3)
+          │
+          ▼
+      [⚙️ POST /brands/{brandId}/cinemas; status=DRAFT]
+          │
+          ▼
+    [Bước 5 — Xác nhận & Submit]
+      ├── Hiển thị tóm tắt toàn bộ thông tin đã điền
+      ├── Tích chọn: "Tôi chịu trách nhiệm... Tôi đồng ý điều khoản"
+          │
+          ▼
+      [⚙️ POST /brands/{brandId}/submit]
+      Transaction: DRAFT → PENDING; commit toàn bộ vào DB
+          │
+          ▼
+    [Trang xác nhận — "Hồ sơ đang chờ duyệt"]
+    ⚙️ Gửi email thông báo đã nhận hồ sơ → tài khoản owner
+        │
+        ▼ (Phía Super Admin — UC-035)
+    [Super Admin nhận hồ sơ mới trong queue]
         │
         ▼
-    [⚙️ Tạo Brand + Cinema (PENDING) + Users]
-    [⚙️ Files upload lên Cloudinary]
-    [⚙️ Tạo KYB submission record]
-    [⚙️ Gửi email xác nhận Brand Admin]
-        │
-        ▼
-    [Dashboard Brand Admin]
-    "Hồ sơ đang chờ duyệt" [PENDING]
-        │
-        ▼ (Phía Super Admin)
-    [Super Admin nhận notification hồ sơ mới]
-        │
-        ▼
-    [Super Admin mở hồ sơ — preview tài liệu]
+    [Super Admin mở hồ sơ — xem thông tin + preview tài liệu]
+    (Chỉ hiển thị các bước đối tác đã hoàn thành)
         │
         ◆ Hồ sơ hợp lệ?
         ├── KHÔNG →
         │   Super Admin nhập lý do từ chối
-        │   ⚙️ KYB → REJECTED; Cinema giữ PENDING
-        │   ⚙️ Gửi email thông báo + lý do → Brand Admin
-        │   Brand Admin có thể sửa và nộp lại (Flow lặp)
+        │   ⚙️ PATCH /admin/brands/{brandId}/reject
+        │   Brand giữ nguyên PENDING
+        │   ⚙️ Gửi email + lý do → tài khoản owner
+        │   Đối tác bổ sung và submit lại (flow lặp từ bước chưa đúng)
         │
         └── CÓ →
-            ⚙️ KYB → VERIFIED
-            ⚙️ Cinema → ACTIVE
-            ⚙️ Ghi Audit Log
-            ⚙️ Gửi email chúc mừng → Brand Admin
+            ⚙️ PATCH /admin/brands/{brandId}/approve
+            ⚙️ Brand → ACTIVE
+            ⚙️ INSERT user_role_scopes: owner_id + BRAND_ADMIN + brand_id
+            ⚙️ Ghi audit log
+            ⚙️ Gửi email chúc mừng → tài khoản owner
                 │
                 ▼
-            [Brand Admin đăng nhập Dashboard]
-            Rạp hiển thị ACTIVE — Sẵn sàng cấu hình và bán vé
+            [Đối tác đăng nhập lại với tài khoản cũ]
+            Token mới chứa scope BRAND_ADMIN
+            Được điều hướng đến Brand Dashboard
+            Rạp chính hiển thị — Sẵn sàng cấu hình và bán vé
 ```
 
 ---
@@ -332,6 +358,6 @@
 |---|---|---|---|
 | Flow 1 | Guest | Tìm phim muốn xem | Vé QR gửi email |
 | Flow 2 | Member | Tìm phim + có voucher | Vé QR + điểm được cộng |
-| Flow 3 | Brand Rep | Muốn gia nhập nền tảng | Cinema ACTIVE |
+| Flow 3 | Đối tác (P-06) + Super Admin | Muốn gia nhập nền tảng | Brand ACTIVE + tài khoản được nâng scope BRAND_ADMIN |
 | Flow 4 | Admin/Brand/Cinema | Phim mới ra rạp | Suất chiếu online |
 | Flow 5 | Member | Có đủ điểm tích lũy | Voucher trong wallet |

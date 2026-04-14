@@ -106,57 +106,22 @@ sequenceDiagram
     participant Worker as NotificationWorker
     participant Email as Resend
 
-    Note over Partner,Client: Bước 2 — Thông tin Brand
-
-    Partner->>Client: Nhập tên brand (onBlur)
-    Client->>API: GET /brands/check-name?name={name}
-    API->>DB: SELECT name FROM brands WHERE name = ?
-    DB-->>API: exists: true/false
-    API-->>Client: {exists}
+    BrandRep->>Client: Điền form đăng ký (Brand + Cinema + Documents)
+    Client->>API: POST /brands/register (multipart/form-data)
     
-    alt Tên đã tồn tại
-        Client-->>Partner: Lỗi inline — block Submit
-    else Tên chưa tồn tại
-        Partner->>Client: Submit thông tin Brand
-        Client->>API: POST /brands/draft {name, logoUrl, description}
-        Note right of API: JWT → owner_id = user hiện tại
-        API->>DB: INSERT brands (status=DRAFT, owner_id)
-        DB-->>API: brandId
-        API-->>Client: {brandId, status: DRAFT}
-        Client-->>Partner: Chuyển Bước 3
-    end
-
-    Note over Partner,Client: Bước 3 — Giấy tờ pháp lý
-
-    Partner->>Client: Upload giấy tờ (6 loại + note)
-    Client->>API: POST /brands/{brandId}/documents (multipart)
-    
-    loop Mỗi file
-        API->>Cloud: Upload file (@RequestPart)
-        Cloud-->>API: secure_url
-        API->>DB: INSERT brand_documents (type, note, file_url, status=DRAFT)
-    end
-    
-    API-->>Client: {documentIds[]}
-    Client-->>Partner: Chuyển Bước 4
-
-    Note over Partner,Client: Bước 4 — Rạp chính
-
-    Partner->>Client: Nhập thông tin rạp chính
-    Client->>API: POST /brands/{brandId}/cinemas {name, address, ...}
-    API->>DB: INSERT cinemas (is_primary=true, status=DRAFT)
-    DB-->>API: cinemaId
-    API-->>Client: {cinemaId}
-    Client-->>Partner: Chuyển Bước 5
-
-    Note over Partner,Client: Bước 5 — Submit
-
-    Partner->>Client: Tích điều khoản → Bấm Submit
-    Client->>API: POST /brands/{brandId}/submit
     API->>DB: BEGIN TRANSACTION
-    API->>DB: UPDATE brands SET status = PENDING
-    API->>DB: UPDATE cinemas SET status = PENDING WHERE is_primary = true
-    API->>DB: INSERT brand_status_action_logs (DRAFT→PENDING)
+    API->>DB: INSERT brands
+    API->>DB: INSERT users (brand_admin, cinema_manager)
+    API->>DB: INSERT user_role_scopes
+    API->>DB: INSERT cinemas (status=PENDING)
+    API->>DB: INSERT cinema_verification_documents (status=PENDING)
+    
+    loop Mỗi file đính kèm
+        API->>Cloud: Upload file
+        Cloud-->>API: secure_url
+        API->>DB: INSERT verification_media (url, type, category)
+    end
+    
     API->>DB: COMMIT TRANSACTION
     DB-->>API: OK
     API->>MQ: Publish brand.notification {brandId, ownerEmail}
@@ -168,27 +133,26 @@ sequenceDiagram
 
     Note over SuperAdmin: UC-035 — Super Admin xét duyệt
 
-    SuperAdmin->>Client: GET /admin/brands?status=PENDING
-    Client->>API: GET /admin/brands?status=PENDING
-    API->>DB: SELECT brands WHERE status=PENDING ORDER BY updated_at ASC
-    DB-->>API: [{brandId, name, ownerEmail, ...}]
-    API-->>Client: danh sách hồ sơ pending
-
-    SuperAdmin->>Client: Mở hồ sơ
-    Client->>API: GET /admin/brands/{brandId}
-    API->>DB: SELECT brand + documents + cinema is_primary
-    DB-->>API: {brand, documents[], cinema}
-    API-->>Client: chi tiết hồ sơ + Cloudinary URLs
-    Client-->>SuperAdmin: Preview tài liệu
+    SuperAdmin->>Client: GET /admin/kyb?status=PENDING
+    Client->>API: GET /admin/kyb?status=PENDING
+    API->>DB: SELECT pending KYB submissions
+    DB-->>API: List of pending submissions
+    API-->>Client: [{cinemaId, documentId, submittedAt, ...}]
+    
+    SuperAdmin->>Client: Mở hồ sơ để review
+    Client->>API: GET /admin/kyb/{documentId}
+    API->>DB: SELECT document + media URLs
+    DB-->>API: document details
+    API-->>Client: {documentDetails, mediaUrls: [cloudinary_urls]}
+    Client-->>SuperAdmin: Preview tài liệu (Cloudinary viewer)
 
     alt Super Admin Duyệt
         SuperAdmin->>Client: PATCH /admin/brands/{brandId}/approve
         Client->>API: PATCH /admin/brands/{brandId}/approve
         API->>DB: BEGIN TRANSACTION
-        API->>DB: UPDATE brands SET status = ACTIVE
-        API->>DB: UPDATE cinemas SET status = ACTIVE WHERE is_primary = true
-        API->>DB: INSERT user_role_scopes (owner_id, BRAND_ADMIN, brand_id)
-        API->>DB: INSERT brand_status_action_logs (PENDING→ACTIVE, actor=superAdminId)
+        API->>DB: UPDATE cinema_verification_documents → VERIFIED
+        API->>DB: UPDATE cinemas.status → ACTIVE
+        API->>DB: INSERT cinema_status_action_logs (PENDING→ACTIVE, actor=superAdminId)
         API->>DB: COMMIT TRANSACTION
         API->>MQ: Publish brand.result {ownerEmail, result: "approved"}
         MQ->>Worker: Consume
@@ -201,7 +165,8 @@ sequenceDiagram
         SuperAdmin->>Client: PATCH /admin/brands/{brandId}/reject {reason}
         Client->>API: PATCH /admin/brands/{brandId}/reject {reason}
         API->>DB: BEGIN TRANSACTION
-        API->>DB: INSERT brand_status_action_logs (PENDING→PENDING, reason, actor)
+        API->>DB: UPDATE cinema_verification_documents → REJECTED (reason)
+        API->>DB: INSERT cinema_status_action_logs (PENDING→REJECTED)
         API->>DB: COMMIT TRANSACTION
         API->>MQ: Publish brand.result {ownerEmail, result: "rejected", reason}
         MQ->>Worker: Consume

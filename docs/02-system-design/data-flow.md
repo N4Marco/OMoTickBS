@@ -256,14 +256,15 @@
     ▼
 [Browser] ──► Chuyển Bước 3; lưu brandId vào state
 
-──── Bước 3: Giấy tờ pháp lý ────────────────────────────────
+──── Bước 3: Giấy tờ pháp lý Brand (3 loại bắt buộc) ────────────────────────────────
 
     │ (7) POST /api/v1/brands/{brandId}/documents
-    │     multipart/form-data: [{file, document_type, note}] × N
+    │     multipart/form-data: [{file, document_type, note}] × 3
+    │     document_type ∈ {BUSINESS_REGISTRATION_CERTIFICATE, FILM_SCREENING_LICENSE, TRADEMARK_CERTIFICATE}
     ▼
 [API Server — @RequestPart xử lý song song file và JSON metadata]
     │
-    loop Mỗi file
+    loop Mỗi file (3 files)
         │ (8) Upload file lên Cloudinary SDK
         ▼
     [Cloudinary]
@@ -277,7 +278,7 @@
     ▼
 [Browser] ──► Chuyển Bước 4
 
-──── Bước 4: Rạp chính ────────────────────────────────────────
+──── Bước 4: Thông tin Rạp chính ────────────────────────────────────────
 
     │ (12) POST /api/v1/brands/{brandId}/cinemas
     │      Body: {name, address, province, lat, long, ...}
@@ -291,23 +292,48 @@
     ▼
 [Browser] ──► Chuyển Bước 5
 
-──── Bước 5: Submit ────────────────────────────────────────────
+──── Bước 5: Giấy tờ pháp lý Rạp chính (5 loại, 2 tùy chọn) ────────────────────────────────
 
-    │ (15) POST /api/v1/brands/{brandId}/submit
+    │ (15) POST /api/v1/cinemas/{cinemaId}/documents
+    │      multipart/form-data: [{file, document_type, note}] × 5
+    │      document_type ∈ {BRANCH_BUSINESS_CERTIFICATE, FIRE_SAFETY_CERTIFICATE, FOOD_SAFETY_LICENSE,
+    │                        PREMISES_LEASE_CONTRACT, CINEMA_LOCATION_LICENSE}
+    │      FOOD_SAFETY_LICENSE, CINEMA_LOCATION_LICENSE: file optional; record vẫn INSERT với document_number=NULL
+    ▼
+[API Server]
+    │
+    loop Mỗi file có nội dung
+        │ (16) Upload file lên Cloudinary SDK
+        ▼
+    [Cloudinary]
+        │ (17) Trả về secure_url
+        ▼
+    [API Server]
+        │ (18) INSERT cinema_documents (cinema_id, document_type, note, file_url, status=DRAFT)
+    end
+    │
+    │ (19) Response: {documentIds[]}
+    ▼
+[Browser] ──► Chuyển Bước 6
+
+──── Bước 6: Submit ────────────────────────────────────────────
+
+    │ (20) POST /api/v1/brands/{brandId}/submit
     ▼
 [API Server — BrandSubmitService]
     │
-    │ (16) BEGIN TRANSACTION
+    │ (21) BEGIN TRANSACTION
     │      UPDATE brands SET status = 'PENDING'
     │      UPDATE cinemas SET status = 'PENDING' WHERE brand_id = ? AND is_primary = true
-    │      INSERT brand_status_action_logs (DRAFT→PENDING, actor=owner_id)
+    │      INSERT status_action_logs (entity_type='BRAND', DRAFT→PENDING, actor=owner_id)
+    │      INSERT status_action_logs (entity_type='CINEMA', DRAFT→PENDING, actor=owner_id)
     │      COMMIT TRANSACTION
     ▼
 [RabbitMQ — brand.exchange]
-    │ (17) Publish: {brandId, ownerEmail} → brand.notification queue
+    │ (22) Publish: {brandId, ownerEmail} → brand.notification queue
     ▼
 [NotificationWorker → Resend]
-    │ (18) Gửi email xác nhận hồ sơ đã nhận → owner email
+    │ (23) Gửi email xác nhận hồ sơ đã nhận → owner email
     ▼
 [Browser] ──► Trang "Hồ sơ đang chờ duyệt"
 ```
@@ -334,10 +360,10 @@
     ▼
 [API Server]
     │
-    │ (5) SELECT brand + documents (chỉ bước đã hoàn thành) + cinema is_primary
+    │ (5) SELECT brand + brand_documents + cinema (is_primary=true) + cinema_documents WHERE cinema.is_primary=true
     ▼
 [PostgreSQL + Cloudinary URLs]
-    │ (6) Response: {brand, documents[{type, note, fileUrl}], cinema}
+    │ (6) Response: {brand, brandDocuments[{type, note, fileUrl}], cinema, cinemaDocuments[{type, note, fileUrl}]}
     ▼
 [Super Admin] — Preview tài liệu (Cloudinary viewer)
 
@@ -348,10 +374,13 @@
 [API Server]
     │
     │ (8A) BEGIN TRANSACTION
+    │      UPDATE brand_documents SET verification_status = 'VERIFIED', verified_by = superAdminId
+    │      UPDATE cinema_documents SET verification_status = 'VERIFIED', verified_by = superAdminId WHERE document_number IS NOT NULL
     │      UPDATE brands SET status = 'ACTIVE'
     │      UPDATE cinemas SET status = 'ACTIVE' WHERE brand_id = ? AND is_primary = true
     │      INSERT user_role_scopes (user_id=owner_id, role=BRAND_ADMIN, brand_id=brandId)
-    │      INSERT brand_status_action_logs (PENDING→ACTIVE, actor=superAdminId)
+    │      INSERT status_action_logs (entity_type='BRAND', PENDING→ACTIVE, actor=superAdminId)
+    │      INSERT status_action_logs (entity_type='CINEMA', PENDING→ACTIVE, actor=superAdminId)
     │      COMMIT TRANSACTION
     ▼
 [RabbitMQ — brand.exchange]
@@ -371,7 +400,7 @@
     │
     │ (8B) BEGIN TRANSACTION
     │      -- Brand giữ nguyên PENDING (không đổi status)
-    │      INSERT brand_status_action_logs (PENDING→PENDING, reason, actor=superAdminId)
+    │      INSERT status_action_logs (entity_type='BRAND', PENDING→PENDING, reason, actor=superAdminId)
     │      COMMIT TRANSACTION
     ▼
 [RabbitMQ — brand.exchange]
@@ -394,6 +423,7 @@
 | Payment events | PostgreSQL | — | booking.exchange |
 | Movie catalog | PostgreSQL | 5 min page cache | — |
 | Brand documents (KYB) | PostgreSQL + Cloudinary URLs | — | brand.notification |
+| Cinema documents (KYB) | PostgreSQL + Cloudinary URLs | — | brand.notification |
 | Brand/Cinema status | PostgreSQL | — | brand.exchange |
 | JWT blacklist | Redis only | — | — |
 | Loyalty points | PostgreSQL | — | — |

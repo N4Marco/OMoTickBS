@@ -174,51 +174,72 @@
 
 ---
 
-## Epic 3: Cinema Onboarding & KYB
+## Epic 3: Brand Onboarding & KYB
 
-### US-021: Đăng ký brand và rạp chính
-**As a** đại diện chuỗi rạp mới,  
-**I want to** đăng ký chuỗi rạp của mình trên OMoTickBS,  
-**so that** chúng tôi có thể bắt đầu bán vé trực tuyến qua nền tảng.
+### US-021: Đăng ký Brand theo quy trình Self-Service (đa bước)
+**As a** đối tác mới (P-06),  
+**I want to** điền form đăng ký Brand theo từng bước, với hướng dẫn rõ ràng cho từng loại giấy tờ,  
+**so that** tôi có thể tự hoàn thành hồ sơ mà không cần hỗ trợ trực tiếp.
 
-**UC:** UC-023
+**UC:** UC-020
 
 **Acceptance Criteria:**
-- [ ] Form đăng ký gồm 3 phần: (1) Thông tin Brand, (2) Thông tin Rạp Chính, (3) Upload Hồ sơ Pháp lý
-- [ ] Upload: GPKD (mặt trước/sau), Hợp đồng thuê, CCCD đại diện (mặt trước/sau)
-- [ ] Hỗ trợ định dạng: JPG, PNG, PDF. Kích thước tối đa 10MB / file
-- [ ] Sau khi gửi: email xác nhận gửi đến Brand Admin; dashboard hiển thị trạng thái "Đang chờ duyệt"
-- [ ] Không thể gửi form nếu thiếu trường bắt buộc hoặc file pháp lý tối thiểu
+- [ ] Form chia 4 bước rõ ràng: (1) Thông tin Brand → (2) Giấy tờ pháp lý → (3) Rạp chính → (4) Xác nhận
+- [ ] `onBlur` input tên brand: tự động kiểm tra trùng, hiển thị lỗi inline nếu đã tồn tại
+- [ ] Bước 2 — mỗi loại giấy tờ có: tiêu đề, mô tả mục đích, hướng dẫn chụp, trường note tùy chọn
+- [ ] Hỗ trợ định dạng: JPG, PNG, PDF; tối đa 10MB / file
+- [ ] Bước 3 — nhập thông tin rạp chính; hệ thống tự gán `is_primary=true`, không yêu cầu giấy tờ riêng
+- [ ] Bước 4 — tích chọn điều khoản trước khi submit
+- [ ] Submit cuối cùng chuyển trạng thái `DRAFT → PENDING` bằng transaction nguyên tử
 
 ---
 
-### US-022: Theo dõi trạng thái hồ sơ KYB
-**As a** Brand Admin,  
-**I want to** theo dõi trạng thái hồ sơ pháp lý đang duyệt,  
-**so that** tôi biết khi nào rạp được phép hoạt động và cần bổ sung gì nếu bị từ chối.
+### US-022: Tiếp tục hồ sơ đăng ký còn dang dở (Draft Recovery)
+**As a** đối tác mới (P-06),  
+**I want to** quay lại và tiếp tục hồ sơ đã điền dở từ lần trước,  
+**so that** tôi không phải bắt đầu lại từ đầu nếu bị gián đoạn.
 
-**UC:** UC-032
+**UC:** UC-020
 
 **Acceptance Criteria:**
-- [ ] Dashboard hiển thị trạng thái KYB: Pending / Verified / Rejected cho từng rạp
-- [ ] Nếu Rejected: hiển thị rõ lý do từ chối và hướng dẫn bổ sung hồ sơ
-- [ ] Có thể nộp lại hồ sơ sau khi bị từ chối (tạo submission mới)
-- [ ] Nhận email thông báo khi trạng thái thay đổi
+- [ ] Sau mỗi bước submit thành công, dữ liệu được lưu ngay vào DB với `status=DRAFT`
+- [ ] Khi đăng nhập lại mà có DRAFT tồn tại: hiển thị prompt "Bạn có hồ sơ đang dở, tiếp tục?"
+- [ ] Hệ thống tự nhảy đến bước đầu tiên chưa hoàn thành
+- [ ] Cho phép quay về bước trước để chỉnh sửa thông tin đã điền
+- [ ] Đối tác có thể hủy DRAFT và bắt đầu lại
 
 ---
 
-### US-023: Duyệt hồ sơ KYB (Super Admin)
-**As a** Super Admin,  
-**I want to** xem xét và duyệt / từ chối hồ sơ KYB của rạp,  
-**so that** chỉ những rạp hợp lệ về mặt pháp lý mới được phép bán vé trên nền tảng.
+    ### US-023: Theo dõi trạng thái hồ sơ Brand
+**As a** đối tác mới (P-06),  
+**I want to** biết hồ sơ của mình đang ở trạng thái nào,  
+**so that** tôi không phải chờ đợi mà không biết gì.
 
-**UC:** UC-032
+**UC:** UC-020, UC-035
 
 **Acceptance Criteria:**
-- [ ] Queue danh sách hồ sơ pending, sắp xếp theo thời gian nộp (FIFO)
-- [ ] Preview tài liệu đính kèm trực tiếp trong dashboard (không cần download)
-- [ ] Approve: Cinema chuyển sang `ACTIVE`; Email thông báo gửi Brand Admin
-- [ ] Reject: Bắt buộc nhập lý do; Cinema giữ `PENDING`; Email thông báo gửi Brand Admin
+- [ ] Trang trạng thái hiển thị: `DRAFT` / `PENDING` / `ACTIVE` với mô tả rõ nghĩa
+- [ ] Nếu `PENDING`: hiển thị thời gian nộp, hướng dẫn chờ đợi
+- [ ] Nếu bị từ chối: hiển thị lý do từ chối và hướng dẫn bổ sung hồ sơ
+- [ ] Nhận email thông báo khi trạng thái thay đổi (PENDING → ACTIVE hoặc bị từ chối)
+- [ ] Sau khi ACTIVE: được điều hướng tự động đến Brand Dashboard khi đăng nhập
+
+---
+
+### US-024: Duyệt đăng ký Brand (Super Admin)
+**As a** Super Admin (P-05),  
+**I want to** xem xét và phê duyệt hoặc từ chối hồ sơ đăng ký Brand,  
+**so that** chỉ những thương hiệu hợp lệ về pháp lý mới được phép hoạt động trên nền tảng.
+
+**UC:** UC-035
+
+**Acceptance Criteria:**
+- [ ] Queue danh sách Brand `PENDING`, sắp xếp theo thời gian nộp (FIFO)
+- [ ] Xem chi tiết hồ sơ: thông tin brand, tất cả giấy tờ pháp lý (có note của đối tác), thông tin rạp chính
+- [ ] Preview giấy tờ trực tiếp trong dashboard (Cloudinary viewer, không cần download)
+- [ ] Hệ thống chỉ hiển thị các bước đối tác đã hoàn thành
+- [ ] Duyệt: Brand → `ACTIVE`; `owner_id` được gán thêm scope `BRAND_ADMIN`; email thông báo tự động gửi
+- [ ] Từ chối: bắt buộc nhập lý do; Brand giữ `PENDING`; email phản hồi gửi đến tài khoản owner
 - [ ] Ghi audit log với actor, thời gian, trạng thái trước/sau
 
 ---

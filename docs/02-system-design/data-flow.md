@@ -223,63 +223,164 @@
 
 ---
 
-## Flow D: Cinema KYB Verification
+## Flow D: Brand Self-Service Onboarding & Review (UC-020 + UC-035)
+
+### D.1 Đối tác điền form đa bước
 
 ```
-[Brand Admin — Registration Form]
-    │
-    │ (1) POST /api/v1/brands/register
-    │     multipart/form-data: brand info + cinema info + documents
+[Browser — Đối tác (P-06), đã đăng nhập]
+
+──── Bước 2: Thông tin Brand ────────────────────────────────
+
+    │ (1) GET /api/v1/brands/check-name?name={name}   (onBlur)
     ▼
-[API Server — CinemaRegistrationController]
+[API Server — BrandController]
     │
-    │ (2) BEGIN TRANSACTION
-    │     INSERT brands
-    │     INSERT users (brand_admin, cinema_manager)
-    │     INSERT user_role_scopes (brand scope, cinema scope)
-    │     INSERT cinemas (status=PENDING)
-    │     INSERT cinema_verification_documents (status=PENDING)
-    ▼
-[Cloudinary SDK]
-    │ (3) Upload files → trả về secure_url per file
+    │ (2) SELECT COUNT(*) FROM brands WHERE name = ? AND status != 'DRAFT'
     ▼
 [PostgreSQL]
-    │ (4) INSERT verification_media (document_id, file_url, file_type)
-    │     COMMIT TRANSACTION
+    │ (3) Trả về {exists: true/false}
     ▼
-[RabbitMQ — kyb.exchange]
-    │ (5) Publish: {cinemaId, documentId} → kyb.notification queue
-    ▼
-[NotificationWorker]
-    │ (6) Gửi email xác nhận hồ sơ đã nhận → Brand Admin email
-    ▼
-[PostgreSQL — Super Admin sees PENDING in KYB queue]
+[Browser] — Hiển thị lỗi inline nếu tên trùng; cho phép Submit nếu không trùng
 
-─────────────────────────────────────────────
+    │ (4) POST /api/v1/brands/draft
+    │     Body: {name, logoUrl, description}
+    │     JWT xác định owner_id = user hiện tại
+    ▼
+[API Server]
+    │
+    │ (5) INSERT brands (name, logo_url, description, owner_id, status=DRAFT)
+    ▼
+[PostgreSQL]
+    │ (6) Response: {brandId, status: DRAFT}
+    ▼
+[Browser] ──► Chuyển Bước 3; lưu brandId vào state
 
-[Super Admin — KYB Review Dashboard]
+──── Bước 3: Giấy tờ pháp lý ────────────────────────────────
+
+    │ (7) POST /api/v1/brands/{brandId}/documents
+    │     multipart/form-data: [{file, document_type, note}] × N
+    ▼
+[API Server — @RequestPart xử lý song song file và JSON metadata]
     │
-    │ (7) GET /api/v1/admin/kyb?status=PENDING (paged)
-    │     GET /api/v1/admin/kyb/{documentId} (chi tiết + media URLs)
-    ▼
-    │ (8) PATCH /api/v1/admin/kyb/{documentId}/approve   (hoặc /reject)
-    │     Body: {reason?: string}
-    ▼
-[API Server — KYBController]
+    loop Mỗi file
+        │ (8) Upload file lên Cloudinary SDK
+        ▼
+    [Cloudinary]
+        │ (9) Trả về secure_url
+        ▼
+    [API Server]
+        │ (10) INSERT brand_documents (brand_id, document_type, note, file_url, status=DRAFT)
+    end
     │
-    │ (9) BEGIN TRANSACTION
-    │     UPDATE cinema_verification_documents.status = VERIFIED/REJECTED
-    │     UPDATE cinemas.status = ACTIVE (nếu approve)
-    │     INSERT cinema_status_action_logs (actor, prev/next status, reason)
-    │     COMMIT TRANSACTION
+    │ (11) Response: {documentIds[]}
     ▼
-[RabbitMQ — kyb.exchange]
-    │ (10) Publish: {brandAdminEmail, result: "approved"/"rejected", reason?}
+[Browser] ──► Chuyển Bước 4
+
+──── Bước 4: Rạp chính ────────────────────────────────────────
+
+    │ (12) POST /api/v1/brands/{brandId}/cinemas
+    │      Body: {name, address, province, lat, long, ...}
+    ▼
+[API Server]
+    │
+    │ (13) INSERT cinemas (brand_id, name, address, ..., is_primary=true, status=DRAFT)
+    ▼
+[PostgreSQL]
+    │ (14) Response: {cinemaId}
+    ▼
+[Browser] ──► Chuyển Bước 5
+
+──── Bước 5: Submit ────────────────────────────────────────────
+
+    │ (15) POST /api/v1/brands/{brandId}/submit
+    ▼
+[API Server — BrandSubmitService]
+    │
+    │ (16) BEGIN TRANSACTION
+    │      UPDATE brands SET status = 'PENDING'
+    │      UPDATE cinemas SET status = 'PENDING' WHERE brand_id = ? AND is_primary = true
+    │      INSERT brand_status_action_logs (DRAFT→PENDING, actor=owner_id)
+    │      COMMIT TRANSACTION
+    ▼
+[RabbitMQ — brand.exchange]
+    │ (17) Publish: {brandId, ownerEmail} → brand.notification queue
     ▼
 [NotificationWorker → Resend]
-    │ (11) Gửi email kết quả KYB → Brand Admin
+    │ (18) Gửi email xác nhận hồ sơ đã nhận → owner email
     ▼
-[End] — Cinema ACTIVE nếu approved; Brand nhận feedback nếu rejected
+[Browser] ──► Trang "Hồ sơ đang chờ duyệt"
+```
+
+---
+
+### D.2 Super Admin duyệt Brand (UC-035)
+
+```
+[Super Admin — Admin Dashboard]
+    │
+    │ (1) GET /api/v1/admin/brands?status=PENDING    (paged, FIFO)
+    ▼
+[API Server]
+    │
+    │ (2) SELECT brands JOIN brand_documents JOIN cinemas WHERE status=PENDING
+    ▼
+[PostgreSQL]
+    │ (3) [{brandId, name, ownerEmail, submittedAt, ...}]
+    ▼
+[Super Admin] — Chọn hồ sơ cần xét duyệt
+
+    │ (4) GET /api/v1/admin/brands/{brandId}
+    ▼
+[API Server]
+    │
+    │ (5) SELECT brand + documents (chỉ bước đã hoàn thành) + cinema is_primary
+    ▼
+[PostgreSQL + Cloudinary URLs]
+    │ (6) Response: {brand, documents[{type, note, fileUrl}], cinema}
+    ▼
+[Super Admin] — Preview tài liệu (Cloudinary viewer)
+
+    ─── Nhánh Duyệt ────────────────────────────────────────────
+
+    │ (7A) PATCH /api/v1/admin/brands/{brandId}/approve
+    ▼
+[API Server]
+    │
+    │ (8A) BEGIN TRANSACTION
+    │      UPDATE brands SET status = 'ACTIVE'
+    │      UPDATE cinemas SET status = 'ACTIVE' WHERE brand_id = ? AND is_primary = true
+    │      INSERT user_role_scopes (user_id=owner_id, role=BRAND_ADMIN, brand_id=brandId)
+    │      INSERT brand_status_action_logs (PENDING→ACTIVE, actor=superAdminId)
+    │      COMMIT TRANSACTION
+    ▼
+[RabbitMQ — brand.exchange]
+    │ (9A) Publish: {ownerEmail, result: "approved", brandId}
+    ▼
+[NotificationWorker → Resend]
+    │ (10A) Gửi email chúc mừng "Brand đã được kích hoạt" → owner
+    ▼
+[End] — Brand ACTIVE; owner đăng nhập lại nhận scope BRAND_ADMIN
+
+    ─── Nhánh Từ Chối ──────────────────────────────────────────
+
+    │ (7B) PATCH /api/v1/admin/brands/{brandId}/reject
+    │      Body: {reason}
+    ▼
+[API Server]
+    │
+    │ (8B) BEGIN TRANSACTION
+    │      -- Brand giữ nguyên PENDING (không đổi status)
+    │      INSERT brand_status_action_logs (PENDING→PENDING, reason, actor=superAdminId)
+    │      COMMIT TRANSACTION
+    ▼
+[RabbitMQ — brand.exchange]
+    │ (9B) Publish: {ownerEmail, result: "rejected", reason}
+    ▼
+[NotificationWorker → Resend]
+    │ (10B) Gửi email từ chối + lý do → owner
+    ▼
+[End] — Đối tác bổ sung tài liệu và submit lại (lặp D.1 từ bước có vấn đề)
 ```
 
 ---
@@ -292,6 +393,7 @@
 | Booking state | PostgreSQL | Seat hold TTL keys | booking.confirm queue |
 | Payment events | PostgreSQL | — | booking.exchange |
 | Movie catalog | PostgreSQL | 5 min page cache | — |
-| KYB documents | PostgreSQL + Cloudinary URLs | — | kyb.notification |
+| Brand documents (KYB) | PostgreSQL + Cloudinary URLs | — | brand.notification |
+| Brand/Cinema status | PostgreSQL | — | brand.exchange |
 | JWT blacklist | Redis only | — | — |
 | Loyalty points | PostgreSQL | — | — |

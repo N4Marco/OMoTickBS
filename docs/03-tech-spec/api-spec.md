@@ -48,17 +48,37 @@
 
 ## 3. Brands (`/brands`)
 
+### 3.1 Self-Service Onboarding (UC-020)
+
 | Method | Path | Auth | Mô tả | Request Body | Response |
 |---|---|---|---|---|---|
-| POST | `/brands/register` | PUBLIC | Đăng ký brand + rạp chính + hồ sơ KYB | multipart/form-data | `{brandId, cinemaId, status: PENDING}` |
+| GET | `/brands/check-name` | MEMBER | Kiểm tra tên brand trùng. Gọi `onBlur` input tên. | `?name={name}` | `{exists: bool}` |
+| POST | `/brands/draft` | MEMBER | Lưu thông tin cơ bản (Step 2). Token JWT xác định `owner_id`. | `{name, logoUrl, description}` | `{brandId, status: DRAFT}` |
+| POST | `/brands/{brandId}/documents` | MEMBER | Tải lên giấy tờ pháp lý (Step 3). `@RequestPart` xử lý song song file và JSON. | `multipart/form-data: [{file, document_type, note}]` | `{documentIds[]}` |
+| POST | `/brands/{brandId}/cinemas` | MEMBER | Lưu rạp chính (Step 4). Tự động gán `is_primary = true`. | `{name, address, province, lat, long, ...}` | `{cinemaId}` |
+| POST | `/brands/{brandId}/submit` | MEMBER | Transaction: `DRAFT` → `PENDING`, commit toàn bộ (Step 5). | — | `{brandId, status: PENDING}` |
+
+### 3.2 Brand Management
+
+| Method | Path | Auth | Mô tả | Request Body | Response |
+|---|---|---|---|---|---|
 | GET | `/brands/{brandId}` | BRAND | Thông tin brand của mình | — | `{brand}` |
-| PATCH | `/brands/{brandId}` | BRAND | Cập nhật thông tin brand | `{name?, logoUrl?}` | `{brand}` |
+| PATCH | `/brands/{brandId}` | BRAND | Cập nhật thông tin brand | `{name?, logoUrl?, description?}` | `{brand}` |
 | GET | `/brands/{brandId}/cinemas` | BRAND | Danh sách cinema thuộc brand | `?status` | `{cinemas[]}` |
 | GET | `/brands/{brandId}/movies` | BRAND | Danh mục phim đã pull | `?page&size` | `{movies[], total}` |
 | POST | `/brands/{brandId}/movies/{movieId}/pull` | BRAND | Pull phim về danh mục brand | — | `{brandMovieId}` |
 | DELETE | `/brands/{brandId}/movies/{movieId}` | BRAND | Unpull phim (nếu chưa có screening) | — | `{message}` |
 | POST | `/brands/{brandId}/cinemas/{cinemaId}/movies/{movieId}` | BRAND | Phân bổ phim cho 1 cinema | — | `{cinemaMovieId}` |
 | DELETE | `/brands/{brandId}/cinemas/{cinemaId}/movies/{movieId}` | BRAND | Hủy phân bổ phim (nếu chưa có screening) | — | `{message}` |
+
+### 3.3 Brand Review (UC-035)
+
+| Method | Path | Auth | Mô tả | Request Body | Response |
+|---|---|---|---|---|---|
+| GET | `/admin/brands` | ADMIN | Danh sách brand theo trạng thái | `?status&page` | `{brands[], total}` |
+| GET | `/admin/brands/{brandId}` | ADMIN | Chi tiết hồ sơ brand + tài liệu KYB | — | `{brand, documents[], cinema}` |
+| PATCH | `/admin/brands/{brandId}/approve` | ADMIN | Duyệt brand → `ACTIVE`; gán scope `BRAND_ADMIN` cho `owner_id`. | — | `{brand, message}` |
+| PATCH | `/admin/brands/{brandId}/reject` | ADMIN | Từ chối brand, giữ `PENDING`. | `{reason}` | `{message}` |
 
 ---
 

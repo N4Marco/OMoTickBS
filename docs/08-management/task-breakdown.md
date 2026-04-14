@@ -36,8 +36,8 @@
 | BE-012 | Flyway V2: users table + user_role_scopes table + DataSeeder (CommandLineRunner, SETUP_ADMIN_EMAIL/PASSWORD) | - | P0 | BE-011 |
 | BE-013 | Implement JWT HS256 (HMAC secret) + JwtUtil| - | P0 | BE-001 |
 | BE-014 | JwtAuthFilter (request filter) | - | P0 | BE-013 |
-| BE-015 | POST /auth/register — Member registration | UC-043 | P0 | BE-014 |
-| BE-016 | POST /auth/login — Login + issue tokens | UC-043 | P0 | BE-014 |
+| BE-015 | POST /auth/register — Member registration | UC-041 | P0 | BE-014 |
+| BE-016 | POST /auth/login — Login + issue tokens | UC-042 | P0 | BE-014 |
 | BE-017 | POST /auth/logout — Redis blacklist | - | P0 | BE-013 |
 | BE-018 | POST /auth/refresh — Refresh token | - | P0 | BE-013 |
 | BE-019 | RBAC @RequiresPermission annotation + AOP | - | P0 | BE-014 |
@@ -50,24 +50,31 @@
 
 ---
 
-## Phase 2: Brand & Cinema + KYB
+## Phase 2: Brand Onboarding + Cinema Management
+
+### Brand Self-Service Onboarding (UC-020 + UC-035)
 
 | ID | Task | UC/BL Ref | Priority | Dependency |
 |---|---|---|---|---|
-| BE-021 | Flyway V3: brands + cinemas + cinema_verification_documents | - | P0 | BE-012 |
-| BE-022 | POST /brands — Create brand (Super Admin) | UC-031 | P0 | BE-021 |
-| BE-023 | GET/PATCH /brands/{id} — Manage brand | - | P0 | BE-022 |
-| BE-024 | POST /brands/{id}/cinemas — Create cinema | UC-021 | P0 | BE-021 |
-| BE-025 | GET /brands/{id}/cinemas, GET /cinemas/{id} | - | P0 | BE-024 |
-| BE-026 | POST /cinemas/{id}/kyb — Upload KYB documents (multipart + Cloudinary) | UC-021 | P0 | BE-005 |
-| BE-027 | GET /admin/kyb — List pending KYB | UC-031 | P0 | BE-026 |
-| BE-028 | PATCH /admin/kyb/{id}/approve — Approve + RabbitMQ notify | BL-002 | P0 | BE-004 |
-| BE-029 | PATCH /admin/kyb/{id}/reject — Reject + RabbitMQ notify | BL-002 | P0 | BE-004 |
-| BE-030 | KybNotificationConsumer — send email via Resend | - | P0 | BE-006 |
-| FE-021 | Brand Admin dashboard layout | - | P0 | FE-014 |
-| FE-022 | Cinema list + create cinema form | UC-021 | P0 | FE-005 |
-| FE-023 | KYB document upload form (multipart) | UC-021 | P0 | FE-005 |
-| FE-024 | Super Admin KYB review screen | UC-031 | P0 | FE-014 |
+| BE-021 | Flyway V3: brands (status enum, owner_id, description) + brand_documents + cinemas | - | P0 | BE-012 |
+| BE-022 | Brand Onboarding APIs: GET /brands/check-name · POST /brands/draft · POST /brands/{id}/documents · POST /brands/{id}/submit | UC-020 | P0 | BE-005, BE-021 |
+| BE-023 | GET/PATCH /brands/{id} — Manage brand info | - | P0 | BE-022 |
+| BE-024 | GET /admin/brands + GET /admin/brands/{id} — Brand review queue | UC-035 | P0 | BE-021 |
+| BE-025 | PATCH /admin/brands/{id}/approve — Grant BRAND_ADMIN scope + INSERT user_role_scopes | UC-035 | P0 | BE-004, BE-024 |
+| BE-026 | PATCH /admin/brands/{id}/reject — Reject + RabbitMQ notify | UC-035 | P0 | BE-004, BE-024 |
+
+### Cinema Branch Management (UC-023 + UC-024 + UC-032)
+
+| ID | Task | UC/BL Ref | Priority | Dependency |
+|---|---|---|---|---|
+| BE-027 | POST /brands/{id}/cinemas — Create cinema branch + branch KYB docs (multipart + Cloudinary) | UC-023 | P0 | BE-005, BE-022 |
+| BE-028 | GET /brands/{id}/cinemas + GET /cinemas/{id} | - | P0 | BE-027 |
+| BE-029 | GET /admin/kyb + PATCH /admin/kyb/{id}/approve + /reject — Cinema KYB review | UC-032 | P0 | BE-004, BE-027 |
+| BE-030 | Brand + Cinema KYB Notification Consumers (RabbitMQ → Resend) | - | P0 | BE-006 |
+| FE-021 | Brand Admin + Cinema Manager dashboard layout | - | P0 | FE-014 |
+| FE-022 | Multi-step Brand Onboarding form (Steps 2–5, onBlur name check, draft recovery) | UC-020 | P0 | FE-005 |
+| FE-023 | Brand onboarding status page + Super Admin brand review screen | UC-020, UC-035 | P0 | FE-014 |
+| FE-024 | Cinema branch form + KYB upload + Super Admin cinema KYB review screen | UC-023, UC-032 | P0 | FE-014 |
 
 ---
 
@@ -76,7 +83,7 @@
 | ID | Task | UC/BL Ref | Priority | Dependency |
 |---|---|---|---|---|
 | BE-031 | Flyway V4: movies + genres + movie_genres + brand_movies + cinema_movies | - | P0 | BE-021 |
-| BE-032 | POST /admin/movies — Create movie (Admin) | UC-032 | P0 | BE-031 |
+| BE-032 | POST /admin/movies — Create movie (Admin) | UC-031 | P0 | BE-031 |
 | BE-033 | PATCH /admin/movies/{id} — Update/publish/unpublish | - | P0 | BE-032 |
 | BE-034 | POST /admin/movies/{id}/push-to-brands — Distribute to brands | BL-004 | P0 | BE-032 |
 | BE-035 | POST /brands/{id}/movies/{id}/pull — Brand pulls movie | BL-004 | P0 | BE-034 |
@@ -85,7 +92,7 @@
 | BE-038 | GET /movies/{id} — Movie detail | - | P0 | BE-031 |
 | FE-031 | Movie catalog page (grid view, search, filter by genre) | - | P0 | FE-003 |
 | FE-032 | Movie detail page | - | P0 | FE-031 |
-| FE-033 | Admin movie management (create, edit, distribute) | UC-032 | P0 | FE-014 |
+| FE-033 | Admin movie management (create, edit, distribute) | UC-031 | P0 | FE-014 |
 | FE-034 | Brand Admin movie library (pull movie, assign to cinema) | - | P0 | FE-014 |
 
 ---
@@ -102,7 +109,7 @@
 | BE-046 | POST /screenings — Create screening (overlap detection) | BL-004, EC-010 | P0 | BE-045 |
 | BE-047 | GET /movies/{id}/screenings — List screenings by movie | UC-001 | P0 | BE-046 |
 | BE-048 | GET /screenings/{id}/seat-map — Seat map with Redis overlay | BL-001 | P0 | BE-003 |
-| FE-041 | Cinema Manager: Room + Seat Type management UI | UC-012 | P0 | FE-022 |
+| FE-041 | Cinema Manager: Room + Seat Type management UI | UC-012 | P0 | FE-024 |
 | FE-042 | Cinema Manager: Screening calendar + create screening form | UC-011 | P0 | FE-041 |
 | FE-043 | Public: Screening picker (date/time selector) | UC-001 | P0 | FE-032 |
 | FE-044 | Seat map component (real-time status, selection, max 8) | UC-001, BL-001 | P0 | FE-043 |
@@ -117,7 +124,7 @@
 | BE-052 | SeatHoldService (Redis SETNX atomic, rollback) | BL-001, EC-001 | P0 | BE-003 |
 | BE-053 | POST /bookings — Create booking (guest + member) | UC-001, UC-003 | P0 | BE-052 |
 | BE-054 | GET /bookings/{id} — Booking detail | - | P0 | BE-053 |
-| BE-055 | GET /users/me/bookings — User booking history | UC-044 | P0 | BE-053 |
+| BE-055 | GET /users/me/bookings — User booking history | UC-007 | P0 | BE-053 |
 | BE-056 | BookingExpiryScheduler (@Scheduled) | EC-003 | P0 | BE-053 |
 | BE-057 | SeatReleaseConsumer (RabbitMQ) | BL-001 | P0 | BE-004 |
 | FE-051 | Booking summary page (selected seats, pricing) | - | P0 | FE-044 |
@@ -154,12 +161,12 @@
 | BE-074 | GET /loyalty/balance — Points balance + transaction history | - | P1 | BE-072 |
 | BE-075 | Voucher validation + lock/unlock in BookingService | BL-006, EC-008 | P1 | BE-071 |
 | BE-076 | Flyway V10: cinema_events | - | P1 | BE-045 |
-| BE-077 | CRUD /events — Cinema event management | UC-041 | P1 | BE-076 |
+| BE-077 | CRUD /events — Cinema event management | UC-014 | P1 | BE-076 |
 | BE-078 | Pricing formula: event discount + voucher stacking | BL-005, BL-006 | P1 | BE-077 |
 | FE-071 | Loyalty widget (balance, earn/spend history) | - | P1 | FE-054 |
 | FE-072 | Voucher apply at checkout | BL-006 | P1 | FE-052 |
 | FE-073 | Points redemption page | - | P1 | FE-071 |
-| FE-074 | Cinema Manager: Events management UI | UC-041 | P1 | FE-042 |
+| FE-074 | Cinema Manager: Events management UI | UC-014 | P1 | FE-042 |
 
 ---
 
@@ -169,7 +176,7 @@
 |---|---|---|---|
 | QA-001 | Write + run Cypress E2E: Full guest booking flow | P0 | QA |
 | QA-002 | Write + run Cypress E2E: Member booking + voucher | P0 | QA |
-| QA-003 | Write + run Cypress E2E: KYB onboarding | P0 | QA |
+| QA-003 | Write + run Cypress E2E: Brand self-service onboarding (UC-020) + brand approval (UC-035) | P0 | QA |
 | QA-004 | OWASP ZAP security scan on Staging | P0 | Dev |
 | QA-005 | JWT tampering + RBAC matrix test | P0 | Dev |
 | QA-006 | Load test: 100 concurrent bookings (k6 basic) | P1 | Dev |
@@ -187,7 +194,7 @@ Phase 0 (Setup)
     ↓
 Phase 1 (Auth)
     ↓
-Phase 2 (Brand/Cinema/KYB)     ← parallel với Phase 1 (FE side)
+Phase 2 (Brand Onboarding + Cinema)  ← parallel với Phase 1 (FE side)
     ↓
 Phase 3 (Movies)
     ↓

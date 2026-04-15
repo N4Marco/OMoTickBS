@@ -147,10 +147,17 @@ public class AdminBrandService {
                             + brand.getStatus());
         }
 
+        // 4. Validate owner tồn tại trước khi thực hiện bất kỳ mutation nào
+        if (brand.getOwner() == null) {
+            throw AppException.badRequest("ERR_BRAND_NO_OWNER",
+                    "Brand không có owner. Không thể approve brand không có chủ sở hữu.");
+        }
+
         OffsetDateTime now = OffsetDateTime.now();
 
-        // 2. Verify brand documents
-        List<BrandDocument> brandDocs = brandDocumentRepository.findAllByBrand_BrandId(brandId);
+        // 2. Verify brand documents — reuse collection đã được FETCH JOIN khi load brand,
+        //    tránh thêm 1 query không cần thiết và đảm bảo nhất quán với persistence context
+        List<BrandDocument> brandDocs = brand.getDocuments();
         brandDocs.forEach(doc -> {
             doc.setVerificationStatus(VerificationStatus.VERIFIED);
             doc.setVerifiedBy(currentUser);
@@ -177,28 +184,41 @@ public class AdminBrandService {
             });
             cinemaDocumentRepository.saveAll(cinemaDocs);
 
+            // Capture trạng thái hiện tại trước khi mutate để đảm bảo audit log chính xác
+            CinemaStatus previousCinemaStatus = primaryCinema.getStatus();
+            if (previousCinemaStatus != CinemaStatus.PENDING) {
+                throw AppException.badRequest("ERR_CINEMA_NOT_PENDING",
+                        "Rạp chính phải ở trạng thái PENDING để có thể duyệt. Trạng thái hiện tại: "
+                                + previousCinemaStatus);
+            }
+
             primaryCinema.setStatus(CinemaStatus.ACTIVE);
             cinemaRepository.save(primaryCinema);
 
             statusActionLogRepository.save(StatusActionLog.builder()
                     .entityType("CINEMA")
                     .entityId(primaryCinema.getCinemaId())
-                    .previousStatus(CinemaStatus.PENDING.name())
+                    .previousStatus(previousCinemaStatus.name())
                     .nextStatus(CinemaStatus.ACTIVE.name())
                     .actionBy(currentUser)
                     .build());
         }
 
-        // 5. Gán role BRAND_ADMIN cho owner với brand scope
+        // 5. Gán role BRAND_ADMIN cho owner với brand scope (idempotent — không insert nếu đã tồn tại)
         Role brandAdminRole = roleRepository.findByRoleName("BRAND_ADMIN")
                 .orElseThrow(() -> new IllegalStateException(
                         "Không có role nào là BRAND_ADMIN."));
 
-        UserRoleScope roleScope = new UserRoleScope();
-        roleScope.setUser(brand.getOwner());
-        roleScope.setRole(brandAdminRole);
-        roleScope.setBrand(brand);
-        userRoleScopeRepository.save(roleScope);
+        boolean scopeExists = userRoleScopeRepository
+                .existsByUser_UserIdAndRole_RoleNameAndBrand_BrandId(
+                        brand.getOwner().getUserId(), "BRAND_ADMIN", brandId);
+        if (!scopeExists) {
+            UserRoleScope roleScope = new UserRoleScope();
+            roleScope.setUser(brand.getOwner());
+            roleScope.setRole(brandAdminRole);
+            roleScope.setBrand(brand);
+            userRoleScopeRepository.save(roleScope);
+        }
 
         // 6. Ghi audit log cho brand
         statusActionLogRepository.save(StatusActionLog.builder()
@@ -210,8 +230,8 @@ public class AdminBrandService {
                 .build());
 
         // 7. Publish Spring Event → BrandNotificationPublisher sẽ gửi RabbitMQ sau COMMIT
-        String ownerEmail = brand.getOwner() != null ? brand.getOwner().getEmail() : null;
-        eventPublisher.publishEvent(new BrandApprovedEvent(brandId, ownerEmail));
+        // owner != null đã được validate trước — safe to call getEmail() directly
+        eventPublisher.publishEvent(new BrandApprovedEvent(brandId, brand.getOwner().getEmail()));
 
         return new BrandApproveResponse(brandId, brand.getName(), BrandStatus.ACTIVE,
                 "Brand đã được duyệt thành công.");

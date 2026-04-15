@@ -51,6 +51,9 @@ public class Brand {
     @Column(name = "created_at", updatable = false)
     private OffsetDateTime createdAt;
 
+    @Column(name = "submitted_at")
+    private OffsetDateTime submittedAt;
+
     @UpdateTimestamp
     @Column(name = "updated_at")
     private OffsetDateTime updatedAt;

@@ -1,11 +1,14 @@
 package com.n4marco.omotickbsserver.brand.service;
 
+import com.n4marco.omotickbsserver.brand.dto.BrandApproveResponse;
 import com.n4marco.omotickbsserver.brand.dto.BrandReviewDetailResponse;
 import com.n4marco.omotickbsserver.brand.dto.BrandReviewSummaryResponse;
 import com.n4marco.omotickbsserver.brand.entity.Brand;
 import com.n4marco.omotickbsserver.brand.entity.BrandDocument;
 import com.n4marco.omotickbsserver.brand.entity.BrandDocumentType;
 import com.n4marco.omotickbsserver.brand.entity.BrandStatus;
+import com.n4marco.omotickbsserver.brand.messaging.BrandApprovedEvent;
+import com.n4marco.omotickbsserver.brand.repository.BrandDocumentRepository;
 import com.n4marco.omotickbsserver.brand.repository.BrandRepository;
 import com.n4marco.omotickbsserver.cinema.entity.Cinema;
 import com.n4marco.omotickbsserver.cinema.entity.CinemaDocument;
@@ -14,11 +17,19 @@ import com.n4marco.omotickbsserver.cinema.entity.CinemaStatus;
 import com.n4marco.omotickbsserver.cinema.repository.CinemaDocumentRepository;
 import com.n4marco.omotickbsserver.cinema.repository.CinemaRepository;
 import com.n4marco.omotickbsserver.shared.entity.MediaType;
+import com.n4marco.omotickbsserver.shared.entity.StatusActionLog;
 import com.n4marco.omotickbsserver.shared.entity.VerificationMedia;
 import com.n4marco.omotickbsserver.shared.entity.VerificationStatus;
 import com.n4marco.omotickbsserver.shared.exception.AppException;
+import com.n4marco.omotickbsserver.shared.repository.StatusActionLogRepository;
 import com.n4marco.omotickbsserver.shared.repository.VerificationMediaRepository;
+import com.n4marco.omotickbsserver.user.entity.Role;
 import com.n4marco.omotickbsserver.user.entity.User;
+import com.n4marco.omotickbsserver.user.entity.UserRoleScope;
+import com.n4marco.omotickbsserver.user.repository.RoleRepository;
+import com.n4marco.omotickbsserver.user.repository.UserRoleScopeRepository;
+import org.mockito.ArgumentCaptor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -55,9 +66,14 @@ import static org.mockito.Mockito.*;
 class AdminBrandServiceTest {
 
     @Mock private BrandRepository brandRepository;
+    @Mock private BrandDocumentRepository brandDocumentRepository;
     @Mock private CinemaRepository cinemaRepository;
     @Mock private CinemaDocumentRepository cinemaDocumentRepository;
     @Mock private VerificationMediaRepository verificationMediaRepository;
+    @Mock private StatusActionLogRepository statusActionLogRepository;
+    @Mock private RoleRepository roleRepository;
+    @Mock private UserRoleScopeRepository userRoleScopeRepository;
+    @Mock private ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
     private AdminBrandService adminBrandService;
@@ -418,6 +434,215 @@ class AdminBrandServiceTest {
 
             assertThat(detail.brandDocuments().get(0).verificationStatus())
                     .isEqualTo(VerificationStatus.VERIFIED);
+        }
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // approveBrand
+    // ─────────────────────────────────────────────────────────────────────────
+    @Nested
+    @DisplayName("approveBrand")
+    class ApproveBrandTests {
+
+        private Role brandAdminRole;
+
+        @BeforeEach
+        void setUpRole() {
+            brandAdminRole = new Role();
+            brandAdminRole.setRoleId(UUID.randomUUID());
+            brandAdminRole.setRoleName("BRAND_ADMIN");
+        }
+
+        @Test
+        @DisplayName("brand PENDING, không có rạp chính → trả về response ACTIVE, brand status được cập nhật")
+        void approveBrand_pendingBrand_returnsActiveResponse() {
+            when(brandRepository.findByIdWithOwnerAndDocuments(BRAND_ID)).thenReturn(Optional.of(pendingBrand));
+            when(roleRepository.findByRoleName("BRAND_ADMIN")).thenReturn(Optional.of(brandAdminRole));
+
+            BrandApproveResponse response = adminBrandService.approveBrand(BRAND_ID, owner);
+
+            assertThat(response.brandId()).isEqualTo(BRAND_ID);
+            assertThat(response.name()).isEqualTo("CGV Việt Nam");
+            assertThat(response.status()).isEqualTo(BrandStatus.ACTIVE);
+            assertThat(response.message()).isNotBlank();
+            // Entity bị mutate đúng
+            assertThat(pendingBrand.getStatus()).isEqualTo(BrandStatus.ACTIVE);
+        }
+
+        @Test
+        @DisplayName("brand PENDING có rạp chính → cinema được set ACTIVE")
+        void approveBrand_withPrimaryCinema_cinemaActivated() {
+            Cinema cinema = Cinema.builder()
+                    .cinemaId(CINEMA_ID)
+                    .brand(pendingBrand)
+                    .name("CGV Vincom")
+                    .address("191 Bà Triệu")
+                    .provinceName("Hà Nội")
+                    .lat(BigDecimal.ZERO)
+                    .longitude(BigDecimal.ZERO)
+                    .status(CinemaStatus.PENDING)
+                    .isPrimary(true)
+                    .build();
+
+            when(brandRepository.findByIdWithOwnerAndDocuments(BRAND_ID)).thenReturn(Optional.of(pendingBrand));
+            when(cinemaRepository.findByBrand_BrandIdAndIsPrimaryTrue(BRAND_ID)).thenReturn(Optional.of(cinema));
+            when(roleRepository.findByRoleName("BRAND_ADMIN")).thenReturn(Optional.of(brandAdminRole));
+
+            adminBrandService.approveBrand(BRAND_ID, owner);
+
+            assertThat(cinema.getStatus()).isEqualTo(CinemaStatus.ACTIVE);
+            verify(cinemaRepository).save(cinema);
+        }
+
+        @Test
+        @DisplayName("có rạp chính → 2 audit logs được ghi (BRAND + CINEMA)")
+        void approveBrand_withPrimaryCinema_twoAuditLogsWritten() {
+            Cinema cinema = Cinema.builder()
+                    .cinemaId(CINEMA_ID).brand(pendingBrand).name("CGV")
+                    .address("A").provinceName("HN").lat(BigDecimal.ZERO).longitude(BigDecimal.ZERO)
+                    .status(CinemaStatus.PENDING).isPrimary(true).build();
+
+            when(brandRepository.findByIdWithOwnerAndDocuments(BRAND_ID)).thenReturn(Optional.of(pendingBrand));
+            when(cinemaRepository.findByBrand_BrandIdAndIsPrimaryTrue(BRAND_ID)).thenReturn(Optional.of(cinema));
+            when(roleRepository.findByRoleName("BRAND_ADMIN")).thenReturn(Optional.of(brandAdminRole));
+
+            adminBrandService.approveBrand(BRAND_ID, owner);
+
+            ArgumentCaptor<StatusActionLog> logCaptor = ArgumentCaptor.forClass(StatusActionLog.class);
+            verify(statusActionLogRepository, times(2)).save(logCaptor.capture());
+
+            List<String> entityTypes = logCaptor.getAllValues().stream()
+                    .map(StatusActionLog::getEntityType).toList();
+            assertThat(entityTypes).containsExactlyInAnyOrder("BRAND", "CINEMA");
+        }
+
+        @Test
+        @DisplayName("không có rạp chính → chỉ 1 audit log (BRAND), cinema không bị chạm")
+        void approveBrand_noPrimaryCinema_onlyOneBrandAuditLog() {
+            when(brandRepository.findByIdWithOwnerAndDocuments(BRAND_ID)).thenReturn(Optional.of(pendingBrand));
+            when(roleRepository.findByRoleName("BRAND_ADMIN")).thenReturn(Optional.of(brandAdminRole));
+            // cinemaRepository trả về Optional.empty() theo mặc định
+
+            adminBrandService.approveBrand(BRAND_ID, owner);
+
+            ArgumentCaptor<StatusActionLog> logCaptor = ArgumentCaptor.forClass(StatusActionLog.class);
+            verify(statusActionLogRepository).save(logCaptor.capture());
+            assertThat(logCaptor.getValue().getEntityType()).isEqualTo("BRAND");
+            assertThat(logCaptor.getValue().getNextStatus()).isEqualTo(BrandStatus.ACTIVE.name());
+
+            verify(cinemaRepository, never()).save(any(Cinema.class));
+        }
+
+        @Test
+        @DisplayName("brand không tồn tại → ném ERR_BRAND_NOT_FOUND (HTTP 404)")
+        void approveBrand_brandNotFound_throwsNotFound() {
+            when(brandRepository.findByIdWithOwnerAndDocuments(BRAND_ID)).thenReturn(Optional.empty());
+
+            assertThatThrownBy(() -> adminBrandService.approveBrand(BRAND_ID, owner))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> {
+                        AppException appEx = (AppException) ex;
+                        assertThat(appEx.getCode()).isEqualTo("ERR_BRAND_NOT_FOUND");
+                        assertThat(appEx.getStatus()).isEqualTo(HttpStatus.NOT_FOUND);
+                    });
+
+            verifyNoInteractions(brandDocumentRepository, cinemaRepository,
+                    roleRepository, userRoleScopeRepository, statusActionLogRepository, eventPublisher);
+        }
+
+        @Test
+        @DisplayName("brand đang ACTIVE → ném ERR_BRAND_NOT_PENDING (HTTP 400)")
+        void approveBrand_brandAlreadyActive_throwsBadRequest() {
+            pendingBrand.setStatus(BrandStatus.ACTIVE);
+            when(brandRepository.findByIdWithOwnerAndDocuments(BRAND_ID)).thenReturn(Optional.of(pendingBrand));
+
+            assertThatThrownBy(() -> adminBrandService.approveBrand(BRAND_ID, owner))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> {
+                        AppException appEx = (AppException) ex;
+                        assertThat(appEx.getCode()).isEqualTo("ERR_BRAND_NOT_PENDING");
+                        assertThat(appEx.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
+                    });
+        }
+
+        @Test
+        @DisplayName("brand đang DRAFT → ném ERR_BRAND_NOT_PENDING (HTTP 400)")
+        void approveBrand_brandInDraft_throwsBadRequest() {
+            pendingBrand.setStatus(BrandStatus.DRAFT);
+            when(brandRepository.findByIdWithOwnerAndDocuments(BRAND_ID)).thenReturn(Optional.of(pendingBrand));
+
+            assertThatThrownBy(() -> adminBrandService.approveBrand(BRAND_ID, owner))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> {
+                        AppException appEx = (AppException) ex;
+                        assertThat(appEx.getCode()).isEqualTo("ERR_BRAND_NOT_PENDING");
+                        assertThat(appEx.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
+                    });
+        }
+
+        @Test
+        @DisplayName("role BRAND_ADMIN không tồn tại trong DB → ném IllegalStateException")
+        void approveBrand_brandAdminRoleNotFound_throwsIllegalState() {
+            when(brandRepository.findByIdWithOwnerAndDocuments(BRAND_ID)).thenReturn(Optional.of(pendingBrand));
+            when(roleRepository.findByRoleName("BRAND_ADMIN")).thenReturn(Optional.empty());
+
+            assertThatThrownBy(() -> adminBrandService.approveBrand(BRAND_ID, owner))
+                    .isInstanceOf(IllegalStateException.class);
+
+            // Event không được publish khi exception xảy ra
+            verifyNoInteractions(eventPublisher);
+        }
+
+        @Test
+        @DisplayName("sau khi approve → Spring Event được publish với đúng brandId và ownerEmail")
+        void approveBrand_publishesApprovedEventWithCorrectPayload() {
+            when(brandRepository.findByIdWithOwnerAndDocuments(BRAND_ID)).thenReturn(Optional.of(pendingBrand));
+            when(roleRepository.findByRoleName("BRAND_ADMIN")).thenReturn(Optional.of(brandAdminRole));
+
+            adminBrandService.approveBrand(BRAND_ID, owner);
+
+            ArgumentCaptor<BrandApprovedEvent> eventCaptor = ArgumentCaptor.forClass(BrandApprovedEvent.class);
+            verify(eventPublisher).publishEvent(eventCaptor.capture());
+            assertThat(eventCaptor.getValue().brandId()).isEqualTo(BRAND_ID);
+            assertThat(eventCaptor.getValue().ownerEmail()).isEqualTo("partner@test.com");
+        }
+
+        @Test
+        @DisplayName("UserRoleScope được lưu với đúng user, role BRAND_ADMIN và brand scope")
+        void approveBrand_userRoleScopeHasCorrectAttributes() {
+            when(brandRepository.findByIdWithOwnerAndDocuments(BRAND_ID)).thenReturn(Optional.of(pendingBrand));
+            when(roleRepository.findByRoleName("BRAND_ADMIN")).thenReturn(Optional.of(brandAdminRole));
+
+            adminBrandService.approveBrand(BRAND_ID, owner);
+
+            ArgumentCaptor<UserRoleScope> scopeCaptor = ArgumentCaptor.forClass(UserRoleScope.class);
+            verify(userRoleScopeRepository).save(scopeCaptor.capture());
+            UserRoleScope saved = scopeCaptor.getValue();
+            assertThat(saved.getUser()).isEqualTo(owner);
+            assertThat(saved.getRole()).isEqualTo(brandAdminRole);
+            assertThat(saved.getBrand()).isEqualTo(pendingBrand);
+            assertThat(saved.getCinema()).isNull(); // brand-level scope, không gắn với cinema cụ thể
+        }
+
+        @Test
+        @DisplayName("brand documents được set VERIFIED, verifiedBy và verifiedAt sau khi approve")
+        void approveBrand_brandDocumentsSetToVerified() {
+            BrandDocument doc = BrandDocument.builder()
+                    .id(UUID.randomUUID())
+                    .brand(pendingBrand)
+                    .documentType(BrandDocumentType.BUSINESS_REGISTRATION_CERTIFICATE)
+                    .verificationStatus(VerificationStatus.PENDING)
+                    .build();
+            when(brandRepository.findByIdWithOwnerAndDocuments(BRAND_ID)).thenReturn(Optional.of(pendingBrand));
+            when(brandDocumentRepository.findAllByBrand_BrandId(BRAND_ID)).thenReturn(List.of(doc));
+            when(roleRepository.findByRoleName("BRAND_ADMIN")).thenReturn(Optional.of(brandAdminRole));
+
+            adminBrandService.approveBrand(BRAND_ID, owner);
+
+            assertThat(doc.getVerificationStatus()).isEqualTo(VerificationStatus.VERIFIED);
+            assertThat(doc.getVerifiedBy()).isEqualTo(owner);
+            assertThat(doc.getVerifiedAt()).isNotNull();
+            verify(brandDocumentRepository).saveAll(List.of(doc));
         }
     }
 }

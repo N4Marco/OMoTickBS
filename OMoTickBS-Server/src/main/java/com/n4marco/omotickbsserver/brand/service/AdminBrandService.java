@@ -18,7 +18,9 @@ import com.n4marco.omotickbsserver.shared.exception.AppException;
 import com.n4marco.omotickbsserver.shared.repository.VerificationMediaRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,12 +41,16 @@ public class AdminBrandService {
     // ─── Danh sách Brand theo trạng thái (review queue) ──────────────────────────
 
     /**
-     * Trả về trang danh sách Brand theo {@code status}, FIFO theo {@code createdAt}.
-     * Đặc biệt tránh N+1 bằng cách fetch JOIN owner ngay trong query.
+     * Trả về trang danh sách Brand theo {@code status}.
+     * Nếu {@code pageable} không có sort, mặc định sắp xếp FIFO theo {@code createdAt ASC}.
+     * Tránh N+1 bằng cách fetch JOIN owner ngay trong query.
      */
     @Transactional(readOnly = true)
     public Page<BrandReviewSummaryResponse> getReviewQueue(BrandStatus status, Pageable pageable) {
-        return brandRepository.findAllByStatusWithOwner(status, pageable)
+        Pageable effective = pageable.getSort().isUnsorted()
+                ? PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by("createdAt").ascending())
+                : pageable;
+        return brandRepository.findAllByStatusWithOwner(status, effective)
                 .map(BrandReviewSummaryResponse::from);
     }
 
@@ -63,7 +69,7 @@ public class AdminBrandService {
 
         List<BrandDocumentDto> brandDocDtos = mapBrandDocuments(brand.getDocuments());
 
-        Cinema primaryCinema = cinemaRepository.findFirstByBrand_BrandIdAndIsPrimaryTrue(brandId)
+        Cinema primaryCinema = cinemaRepository.findByBrand_BrandIdAndIsPrimaryTrue(brandId)
                 .orElse(null);
 
         CinemaDto cinemaDto = null;
@@ -85,6 +91,7 @@ public class AdminBrandService {
                 brand.getOwner() != null ? brand.getOwner().getEmail() : null,
                 brand.getOwner() != null ? brand.getOwner().getFullName() : null,
                 brand.getCreatedAt(),
+                brand.getSubmittedAt(),
                 brandDocDtos,
                 cinemaDto,
                 cinemaDocDtos

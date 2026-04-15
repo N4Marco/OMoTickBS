@@ -31,6 +31,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 
 import java.math.BigDecimal;
@@ -104,7 +105,8 @@ class AdminBrandServiceTest {
             // Arrange
             Pageable pageable = PageRequest.of(0, 20);
             Page<Brand> brandPage = new PageImpl<>(List.of(pendingBrand), pageable, 1);
-            when(brandRepository.findAllByStatusWithOwner(BrandStatus.PENDING, pageable)).thenReturn(brandPage);
+            // Service thay thế unsorted pageable bằng sorted → dùng any(Pageable.class)
+            when(brandRepository.findAllByStatusWithOwner(eq(BrandStatus.PENDING), any(Pageable.class))).thenReturn(brandPage);
 
             // Act
             Page<BrandReviewSummaryResponse> result = adminBrandService.getReviewQueue(BrandStatus.PENDING, pageable);
@@ -125,8 +127,8 @@ class AdminBrandServiceTest {
         @DisplayName("không có brand nào → trả về Page rỗng")
         void getReviewQueue_noBrands_returnsEmptyPage() {
             Pageable pageable = PageRequest.of(0, 20);
-            when(brandRepository.findAllByStatusWithOwner(BrandStatus.PENDING, pageable))
-                    .thenReturn(Page.empty(pageable));
+            when(brandRepository.findAllByStatusWithOwner(eq(BrandStatus.PENDING), any(Pageable.class)))
+                    .thenReturn(Page.empty());
 
             Page<BrandReviewSummaryResponse> result = adminBrandService.getReviewQueue(BrandStatus.PENDING, pageable);
 
@@ -138,13 +140,41 @@ class AdminBrandServiceTest {
         @DisplayName("có thể lọc theo status khác (DRAFT)")
         void getReviewQueue_draftStatus_passesCorrectStatusToRepository() {
             Pageable pageable = PageRequest.of(0, 20);
-            when(brandRepository.findAllByStatusWithOwner(BrandStatus.DRAFT, pageable))
-                    .thenReturn(Page.empty(pageable));
+            when(brandRepository.findAllByStatusWithOwner(eq(BrandStatus.DRAFT), any(Pageable.class)))
+                    .thenReturn(Page.empty());
 
             adminBrandService.getReviewQueue(BrandStatus.DRAFT, pageable);
 
-            verify(brandRepository).findAllByStatusWithOwner(BrandStatus.DRAFT, pageable);
-            verify(brandRepository, never()).findAllByStatusWithOwner(BrandStatus.PENDING, pageable);
+            verify(brandRepository).findAllByStatusWithOwner(eq(BrandStatus.DRAFT), any(Pageable.class));
+            verify(brandRepository, never()).findAllByStatusWithOwner(eq(BrandStatus.PENDING), any(Pageable.class));
+        }
+
+        @Test
+        @DisplayName("pageable không có sort → service áp dụng createdAt ASC mặc định")
+        void getReviewQueue_unsortedPageable_appliesCreatedAtAscSort() {
+            Pageable unsorted = PageRequest.of(0, 20); // Sort.unsorted()
+            when(brandRepository.findAllByStatusWithOwner(eq(BrandStatus.PENDING), any(Pageable.class)))
+                    .thenReturn(Page.empty());
+
+            adminBrandService.getReviewQueue(BrandStatus.PENDING, unsorted);
+
+            // Verify repo được gọi với pageable có sort createdAt ASC
+            Pageable expected = PageRequest.of(0, 20, Sort.by("createdAt").ascending());
+            verify(brandRepository).findAllByStatusWithOwner(BrandStatus.PENDING, expected);
+        }
+
+        @Test
+        @DisplayName("pageable đã có sort → service giữ nguyên sort của caller")
+        void getReviewQueue_sortedPageable_preservesCallerSort() {
+            Sort callerSort = Sort.by("name").descending();
+            Pageable sorted = PageRequest.of(0, 10, callerSort);
+            when(brandRepository.findAllByStatusWithOwner(eq(BrandStatus.PENDING), any(Pageable.class)))
+                    .thenReturn(Page.empty());
+
+            adminBrandService.getReviewQueue(BrandStatus.PENDING, sorted);
+
+            // Repo phải được gọi với đúng pageable của caller, không bị override
+            verify(brandRepository).findAllByStatusWithOwner(BrandStatus.PENDING, sorted);
         }
 
         @Test
@@ -158,7 +188,7 @@ class AdminBrandServiceTest {
                     .build();
 
             Pageable pageable = PageRequest.of(0, 20);
-            when(brandRepository.findAllByStatusWithOwner(BrandStatus.PENDING, pageable))
+            when(brandRepository.findAllByStatusWithOwner(eq(BrandStatus.PENDING), any(Pageable.class)))
                     .thenReturn(new PageImpl<>(List.of(brandNoOwner)));
 
             Page<BrandReviewSummaryResponse> result = adminBrandService.getReviewQueue(BrandStatus.PENDING, pageable);
@@ -219,7 +249,7 @@ class AdminBrandServiceTest {
         void getBrandReviewDetail_fullData_returnsCompleteResponse() {
             // Arrange
             when(brandRepository.findByIdWithOwnerAndDocuments(BRAND_ID)).thenReturn(Optional.of(pendingBrand));
-            when(cinemaRepository.findFirstByBrand_BrandIdAndIsPrimaryTrue(BRAND_ID)).thenReturn(Optional.of(primaryCinema));
+            when(cinemaRepository.findByBrand_BrandIdAndIsPrimaryTrue(BRAND_ID)).thenReturn(Optional.of(primaryCinema));
             when(cinemaDocumentRepository.findAllByCinema_CinemaId(CINEMA_ID)).thenReturn(List.of(cinemaDoc));
 
             VerificationMedia brandMedia = VerificationMedia.builder()
@@ -289,7 +319,7 @@ class AdminBrandServiceTest {
         void getBrandReviewDetail_noPrimaryCinema_returnsNullCinema() {
             pendingBrand.setDocuments(new ArrayList<>());
             when(brandRepository.findByIdWithOwnerAndDocuments(BRAND_ID)).thenReturn(Optional.of(pendingBrand));
-            when(cinemaRepository.findFirstByBrand_BrandIdAndIsPrimaryTrue(BRAND_ID)).thenReturn(Optional.empty());
+            when(cinemaRepository.findByBrand_BrandIdAndIsPrimaryTrue(BRAND_ID)).thenReturn(Optional.empty());
 
             BrandReviewDetailResponse detail = adminBrandService.getBrandReviewDetail(BRAND_ID);
 
@@ -303,7 +333,7 @@ class AdminBrandServiceTest {
         void getBrandReviewDetail_noBrandDocuments_returnsEmptyDocs() {
             pendingBrand.setDocuments(new ArrayList<>());
             when(brandRepository.findByIdWithOwnerAndDocuments(BRAND_ID)).thenReturn(Optional.of(pendingBrand));
-            when(cinemaRepository.findFirstByBrand_BrandIdAndIsPrimaryTrue(BRAND_ID)).thenReturn(Optional.empty());
+            when(cinemaRepository.findByBrand_BrandIdAndIsPrimaryTrue(BRAND_ID)).thenReturn(Optional.empty());
 
             BrandReviewDetailResponse detail = adminBrandService.getBrandReviewDetail(BRAND_ID);
 
@@ -330,7 +360,7 @@ class AdminBrandServiceTest {
                     .build();
 
             when(brandRepository.findByIdWithOwnerAndDocuments(BRAND_ID)).thenReturn(Optional.of(pendingBrand));
-            when(cinemaRepository.findFirstByBrand_BrandIdAndIsPrimaryTrue(BRAND_ID)).thenReturn(Optional.empty());
+            when(cinemaRepository.findByBrand_BrandIdAndIsPrimaryTrue(BRAND_ID)).thenReturn(Optional.empty());
             when(verificationMediaRepository.findAllByBrandDocument_IdIn(List.of(docId)))
                     .thenReturn(List.of(media1, media2));
 
@@ -345,7 +375,7 @@ class AdminBrandServiceTest {
         @DisplayName("document không có file đính kèm → fileUrls là danh sách rỗng")
         void getBrandReviewDetail_documentWithNoMedia_returnsEmptyFileUrls() {
             when(brandRepository.findByIdWithOwnerAndDocuments(BRAND_ID)).thenReturn(Optional.of(pendingBrand));
-            when(cinemaRepository.findFirstByBrand_BrandIdAndIsPrimaryTrue(BRAND_ID)).thenReturn(Optional.empty());
+            when(cinemaRepository.findByBrand_BrandIdAndIsPrimaryTrue(BRAND_ID)).thenReturn(Optional.empty());
             when(verificationMediaRepository.findAllByBrandDocument_IdIn(anyCollection())).thenReturn(List.of());
 
             BrandReviewDetailResponse detail = adminBrandService.getBrandReviewDetail(BRAND_ID);
@@ -366,7 +396,7 @@ class AdminBrandServiceTest {
             pendingBrand.setDocuments(new ArrayList<>(List.of(brandDoc, doc2)));
 
             when(brandRepository.findByIdWithOwnerAndDocuments(BRAND_ID)).thenReturn(Optional.of(pendingBrand));
-            when(cinemaRepository.findFirstByBrand_BrandIdAndIsPrimaryTrue(BRAND_ID)).thenReturn(Optional.empty());
+            when(cinemaRepository.findByBrand_BrandIdAndIsPrimaryTrue(BRAND_ID)).thenReturn(Optional.empty());
             when(verificationMediaRepository.findAllByBrandDocument_IdIn(anyCollection())).thenReturn(List.of());
 
             adminBrandService.getBrandReviewDetail(BRAND_ID);
@@ -381,7 +411,7 @@ class AdminBrandServiceTest {
             brandDoc.setVerificationStatus(VerificationStatus.VERIFIED);
 
             when(brandRepository.findByIdWithOwnerAndDocuments(BRAND_ID)).thenReturn(Optional.of(pendingBrand));
-            when(cinemaRepository.findFirstByBrand_BrandIdAndIsPrimaryTrue(BRAND_ID)).thenReturn(Optional.empty());
+            when(cinemaRepository.findByBrand_BrandIdAndIsPrimaryTrue(BRAND_ID)).thenReturn(Optional.empty());
             when(verificationMediaRepository.findAllByBrandDocument_IdIn(anyCollection())).thenReturn(List.of());
 
             BrandReviewDetailResponse detail = adminBrandService.getBrandReviewDetail(BRAND_ID);

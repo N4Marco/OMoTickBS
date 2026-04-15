@@ -14,6 +14,7 @@ public record BrandReviewDetailResponse(
         BrandStatus status,
         String ownerEmail,
         String ownerFullName,
+        OffsetDateTime createdAt,
         OffsetDateTime submittedAt,
         List<BrandDocumentDto> brandDocuments,
         CinemaDto primaryCinema,

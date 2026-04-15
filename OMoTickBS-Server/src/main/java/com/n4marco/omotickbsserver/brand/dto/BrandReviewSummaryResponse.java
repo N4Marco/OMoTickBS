@@ -13,6 +13,7 @@ public record BrandReviewSummaryResponse(
         BrandStatus status,
         String ownerEmail,
         String ownerFullName,
+        OffsetDateTime createdAt,
         OffsetDateTime submittedAt
 ) {
     public static BrandReviewSummaryResponse from(Brand brand) {
@@ -23,7 +24,8 @@ public record BrandReviewSummaryResponse(
                 brand.getStatus(),
                 brand.getOwner() != null ? brand.getOwner().getEmail() : null,
                 brand.getOwner() != null ? brand.getOwner().getFullName() : null,
-                brand.getCreatedAt()
+                brand.getCreatedAt(),
+                brand.getSubmittedAt()
         );
     }
 }

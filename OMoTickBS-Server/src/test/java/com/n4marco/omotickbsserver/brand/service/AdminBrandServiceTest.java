@@ -830,6 +830,32 @@ class AdminBrandServiceTest {
         }
 
         @Test
+        @DisplayName("reason null → ném ERR_REJECT_REASON_REQUIRED (HTTP 400) trước khi query DB")
+        void rejectBrand_nullReason_throwsBadRequest() {
+            assertThatThrownBy(() -> adminBrandService.rejectBrand(BRAND_ID, null, admin))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> {
+                        assertThat(((AppException) ex).getCode()).isEqualTo("ERR_REJECT_REASON_REQUIRED");
+                        assertThat(((AppException) ex).getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
+                    });
+
+            verifyNoInteractions(brandRepository, brandDocumentRepository, statusActionLogRepository, eventPublisher);
+        }
+
+        @Test
+        @DisplayName("reason blank (khoảng trắng) → ném ERR_REJECT_REASON_REQUIRED (HTTP 400)")
+        void rejectBrand_blankReason_throwsBadRequest() {
+            assertThatThrownBy(() -> adminBrandService.rejectBrand(BRAND_ID, "   ", admin))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> {
+                        assertThat(((AppException) ex).getCode()).isEqualTo("ERR_REJECT_REASON_REQUIRED");
+                        assertThat(((AppException) ex).getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
+                    });
+
+            verifyNoInteractions(brandRepository, brandDocumentRepository, statusActionLogRepository, eventPublisher);
+        }
+
+        @Test
         @DisplayName("brand đang ACTIVE → ném ERR_BRAND_NOT_PENDING (HTTP 400)")
         void rejectBrand_brandAlreadyActive_throwsBadRequest() {
             pendingBrand.setStatus(BrandStatus.ACTIVE);

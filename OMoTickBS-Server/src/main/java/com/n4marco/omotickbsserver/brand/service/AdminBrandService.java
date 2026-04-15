@@ -2,6 +2,7 @@ package com.n4marco.omotickbsserver.brand.service;
 
 import com.n4marco.omotickbsserver.brand.dto.BrandApproveResponse;
 import com.n4marco.omotickbsserver.brand.dto.BrandDocumentDto;
+import com.n4marco.omotickbsserver.brand.dto.BrandRejectResponse;
 import com.n4marco.omotickbsserver.brand.dto.BrandReviewDetailResponse;
 import com.n4marco.omotickbsserver.brand.dto.BrandReviewSummaryResponse;
 import com.n4marco.omotickbsserver.brand.dto.CinemaDocumentDto;
@@ -10,6 +11,7 @@ import com.n4marco.omotickbsserver.brand.entity.Brand;
 import com.n4marco.omotickbsserver.brand.entity.BrandDocument;
 import com.n4marco.omotickbsserver.brand.entity.BrandStatus;
 import com.n4marco.omotickbsserver.brand.messaging.BrandApprovedEvent;
+import com.n4marco.omotickbsserver.brand.messaging.BrandRejectedEvent;
 import com.n4marco.omotickbsserver.brand.repository.BrandDocumentRepository;
 import com.n4marco.omotickbsserver.brand.repository.BrandRepository;
 import com.n4marco.omotickbsserver.cinema.entity.Cinema;
@@ -235,6 +237,75 @@ public class AdminBrandService {
 
         return new BrandApproveResponse(brandId, brand.getName(), BrandStatus.ACTIVE,
                 "Brand đã được duyệt thành công.");
+    }
+
+    // ─── Từ chối Brand (UC-035 nhánh Reject) ─────────────────────────────────────
+
+    /**
+     * Từ chối hồ sơ đăng ký Brand theo data-flow D.2 (8B):
+     * <ol>
+     *   <li>Đánh dấu tất cả {@code brand_documents} → {@code REJECTED} với lý do</li>
+     *   <li>Brand giữ nguyên {@code PENDING} (chưa đổi status) để đối tác có thể nộp lại</li>
+     *   <li>Ghi {@code status_action_logs}: BRAND, PENDING→PENDING, kèm {@code actionReason}</li>
+     *   <li>Publish {@link BrandRejectedEvent} trong transaction; listener
+     *       {@code @TransactionalEventListener(AFTER_COMMIT)} mới gửi RabbitMQ sau khi DB commit</li>
+     * </ol>
+     *
+     * @throws AppException 404 nếu brand không tồn tại
+     * @throws AppException 400 nếu brand không ở trạng thái PENDING
+     * @throws AppException 400 nếu brand không có owner
+     * @throws AppException 400 nếu {@code reason} null hoặc blank
+     */
+    @Transactional
+    public BrandRejectResponse rejectBrand(UUID brandId, String reason, User currentUser) {
+        if (reason == null || reason.isBlank()) {
+            throw AppException.badRequest("ERR_REJECT_REASON_REQUIRED",
+                    "Lý do từ chối không được để trống.");
+        }
+
+        Brand brand = brandRepository.findByIdWithOwnerAndDocuments(brandId)
+                .orElseThrow(() -> AppException.notFound(
+                        "ERR_BRAND_NOT_FOUND", "Không tìm thấy brand: " + brandId));
+
+        if (brand.getStatus() != BrandStatus.PENDING) {
+            throw AppException.badRequest("ERR_BRAND_NOT_PENDING",
+                    "Brand phải ở trạng thái PENDING để có thể từ chối. Trạng thái hiện tại: "
+                            + brand.getStatus());
+        }
+
+        if (brand.getOwner() == null) {
+            throw AppException.badRequest("ERR_BRAND_NO_OWNER",
+                    "Brand không có owner. Không thể từ chối brand không có chủ sở hữu.");
+        }
+
+        OffsetDateTime now = OffsetDateTime.now();
+
+        // Đánh dấu tất cả brand documents → REJECTED, lý do lưu vào documentNote
+        List<BrandDocument> brandDocs = brand.getDocuments();
+        brandDocs.forEach(doc -> {
+            doc.setVerificationStatus(VerificationStatus.REJECTED);
+            doc.setVerifiedBy(currentUser);
+            doc.setVerifiedAt(now);
+            doc.setDocumentNote(reason);
+        });
+        brandDocumentRepository.saveAll(brandDocs);
+
+        // Brand giữ nguyên PENDING — đối tác bổ sung tài liệu và submit lại
+        // Ghi audit log: PENDING→PENDING kèm lý do (không phải status transition)
+        statusActionLogRepository.save(StatusActionLog.builder()
+                .entityType("BRAND")
+                .entityId(brandId)
+                .previousStatus(BrandStatus.PENDING.name())
+                .nextStatus(BrandStatus.PENDING.name())
+                .actionReason(reason)
+                .actionBy(currentUser)
+                .build());
+
+        // owner != null đã được validate trước — safe to call getEmail() directly
+        eventPublisher.publishEvent(new BrandRejectedEvent(brandId, brand.getOwner().getEmail(), reason));
+
+        return new BrandRejectResponse(brandId, brand.getName(),
+                "Brand đã bị từ chối. Lý do: " + reason);
     }
 
     // ─── Helpers ──────────────────────────────────────────────────────────────────

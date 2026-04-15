@@ -43,4 +43,25 @@ public class BrandNotificationPublisher {
                     event.brandId(), ex.getMessage(), ex);
         }
     }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onBrandRejected(BrandRejectedEvent event) {
+        BrandNotificationMessage message = new BrandNotificationMessage(
+                event.brandId(),
+                event.ownerEmail(),
+                "rejected",
+                event.reason()
+        );
+        try {
+            rabbitTemplate.convertAndSend(
+                    RabbitMQConfig.BRAND_EXCHANGE,
+                    RabbitMQConfig.BRAND_NOTIFICATION_ROUTING_KEY,
+                    message
+            );
+            log.info("Đã publish brand.rejected message cho brandId={}", event.brandId());
+        } catch (Exception ex) {
+            log.error("Không thể publish brand.rejected message cho brandId={}: {}",
+                    event.brandId(), ex.getMessage(), ex);
+        }
+    }
 }

@@ -247,15 +247,22 @@ public class AdminBrandService {
      *   <li>Đánh dấu tất cả {@code brand_documents} → {@code REJECTED} với lý do</li>
      *   <li>Brand giữ nguyên {@code PENDING} (chưa đổi status) để đối tác có thể nộp lại</li>
      *   <li>Ghi {@code status_action_logs}: BRAND, PENDING→PENDING, kèm {@code actionReason}</li>
-     *   <li>Sau khi DB commit, publish {@link BrandRejectedEvent} → RabbitMQ</li>
+     *   <li>Publish {@link BrandRejectedEvent} trong transaction; listener
+     *       {@code @TransactionalEventListener(AFTER_COMMIT)} mới gửi RabbitMQ sau khi DB commit</li>
      * </ol>
      *
      * @throws AppException 404 nếu brand không tồn tại
      * @throws AppException 400 nếu brand không ở trạng thái PENDING
      * @throws AppException 400 nếu brand không có owner
+     * @throws AppException 400 nếu {@code reason} null hoặc blank
      */
     @Transactional
     public BrandRejectResponse rejectBrand(UUID brandId, String reason, User currentUser) {
+        if (reason == null || reason.isBlank()) {
+            throw AppException.badRequest("ERR_REJECT_REASON_REQUIRED",
+                    "Lý do từ chối không được để trống.");
+        }
+
         Brand brand = brandRepository.findByIdWithOwnerAndDocuments(brandId)
                 .orElseThrow(() -> AppException.notFound(
                         "ERR_BRAND_NOT_FOUND", "Không tìm thấy brand: " + brandId));

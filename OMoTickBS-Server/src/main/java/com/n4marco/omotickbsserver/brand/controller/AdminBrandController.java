@@ -1,6 +1,8 @@
 package com.n4marco.omotickbsserver.brand.controller;
 
 import com.n4marco.omotickbsserver.brand.dto.BrandApproveResponse;
+import com.n4marco.omotickbsserver.brand.dto.BrandRejectRequest;
+import com.n4marco.omotickbsserver.brand.dto.BrandRejectResponse;
 import com.n4marco.omotickbsserver.brand.dto.BrandReviewDetailResponse;
 import com.n4marco.omotickbsserver.brand.dto.BrandReviewSummaryResponse;
 import com.n4marco.omotickbsserver.brand.entity.BrandStatus;
@@ -14,10 +16,12 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
 
+import jakarta.validation.Valid;
 import org.springframework.data.domain.Pageable;
 
 /**
@@ -74,5 +78,24 @@ public class AdminBrandController {
             @PathVariable UUID brandId,
             @AuthenticationPrincipal User currentUser) {
         return ResponseEntity.ok(ApiResponse.success(adminBrandService.approveBrand(brandId, currentUser)));
+    }
+
+    /**
+     * PATCH /api/v1/admin/brands/{brandId}/reject
+     *
+     * <p>Từ chối hồ sơ Brand (UC-035, nhánh 4B):
+     * <ul>
+     *   <li>Brand giữ nguyên {@code PENDING} để đối tác có thể bổ sung và nộp lại</li>
+     *   <li>Brand documents → {@code REJECTED} kèm lý do</li>
+     *   <li>Gửi thông báo qua RabbitMQ → NotificationWorker (BE-030)</li>
+     * </ul>
+     */
+    @PatchMapping("/{brandId}/reject")
+    public ResponseEntity<ApiResponse<BrandRejectResponse>> rejectBrand(
+            @PathVariable UUID brandId,
+            @Valid @RequestBody BrandRejectRequest request,
+            @AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(ApiResponse.success(
+                adminBrandService.rejectBrand(brandId, request.reason(), currentUser)));
     }
 }

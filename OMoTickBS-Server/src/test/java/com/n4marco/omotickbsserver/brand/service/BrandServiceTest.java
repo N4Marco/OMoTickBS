@@ -3,6 +3,7 @@ package com.n4marco.omotickbsserver.brand.service;
 import com.n4marco.omotickbsserver.brand.dto.BrandResponse;
 import com.n4marco.omotickbsserver.brand.dto.CreateBrandRequest;
 import com.n4marco.omotickbsserver.brand.dto.DocumentUploadResponse;
+import com.n4marco.omotickbsserver.brand.dto.UpdateBrandRequest;
 import com.n4marco.omotickbsserver.brand.entity.Brand;
 import com.n4marco.omotickbsserver.brand.entity.BrandDocument;
 import com.n4marco.omotickbsserver.brand.entity.BrandDocumentType;
@@ -484,6 +485,204 @@ class BrandServiceTest {
             when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> brandService.submitBrand(BRAND_ID, memberUser))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> assertThat(((AppException) ex).getCode()).isEqualTo("ERR_BRAND_NOT_FOUND"));
+        }
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // getBrandById
+    // ─────────────────────────────────────────────────────────────────────────
+    @Nested
+    @DisplayName("getBrandById")
+    class GetBrandByIdTests {
+
+        @Test
+        @DisplayName("owner lấy brand thành công → trả về BrandResponse đúng")
+        void getBrandById_owner_returnsResponse() {
+            Brand brand = Brand.builder()
+                    .brandId(BRAND_ID)
+                    .name("CGV")
+                    .logoUrl("https://cdn/logo.png")
+                    .description("Mô tả")
+                    .owner(memberUser)
+                    .status(BrandStatus.ACTIVE)
+                    .build();
+
+            when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.of(brand));
+
+            BrandResponse response = brandService.getBrandById(BRAND_ID, memberUser);
+
+            assertThat(response.brandId()).isEqualTo(BRAND_ID);
+            assertThat(response.name()).isEqualTo("CGV");
+            assertThat(response.status()).isEqualTo(BrandStatus.ACTIVE);
+        }
+
+        @Test
+        @DisplayName("SUPER_ADMIN lấy brand không phải của mình → thành công")
+        void getBrandById_superAdmin_returnsResponse() {
+            Brand brand = Brand.builder()
+                    .brandId(BRAND_ID)
+                    .name("CGV")
+                    .owner(memberUser)
+                    .status(BrandStatus.PENDING)
+                    .build();
+
+            when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.of(brand));
+
+            BrandResponse response = brandService.getBrandById(BRAND_ID, superAdminUser);
+
+            assertThat(response.brandId()).isEqualTo(BRAND_ID);
+        }
+
+        @Test
+        @DisplayName("user không phải owner → ném ERR_BRAND_FORBIDDEN (403)")
+        void getBrandById_notOwner_throwsForbidden() {
+            User stranger = User.builder()
+                    .userId(UUID.randomUUID())
+                    .email("stranger@test.com")
+                    .passwordHash("hashed")
+                    .isActive(true)
+                    .build();
+            stranger.setRoleScopes(List.of());
+
+            Brand brand = Brand.builder()
+                    .brandId(BRAND_ID)
+                    .name("CGV")
+                    .owner(memberUser)
+                    .status(BrandStatus.ACTIVE)
+                    .build();
+
+            when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.of(brand));
+
+            assertThatThrownBy(() -> brandService.getBrandById(BRAND_ID, stranger))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> assertThat(((AppException) ex).getCode()).isEqualTo("ERR_BRAND_FORBIDDEN"));
+        }
+
+        @Test
+        @DisplayName("brand không tồn tại → ném ERR_BRAND_NOT_FOUND (404)")
+        void getBrandById_brandNotFound_throwsNotFound() {
+            when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.empty());
+
+            assertThatThrownBy(() -> brandService.getBrandById(BRAND_ID, memberUser))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> assertThat(((AppException) ex).getCode()).isEqualTo("ERR_BRAND_NOT_FOUND"));
+        }
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // updateBrand
+    // ─────────────────────────────────────────────────────────────────────────
+    @Nested
+    @DisplayName("updateBrand")
+    class UpdateBrandTests {
+
+        private Brand activeBrand;
+
+        @BeforeEach
+        void setUpBrand() {
+            activeBrand = Brand.builder()
+                    .brandId(BRAND_ID)
+                    .name("CGV Việt Nam")
+                    .logoUrl("https://cdn/old-logo.png")
+                    .description("Mô tả cũ")
+                    .owner(memberUser)
+                    .status(BrandStatus.ACTIVE)
+                    .build();
+        }
+
+        @Test
+        @DisplayName("cập nhật tên và description thành công (không gửi logo)")
+        void updateBrand_allFields_success() {
+            when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.of(activeBrand));
+            when(brandRepository.existsByNameIgnoreCaseAndBrandIdNot("Lotte Cinema", BRAND_ID)).thenReturn(false);
+            when(brandRepository.save(any(Brand.class))).thenAnswer(i -> i.getArgument(0));
+
+            UpdateBrandRequest request = new UpdateBrandRequest("Lotte Cinema", "Mô tả mới");
+            BrandResponse response = brandService.updateBrand(BRAND_ID, request, null, memberUser);
+
+            assertThat(response.name()).isEqualTo("Lotte Cinema");
+            assertThat(response.logoUrl()).isEqualTo("https://cdn/old-logo.png"); // giữ logo cũ
+            assertThat(response.description()).isEqualTo("Mô tả mới");
+        }
+
+        @Test
+        @DisplayName("upload logo mới qua multipart — Cloudinary được gọi, logoUrl được cập nhật")
+        void updateBrand_withLogoFile_uploadsToCloudinary() {
+            MockMultipartFile logo = new MockMultipartFile("logo", "logo.png", "image/png", new byte[]{1, 2, 3});
+
+            when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.of(activeBrand));
+            when(cloudinaryService.uploadFile(logo, "brands/logos")).thenReturn("https://cdn/new-logo.png");
+            when(brandRepository.save(any(Brand.class))).thenAnswer(i -> i.getArgument(0));
+
+            BrandResponse response = brandService.updateBrand(BRAND_ID, new UpdateBrandRequest(null, null), logo, memberUser);
+
+            assertThat(response.logoUrl()).isEqualTo("https://cdn/new-logo.png");
+            verify(cloudinaryService).uploadFile(logo, "brands/logos");
+        }
+
+        @Test
+        @DisplayName("chỉ cập nhật description (partial update) — name và logoUrl không thay đổi")
+        void updateBrand_onlyDescription_otherFieldsUnchanged() {
+            when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.of(activeBrand));
+            when(brandRepository.save(any(Brand.class))).thenAnswer(i -> i.getArgument(0));
+
+            UpdateBrandRequest request = new UpdateBrandRequest(null, "Mô tả mới");
+            BrandResponse response = brandService.updateBrand(BRAND_ID, request, null, memberUser);
+
+            assertThat(response.name()).isEqualTo("CGV Việt Nam");
+            assertThat(response.logoUrl()).isEqualTo("https://cdn/old-logo.png");
+            assertThat(response.description()).isEqualTo("Mô tả mới");
+            verify(brandRepository, never()).existsByNameIgnoreCaseAndBrandIdNot(anyString(), any());
+            verify(cloudinaryService, never()).uploadFile(any(), anyString());
+        }
+
+        @Test
+        @DisplayName("đổi tên → tên mới bị trùng với brand khác → ném ERR_BRAND_NAME_TAKEN (409)")
+        void updateBrand_duplicateName_throwsConflict() {
+            when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.of(activeBrand));
+            when(brandRepository.existsByNameIgnoreCaseAndBrandIdNot("Lotte Cinema", BRAND_ID)).thenReturn(true);
+
+            UpdateBrandRequest request = new UpdateBrandRequest("Lotte Cinema", null);
+
+            assertThatThrownBy(() -> brandService.updateBrand(BRAND_ID, request, null, memberUser))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> {
+                        AppException appEx = (AppException) ex;
+                        assertThat(appEx.getCode()).isEqualTo("ERR_BRAND_NAME_TAKEN");
+                        assertThat(appEx.getStatus()).isEqualTo(HttpStatus.CONFLICT);
+                    });
+
+            verify(brandRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("user không phải owner → ném ERR_BRAND_FORBIDDEN (403)")
+        void updateBrand_notOwner_throwsForbidden() {
+            User stranger = User.builder()
+                    .userId(UUID.randomUUID())
+                    .email("stranger@test.com")
+                    .passwordHash("hashed")
+                    .isActive(true)
+                    .build();
+            stranger.setRoleScopes(List.of());
+
+            when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.of(activeBrand));
+
+            assertThatThrownBy(() ->
+                    brandService.updateBrand(BRAND_ID, new UpdateBrandRequest(null, "desc"), null, stranger))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> assertThat(((AppException) ex).getCode()).isEqualTo("ERR_BRAND_FORBIDDEN"));
+        }
+
+        @Test
+        @DisplayName("brand không tồn tại → ném ERR_BRAND_NOT_FOUND (404)")
+        void updateBrand_brandNotFound_throwsNotFound() {
+            when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.empty());
+
+            assertThatThrownBy(() ->
+                    brandService.updateBrand(BRAND_ID, new UpdateBrandRequest("X", null), null, memberUser))
                     .isInstanceOf(AppException.class)
                     .satisfies(ex -> assertThat(((AppException) ex).getCode()).isEqualTo("ERR_BRAND_NOT_FOUND"));
         }

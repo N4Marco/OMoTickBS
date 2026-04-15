@@ -4,6 +4,7 @@ import com.n4marco.omotickbsserver.brand.dto.BrandResponse;
 import com.n4marco.omotickbsserver.brand.dto.CheckNameResponse;
 import com.n4marco.omotickbsserver.brand.dto.CreateBrandRequest;
 import com.n4marco.omotickbsserver.brand.dto.DocumentUploadResponse;
+import com.n4marco.omotickbsserver.brand.dto.UpdateBrandRequest;
 import com.n4marco.omotickbsserver.brand.service.BrandService;
 import com.n4marco.omotickbsserver.shared.response.ApiResponse;
 import com.n4marco.omotickbsserver.user.entity.User;
@@ -76,6 +77,35 @@ public class BrandController {
             @AuthenticationPrincipal User currentUser) {
         BrandResponse result = brandService.submitBrand(brandId, currentUser);
         return ResponseEntity.ok(ApiResponse.success(result));
+    }
+
+    /** GET /api/v1/brands/{brandId} — Xem thông tin brand (chỉ owner hoặc SUPER_ADMIN). */
+    @GetMapping("/{brandId}")
+    public ResponseEntity<ApiResponse<BrandResponse>> getBrand(
+            @PathVariable UUID brandId,
+            @AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(ApiResponse.success(brandService.getBrandById(brandId, currentUser)));
+    }
+
+    /**
+     * PATCH /api/v1/brands/{brandId} — Cập nhật thông tin brand (partial update, multipart).
+     *
+     * <p>Form fields:
+     * <ul>
+     *   <li>{@code name} — tên brand mới (tuỳ chọn).</li>
+     *   <li>{@code description} — mô tả mới (tuỳ chọn).</li>
+     *   <li>{@code logo} — file logo mới (ảnh, tuỳ chọn); upload lên Cloudinary.</li>
+     * </ul>
+     */
+    @PatchMapping(value = "/{brandId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ApiResponse<BrandResponse>> updateBrand(
+            @PathVariable UUID brandId,
+            @RequestParam(required = false) String name,
+            @RequestParam(required = false) String description,
+            @RequestPart(required = false) MultipartFile logo,
+            @AuthenticationPrincipal User currentUser) {
+        UpdateBrandRequest request = new UpdateBrandRequest(name, description);
+        return ResponseEntity.ok(ApiResponse.success(brandService.updateBrand(brandId, request, logo, currentUser)));
     }
 }
 

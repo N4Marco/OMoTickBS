@@ -4,6 +4,7 @@ import com.n4marco.omotickbsserver.brand.dto.BrandResponse;
 import com.n4marco.omotickbsserver.brand.dto.CheckNameResponse;
 import com.n4marco.omotickbsserver.brand.dto.CreateBrandRequest;
 import com.n4marco.omotickbsserver.brand.dto.DocumentUploadResponse;
+import com.n4marco.omotickbsserver.brand.dto.UpdateBrandRequest;
 import com.n4marco.omotickbsserver.brand.entity.Brand;
 import com.n4marco.omotickbsserver.brand.entity.BrandDocument;
 import com.n4marco.omotickbsserver.brand.entity.BrandDocumentType;
@@ -31,7 +32,8 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class BrandService {
 
-    private static final String BRAND_DOCS_FOLDER = "brands/documents";
+    private static final String BRAND_DOCS_FOLDER   = "brands/documents";
+    private static final String BRAND_LOGOS_FOLDER  = "brands/logos";
 
     private final BrandRepository brandRepository;
     private final BrandDocumentRepository brandDocumentRepository;
@@ -152,6 +154,52 @@ public class BrandService {
                 .anyMatch(a -> a.getAuthority().equals("ROLE_SUPER_ADMIN"));
 
         brand.setStatus(isSuperAdmin ? BrandStatus.ACTIVE : BrandStatus.PENDING);
+
+        return BrandResponse.from(brandRepository.save(brand));
+    }
+
+    // ─── Lấy thông tin brand ────────────────────────────────────────────────
+
+    /**
+     * Trả về thông tin brand.
+     */
+    public BrandResponse getBrandById(UUID brandId, User currentUser) {
+        Brand brand = findBrandAndVerifyOwner(brandId, currentUser);
+        return BrandResponse.from(brand);
+    }
+
+    // ─── Cập nhật thông tin brand ────────────────────────────────────────────
+
+    /**
+     * Cập nhật thông tin brand (partial update — chỉ field nào có giá trị mới được cập nhật).
+     * Logo được upload qua multipart; nếu null thì giữ nguyên logo cũ.
+     * Nếu đổi tên, kiểm tra trùng tên với brand khác.
+     */
+    @Transactional
+    public BrandResponse updateBrand(UUID brandId, UpdateBrandRequest request,
+                                     MultipartFile logoFile, User currentUser) {
+        Brand brand = findBrandAndVerifyOwner(brandId, currentUser);
+
+        if (request.name() != null) {
+            if (request.name().isBlank()) {
+                throw AppException.badRequest("ERR_VALIDATION", "Tên thương hiệu không được để trống.");
+            }
+            boolean nameTaken = brandRepository.existsByNameIgnoreCaseAndBrandIdNot(request.name(), brandId);
+            if (nameTaken) {
+                throw AppException.conflict("ERR_BRAND_NAME_TAKEN",
+                        "Tên thương hiệu '" + request.name() + "' đã tồn tại.");
+            }
+            brand.setName(request.name());
+        }
+
+        if (logoFile != null && !logoFile.isEmpty()) {
+            String logoUrl = cloudinaryService.uploadFile(logoFile, BRAND_LOGOS_FOLDER);
+            brand.setLogoUrl(logoUrl);
+        }
+
+        if (request.description() != null) {
+            brand.setDescription(request.description());
+        }
 
         return BrandResponse.from(brandRepository.save(brand));
     }

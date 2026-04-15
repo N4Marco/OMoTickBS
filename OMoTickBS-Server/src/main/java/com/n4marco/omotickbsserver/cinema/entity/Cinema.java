@@ -53,6 +53,9 @@ public class Cinema {
     @Builder.Default
     private CinemaStatus status = CinemaStatus.PENDING;
 
+    @Column(name = "submitted_at")
+    private OffsetDateTime submittedAt;
+
     /** true = rạp đầu tiên đăng ký cùng brand, dùng trong flow DRAFT → PENDING → ACTIVE. */
     @Column(name = "is_primary", nullable = false)
     @Builder.Default

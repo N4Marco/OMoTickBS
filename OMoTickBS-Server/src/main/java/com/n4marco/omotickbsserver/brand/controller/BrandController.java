@@ -100,11 +100,9 @@ public class BrandController {
     @PatchMapping(value = "/{brandId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ApiResponse<BrandResponse>> updateBrand(
             @PathVariable UUID brandId,
-            @RequestParam(required = false) String name,
-            @RequestParam(required = false) String description,
+            @Valid @ModelAttribute UpdateBrandRequest request,
             @RequestPart(required = false) MultipartFile logo,
             @AuthenticationPrincipal User currentUser) {
-        UpdateBrandRequest request = new UpdateBrandRequest(name, description);
         return ResponseEntity.ok(ApiResponse.success(brandService.updateBrand(brandId, request, logo, currentUser)));
     }
 }

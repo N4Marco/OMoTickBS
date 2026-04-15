@@ -1,6 +1,7 @@
 package com.n4marco.omotickbsserver.brand.service;
 
 import com.n4marco.omotickbsserver.brand.dto.BrandApproveResponse;
+import com.n4marco.omotickbsserver.brand.dto.BrandRejectResponse;
 import com.n4marco.omotickbsserver.brand.dto.BrandReviewDetailResponse;
 import com.n4marco.omotickbsserver.brand.dto.BrandReviewSummaryResponse;
 import com.n4marco.omotickbsserver.brand.entity.Brand;
@@ -8,6 +9,7 @@ import com.n4marco.omotickbsserver.brand.entity.BrandDocument;
 import com.n4marco.omotickbsserver.brand.entity.BrandDocumentType;
 import com.n4marco.omotickbsserver.brand.entity.BrandStatus;
 import com.n4marco.omotickbsserver.brand.messaging.BrandApprovedEvent;
+import com.n4marco.omotickbsserver.brand.messaging.BrandRejectedEvent;
 import com.n4marco.omotickbsserver.brand.repository.BrandDocumentRepository;
 import com.n4marco.omotickbsserver.brand.repository.BrandRepository;
 import com.n4marco.omotickbsserver.cinema.entity.Cinema;
@@ -720,6 +722,165 @@ class AdminBrandServiceTest {
             verify(brandDocumentRepository).saveAll(List.of(doc));
             // Không gọi thêm query riêng — dùng collection đã fetch
             verify(brandDocumentRepository, never()).findAllByBrand_BrandId(any());
+        }
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // rejectBrand
+    // ─────────────────────────────────────────────────────────────────────────
+    @Nested
+    @DisplayName("rejectBrand")
+    class RejectBrandTests {
+
+        private static final String REJECT_REASON = "Giấy phép kinh doanh hết hạn, cần cung cấp bản mới.";
+
+        @Test
+        @DisplayName("brand PENDING → response trả về đúng, brand.status vẫn PENDING")
+        void rejectBrand_pendingBrand_brandStatusRemainsAndResponseCorrect() {
+            when(brandRepository.findByIdWithOwnerAndDocuments(BRAND_ID)).thenReturn(Optional.of(pendingBrand));
+
+            BrandRejectResponse response = adminBrandService.rejectBrand(BRAND_ID, REJECT_REASON, admin);
+
+            assertThat(response.brandId()).isEqualTo(BRAND_ID);
+            assertThat(response.name()).isEqualTo("CGV Việt Nam");
+            assertThat(response.message()).contains(REJECT_REASON);
+            // Brand không bị đổi status — đối tác có thể nộp lại
+            assertThat(pendingBrand.getStatus()).isEqualTo(BrandStatus.PENDING);
+        }
+
+        @Test
+        @DisplayName("brand documents được set REJECTED; documentNote=reason, verifiedBy=admin")
+        void rejectBrand_brandDocumentsSetToRejected() {
+            BrandDocument doc = BrandDocument.builder()
+                    .id(UUID.randomUUID())
+                    .brand(pendingBrand)
+                    .documentType(BrandDocumentType.BUSINESS_REGISTRATION_CERTIFICATE)
+                    .verificationStatus(VerificationStatus.PENDING)
+                    .build();
+            pendingBrand.setDocuments(new ArrayList<>(List.of(doc)));
+            when(brandRepository.findByIdWithOwnerAndDocuments(BRAND_ID)).thenReturn(Optional.of(pendingBrand));
+
+            adminBrandService.rejectBrand(BRAND_ID, REJECT_REASON, admin);
+
+            assertThat(doc.getVerificationStatus()).isEqualTo(VerificationStatus.REJECTED);
+            assertThat(doc.getVerifiedBy()).isEqualTo(admin);
+            assertThat(doc.getVerifiedAt()).isNotNull();
+            assertThat(doc.getDocumentNote()).isEqualTo(REJECT_REASON);
+            verify(brandDocumentRepository).saveAll(List.of(doc));
+        }
+
+        @Test
+        @DisplayName("audit log ghi BRAND, PENDING→PENDING, actionReason=reason, actionBy=admin")
+        void rejectBrand_auditLogSavedWithCorrectFields() {
+            when(brandRepository.findByIdWithOwnerAndDocuments(BRAND_ID)).thenReturn(Optional.of(pendingBrand));
+
+            adminBrandService.rejectBrand(BRAND_ID, REJECT_REASON, admin);
+
+            ArgumentCaptor<StatusActionLog> logCaptor = ArgumentCaptor.forClass(StatusActionLog.class);
+            verify(statusActionLogRepository).save(logCaptor.capture());
+            StatusActionLog log = logCaptor.getValue();
+            assertThat(log.getEntityType()).isEqualTo("BRAND");
+            assertThat(log.getEntityId()).isEqualTo(BRAND_ID);
+            assertThat(log.getPreviousStatus()).isEqualTo(BrandStatus.PENDING.name());
+            assertThat(log.getNextStatus()).isEqualTo(BrandStatus.PENDING.name());
+            assertThat(log.getActionReason()).isEqualTo(REJECT_REASON);
+            assertThat(log.getActionBy()).isEqualTo(admin);
+        }
+
+        @Test
+        @DisplayName("sau khi reject → Spring Event được publish với đúng brandId, ownerEmail, reason")
+        void rejectBrand_publishesRejectedEventWithCorrectPayload() {
+            when(brandRepository.findByIdWithOwnerAndDocuments(BRAND_ID)).thenReturn(Optional.of(pendingBrand));
+
+            adminBrandService.rejectBrand(BRAND_ID, REJECT_REASON, admin);
+
+            ArgumentCaptor<BrandRejectedEvent> eventCaptor = ArgumentCaptor.forClass(BrandRejectedEvent.class);
+            verify(eventPublisher).publishEvent(eventCaptor.capture());
+            BrandRejectedEvent event = eventCaptor.getValue();
+            assertThat(event.brandId()).isEqualTo(BRAND_ID);
+            assertThat(event.ownerEmail()).isEqualTo("partner@test.com"); // owner, không phải admin
+            assertThat(event.reason()).isEqualTo(REJECT_REASON);
+        }
+
+        @Test
+        @DisplayName("brand không có documents → saveAll được gọi với list rỗng, không có lỗi")
+        void rejectBrand_noBrandDocuments_saveAllCalledWithEmptyList() {
+            pendingBrand.setDocuments(new ArrayList<>());
+            when(brandRepository.findByIdWithOwnerAndDocuments(BRAND_ID)).thenReturn(Optional.of(pendingBrand));
+
+            adminBrandService.rejectBrand(BRAND_ID, REJECT_REASON, admin);
+
+            verify(brandDocumentRepository).saveAll(List.of());
+            verify(eventPublisher).publishEvent(any(BrandRejectedEvent.class));
+        }
+
+        @Test
+        @DisplayName("brand không tồn tại → ném ERR_BRAND_NOT_FOUND (HTTP 404)")
+        void rejectBrand_brandNotFound_throwsNotFound() {
+            when(brandRepository.findByIdWithOwnerAndDocuments(BRAND_ID)).thenReturn(Optional.empty());
+
+            assertThatThrownBy(() -> adminBrandService.rejectBrand(BRAND_ID, REJECT_REASON, admin))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> {
+                        assertThat(((AppException) ex).getCode()).isEqualTo("ERR_BRAND_NOT_FOUND");
+                        assertThat(((AppException) ex).getStatus()).isEqualTo(HttpStatus.NOT_FOUND);
+                    });
+
+            verifyNoInteractions(brandDocumentRepository, statusActionLogRepository, eventPublisher);
+        }
+
+        @Test
+        @DisplayName("brand đang ACTIVE → ném ERR_BRAND_NOT_PENDING (HTTP 400)")
+        void rejectBrand_brandAlreadyActive_throwsBadRequest() {
+            pendingBrand.setStatus(BrandStatus.ACTIVE);
+            when(brandRepository.findByIdWithOwnerAndDocuments(BRAND_ID)).thenReturn(Optional.of(pendingBrand));
+
+            assertThatThrownBy(() -> adminBrandService.rejectBrand(BRAND_ID, REJECT_REASON, admin))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> {
+                        assertThat(((AppException) ex).getCode()).isEqualTo("ERR_BRAND_NOT_PENDING");
+                        assertThat(((AppException) ex).getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
+                    });
+        }
+
+        @Test
+        @DisplayName("brand đang DRAFT → ném ERR_BRAND_NOT_PENDING (HTTP 400)")
+        void rejectBrand_brandInDraft_throwsBadRequest() {
+            pendingBrand.setStatus(BrandStatus.DRAFT);
+            when(brandRepository.findByIdWithOwnerAndDocuments(BRAND_ID)).thenReturn(Optional.of(pendingBrand));
+
+            assertThatThrownBy(() -> adminBrandService.rejectBrand(BRAND_ID, REJECT_REASON, admin))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> {
+                        assertThat(((AppException) ex).getCode()).isEqualTo("ERR_BRAND_NOT_PENDING");
+                        assertThat(((AppException) ex).getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
+                    });
+        }
+
+        @Test
+        @DisplayName("brand không có owner → ném ERR_BRAND_NO_OWNER (HTTP 400) trước khi mutation")
+        void rejectBrand_ownerIsNull_throwsBadRequest() {
+            pendingBrand.setOwner(null);
+            when(brandRepository.findByIdWithOwnerAndDocuments(BRAND_ID)).thenReturn(Optional.of(pendingBrand));
+
+            assertThatThrownBy(() -> adminBrandService.rejectBrand(BRAND_ID, REJECT_REASON, admin))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> {
+                        assertThat(((AppException) ex).getCode()).isEqualTo("ERR_BRAND_NO_OWNER");
+                        assertThat(((AppException) ex).getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
+                    });
+
+            verifyNoInteractions(brandDocumentRepository, statusActionLogRepository, eventPublisher);
+        }
+
+        @Test
+        @DisplayName("cinema không bị chạm khi reject (brand-level action, không phải cinema)")
+        void rejectBrand_cinemaRepositoryNeverCalled() {
+            when(brandRepository.findByIdWithOwnerAndDocuments(BRAND_ID)).thenReturn(Optional.of(pendingBrand));
+
+            adminBrandService.rejectBrand(BRAND_ID, REJECT_REASON, admin);
+
+            verifyNoInteractions(cinemaRepository, cinemaDocumentRepository);
         }
     }
 }

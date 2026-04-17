@@ -15,6 +15,64 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # ─── Validation: Kiểm tra Env/Secrets trước khi chạy ──────────────────────
+  check-env:
+    name: Validate Environment Variables
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check required secrets & vars
+        shell: bash
+        run: |
+          MISSING_COUNT=0
+          
+          # Định nghĩa danh sách kiểm tra dưới dạng: "Tên_Biến|Giá_Trị"
+          # Cách này giúp chúng ta in được cái tên biến nào đang bị thiếu
+          ENV_LIST=(
+            "CI_DB_NAME|${{ vars.CI_DB_NAME }}"
+            "CI_DB_USER|${{ vars.CI_DB_USER }}"
+            "CI_DB_PASSWORD|${{ secrets.CI_DB_PASSWORD }}"
+            "CI_RABBITMQ_USER|${{ vars.CI_RABBITMQ_USER }}"
+            "CI_JWT_ACCESS_EXPIRATION_MS|${{ vars.CI_JWT_ACCESS_EXPIRATION_MS }}"       
+            "CI_JWT_REFRESH_EXPIRATION_MS|${{ vars.CI_JWT_REFRESH_EXPIRATION_MS }}"
+            "CI_MAX_FILE_SIZE|${{ vars.CI_MAX_FILE_SIZE }}"
+            "CI_MAX_REQUEST_SIZE|${{ vars.CI_MAX_REQUEST_SIZE }}"
+            "CI_ADMIN_EMAIL|${{ secrets.CI_ADMIN_EMAIL }}"
+            "CI_ADMIN_PASSWORD|${{ secrets.CI_ADMIN_PASSWORD }}"
+            "CI_REDIS_PASSWORD|${{ secrets.CI_REDIS_PASSWORD }}"
+            "CI_RABBITMQ_PASSWORD|${{ secrets.CI_RABBITMQ_PASSWORD }}"
+            "CI_JWT_SECRET|${{ secrets.CI_JWT_SECRET }}"
+            "CI_CLOUDINARY_CLOUD_NAME|${{ secrets.CI_CLOUDINARY_CLOUD_NAME }}"
+            "CI_CLOUDINARY_API_SECRET|${{ secrets.CI_CLOUDINARY_API_SECRET }}"
+            "CI_CLOUDINARY_API_KEY|${{ secrets.CI_CLOUDINARY_API_KEY }}"
+            "CI_RESEND_API_KEY|${{ secrets.CI_RESEND_API_KEY }}"
+            "CI_RESEND_FROM_EMAIL|${{ secrets.CI_RESEND_FROM_EMAIL }}"
+            "CI_FIREBASE_PROJECT_ID|${{ secrets.CI_FIREBASE_PROJECT_ID }}"
+          )
+
+          echo "🔍 Checking environment variables..."
+          
+          for item in "${ENV_LIST[@]}"; do
+            # Tách tên và giá trị bằng dấu |
+            NAME="${item%%|*}"
+            VALUE="${item#*|}"
+            
+            if [ -z "$VALUE" ]; then
+              echo "❌ Error: Variable '$NAME' is missing!"
+              MISSING_COUNT=$((MISSING_COUNT + 1))
+            else
+              echo "✅ Variable '$NAME' is set."
+            fi
+          done
+
+          if [ $MISSING_COUNT -gt 0 ]; then
+            echo "-------------------------------------------------------"
+            echo "🔥 Total missing variables: $MISSING_COUNT"
+            echo "Please configure them in GitHub Settings > Secrets and Variables"
+            exit 1
+          fi
+          
+          echo "🚀 All systems go!"
+
   # ─── Backend: Build + Test ──────────────────────────────────────────────────
   backend:
     name: Backend — Build & Test
@@ -128,7 +186,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '25'
           cache: 'npm'
           cache-dependency-path: OMoTickBS-Client/package-lock.json
 

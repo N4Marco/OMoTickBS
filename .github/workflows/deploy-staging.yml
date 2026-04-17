@@ -126,6 +126,18 @@ jobs:
     needs: [validate, build-server, build-client]
     runs-on: ubuntu-latest
     steps:
+      - name: 🛒 Checkout
+        uses: actions/checkout@v6
+
+      - name: 📂 Copy compose file to VPS
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.STAGING_SSH_HOST }}
+          username: ${{ secrets.STAGING_SSH_USER }}
+          key: ${{ secrets.STAGING_SSH_KEY }}
+          source: "docker-compose.prod.yml"
+          target: "~/omotick-staging"
+
       - name: 🚚 Deploy to Staging VPS
         uses: appleboy/ssh-action@v1.2.0
         env:

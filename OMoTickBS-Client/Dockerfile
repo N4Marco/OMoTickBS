@@ -1,5 +1,5 @@
 # Đặt trùng phiên bản node với github, dev envir cho ổn định
-FROM node:25-alpine as builder
+FROM node:25-alpine AS builder
 WORKDIR /app
 
 # Copy package.json và package-lock.json vào container để cài deps

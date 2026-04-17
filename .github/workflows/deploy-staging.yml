@@ -20,6 +20,9 @@ jobs:
     outputs:
       owner_lc: ${{ steps.set_owner.outputs.owner_lc }}
     steps:
+      - name: 🛒 Checkout Code
+        uses: actions/checkout@v4
+
       - name: 🛠️ Set Lowercase Owner
         id: set_owner
         run: |

@@ -848,22 +848,79 @@ class CinemaServiceTest {
     class GetCinemaByIdTests {
 
         @Test
-        @DisplayName("Cinema tồn tại → trả về CinemaResponse đúng fields")
-        void getCinemaById_found_returnsResponse() {
-            when(cinemaRepository.findById(CINEMA_ID)).thenReturn(Optional.of(draftCinema));
+        @DisplayName("Cinema ACTIVE → trả về CinemaResponse đúng fields")
+        void getCinemaById_activeCinema_returnsResponse() {
+            Cinema activeCinema = Cinema.builder()
+                    .cinemaId(CINEMA_ID).brand(activeBrand).name("CGV Hà Nội")
+                    .address("123 Tràng Tiền").provinceName("Hà Nội")
+                    .lat(new BigDecimal("21.0285")).longitude(new BigDecimal("105.8542"))
+                    .status(CinemaStatus.ACTIVE).isPrimary(true).build();
+
+            when(cinemaRepository.findById(CINEMA_ID)).thenReturn(Optional.of(activeCinema));
 
             CinemaResponse result = cinemaService.getCinemaById(CINEMA_ID);
 
             assertThat(result.cinemaId()).isEqualTo(CINEMA_ID);
             assertThat(result.name()).isEqualTo("CGV Hà Nội");
-            assertThat(result.status()).isEqualTo(CinemaStatus.DRAFT);
-            assertThat(result.isPrimary()).isFalse();
+            assertThat(result.status()).isEqualTo(CinemaStatus.ACTIVE);
+            assertThat(result.isPrimary()).isTrue();
         }
 
         @Test
         @DisplayName("Cinema không tồn tại → ERR_CINEMA_NOT_FOUND (404)")
         void getCinemaById_notFound_throwsNotFound() {
             when(cinemaRepository.findById(CINEMA_ID)).thenReturn(Optional.empty());
+
+            assertThatThrownBy(() -> cinemaService.getCinemaById(CINEMA_ID))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> {
+                        assertThat(((AppException) ex).getCode()).isEqualTo("ERR_CINEMA_NOT_FOUND");
+                        assertThat(((AppException) ex).getStatus()).isEqualTo(HttpStatus.NOT_FOUND);
+                    });
+        }
+
+        @Test
+        @DisplayName("Cinema DRAFT → 404 (không lộ trạng thái nội bộ)")
+        void getCinemaById_draftCinema_throwsNotFound() {
+            when(cinemaRepository.findById(CINEMA_ID)).thenReturn(Optional.of(draftCinema));
+
+            assertThatThrownBy(() -> cinemaService.getCinemaById(CINEMA_ID))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> {
+                        assertThat(((AppException) ex).getCode()).isEqualTo("ERR_CINEMA_NOT_FOUND");
+                        assertThat(((AppException) ex).getStatus()).isEqualTo(HttpStatus.NOT_FOUND);
+                    });
+        }
+
+        @Test
+        @DisplayName("Cinema PENDING → 404 (không lộ trạng thái nội bộ)")
+        void getCinemaById_pendingCinema_throwsNotFound() {
+            Cinema pendingCinema = Cinema.builder()
+                    .cinemaId(CINEMA_ID).brand(activeBrand).name("CGV HN")
+                    .address("HN").provinceName("Hà Nội")
+                    .lat(BigDecimal.ONE).longitude(BigDecimal.ONE)
+                    .status(CinemaStatus.PENDING).isPrimary(false).build();
+
+            when(cinemaRepository.findById(CINEMA_ID)).thenReturn(Optional.of(pendingCinema));
+
+            assertThatThrownBy(() -> cinemaService.getCinemaById(CINEMA_ID))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> {
+                        assertThat(((AppException) ex).getCode()).isEqualTo("ERR_CINEMA_NOT_FOUND");
+                        assertThat(((AppException) ex).getStatus()).isEqualTo(HttpStatus.NOT_FOUND);
+                    });
+        }
+
+        @Test
+        @DisplayName("Cinema SUSPENDED → 404 (không lộ trạng thái nội bộ)")
+        void getCinemaById_suspendedCinema_throwsNotFound() {
+            Cinema suspendedCinema = Cinema.builder()
+                    .cinemaId(CINEMA_ID).brand(activeBrand).name("CGV HN")
+                    .address("HN").provinceName("Hà Nội")
+                    .lat(BigDecimal.ONE).longitude(BigDecimal.ONE)
+                    .status(CinemaStatus.SUSPENDED).isPrimary(false).build();
+
+            when(cinemaRepository.findById(CINEMA_ID)).thenReturn(Optional.of(suspendedCinema));
 
             assertThatThrownBy(() -> cinemaService.getCinemaById(CINEMA_ID))
                     .isInstanceOf(AppException.class)

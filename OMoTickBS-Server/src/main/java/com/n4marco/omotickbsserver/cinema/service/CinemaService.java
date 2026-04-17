@@ -227,6 +227,10 @@ public class CinemaService {
 
     /**
      * Trả về chi tiết 1 cinema theo ID (public).
+     * Chỉ trả về cinema ở trạng thái ACTIVE để tránh lộ dữ liệu onboarding nội bộ.
+     * Các trạng thái không public (DRAFT, PENDING, SUSPENDED, CLOSED, MAINTENANCE)
+     * đều trả về 404 — không phân biệt "tồn tại nhưng không được xem" — để
+     * ngăn enumeration oracle qua UUID.
      *
      * @param cinemaId ID của cinema
      */
@@ -235,6 +239,12 @@ public class CinemaService {
         Cinema cinema = cinemaRepository.findById(cinemaId)
                 .orElseThrow(() -> AppException.notFound("ERR_CINEMA_NOT_FOUND",
                         "Không tìm thấy cinema với id: " + cinemaId));
+
+        if (cinema.getStatus() != CinemaStatus.ACTIVE) {
+            throw AppException.notFound("ERR_CINEMA_NOT_FOUND",
+                    "Không tìm thấy cinema với id: " + cinemaId);
+        }
+
         return CinemaResponse.from(cinema);
     }
 

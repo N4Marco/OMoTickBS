@@ -8,24 +8,22 @@ on:
 
 env:
   REGISTRY: ghcr.io
-  SERVER_IMAGE: ghcr.io/${{ github.repository_owner }}/omotickbs-server
-  CLIENT_IMAGE: ghcr.io/${{ github.repository_owner }}/omotickbs-client
 
 jobs:
-  validate-and-deploy:
-    name: 🚀 Validate, Build & Deploy to GHCR
+  # --- JOB 1: VALIDATE ---
+  validate:
+    name: 🔍 Validate Environment
     runs-on: ubuntu-latest
-
-    permissions:
-      contents: read
-      packages: write
-    
+    outputs:
+      owner_lc: ${{ steps.set_owner.outputs.owner_lc }}
     steps:
-      - name: 🛒 Checkout Code
-        uses: actions/checkout@v4
+      - name: 🛠️ Set Lowercase Owner
+        id: set_owner
+        run: |
+          OWNER_LC=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]' )
+          echo "owner_lc=$OWNER_LC" >> $GITHUB_OUTPUT
 
-      - name: 🔍 Pre-flight Environment Check
-        id: check_env
+      - name: 🔍 Check Secrets
         shell: bash
         run: |
           echo "===================================================="
@@ -62,50 +60,64 @@ jobs:
           for item in "${ENV_LIST[@]}"; do
             NAME=$(echo $item | cut -d'|' -f1)
             VALUE=$(echo $item | cut -d'|' -f2)
-            
-            if [ -z "$VALUE" ]; then
-              printf "❌ %-35s [MISSING]\n" "$NAME"
-              MISSING_COUNT=$((MISSING_COUNT + 1))
-            else
-              printf "✅ %-35s [SET]\n" "$NAME"
-            fi
+            if [ -z "$VALUE" ]; then echo "❌ $NAME MISSING"; exit 1; fi
           done
+          echo "✅ All secrets validated!"
 
-          echo "===================================================="
-          if [ $MISSING_COUNT -gt 0 ]; then
-            echo "❌ Validation Failed: $MISSING_COUNT environment variables are missing!"
-            echo "Please check your GitHub Secrets and Variables."
-            exit 1
-          else
-            echo "🚀 All environment variables are set. Proceeding to build..."
-          fi
-          echo "===================================================="
-
-      # --- BUILD & PUSH (CHỈ CHẠY NẾU CHECK TRÊN PASS) ---
+  # --- JOB 2: BUILD BACKEND ---
+  build-server:
+    name: 📦 Build Backend
+    needs: validate
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    steps:
+      - name: 🛒 Checkout
+        uses: actions/checkout@v4
       - name: 🐳 Log in to GHCR
         uses: docker/login-action@v3
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: 📦 Build and Push Backend
+      - name: 📦 Build and Push
         uses: docker/build-push-action@v6
         with:
           context: ./OMoTickBS-Server
           push: true
-          tags: ${{ env.SERVER_IMAGE }}
+          tags: ghcr.io/${{ needs.validate.outputs.owner_lc }}/omotickbs-server:latest
 
-      - name: 📦 Build and Push Frontend
+  # --- JOB 3: BUILD FRONTEND (Chạy song song với Backend) ---
+  build-client:
+    name: 📦 Build Frontend
+    needs: validate
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    steps:
+      - name: 🛒 Checkout
+        uses: actions/checkout@v4
+      - name: 🐳 Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: 📦 Build and Push
         uses: docker/build-push-action@v6
         with:
           context: ./OMoTickBS-Client
           push: true
-          tags: ${{ env.CLIENT_IMAGE }}
+          tags: ghcr.io/${{ needs.validate.outputs.owner_lc }}/omotickbs-client:latest
           build-args: |
             VITE_API_BASE_URL=https://staging-api.omotickbs.com
 
-      # --- DEPLOY QUA SSH ---
+  # --- JOB 4: DEPLOY QUA SSH CHO STAGING VPS ---
+  deploy:
+    name: 🚚 Deploy to VPS
+    needs: [validate, build-server, build-client]
+    runs-on: ubuntu-latest
+    steps:
       - name: 🚚 Deploy to Staging VPS
         uses: appleboy/ssh-action@v1.2.0
         env:
@@ -113,8 +125,8 @@ jobs:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SERVER_TAG: staging
           ENV_CONTENT: |
-            SERVER_IMAGE=${{ env.SERVER_IMAGE }}
-            CLIENT_IMAGE=${{ env.CLIENT_IMAGE }}
+            SERVER_IMAGE=ghcr.io/${{ needs.validate.outputs.owner_lc }}/omotickbs-server:latest
+            CLIENT_IMAGE=ghcr.io/${{ needs.validate.outputs.owner_lc }}/omotickbs-client:latest
             DB_NAME=${{ vars.STAGING_DB_NAME }}
             DB_USER=${{ vars.STAGING_DB_USER }}
             DB_PASSWORD=${{ secrets.STAGING_DB_PASSWORD }}
@@ -141,9 +153,7 @@ jobs:
           envs: ENV_CONTENT,GHCR_USERNAME,GHCR_TOKEN
           script: |
             set -e
-            echo "🚚 Starting deployment on VPS..."
-            mkdir -p ~/omotick-staging
-            cd ~/omotick-staging
+            mkdir -p ~/omotick-staging && cd ~/omotick-staging
             echo "$ENV_CONTENT" > .env
             echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USERNAME" --password-stdin
             docker compose pull

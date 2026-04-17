@@ -330,8 +330,6 @@ class AdminCinemaKybServiceTest {
         @DisplayName("cinema PENDING → trả về response ACTIVE, status được cập nhật")
         void approveKyb_pendingCinema_returnsActiveResponse() {
             when(cinemaRepository.findByIdWithBrandAndDocuments(CINEMA_ID)).thenReturn(Optional.of(pendingCinema));
-            when(cinemaDocumentRepository.findAllByCinema_CinemaIdAndDocumentNumberIsNotNull(CINEMA_ID))
-                    .thenReturn(List.of());
 
             CinemaKybApproveResponse response = adminCinemaKybService.approveKyb(CINEMA_ID, admin);
 
@@ -382,9 +380,8 @@ class AdminCinemaKybServiceTest {
                     .documentNumber("PCCC-2024-001")
                     .verificationStatus(VerificationStatus.PENDING).build();
 
+            pendingCinema.setDocuments(new ArrayList<>(List.of(doc)));
             when(cinemaRepository.findByIdWithBrandAndDocuments(CINEMA_ID)).thenReturn(Optional.of(pendingCinema));
-            when(cinemaDocumentRepository.findAllByCinema_CinemaIdAndDocumentNumberIsNotNull(CINEMA_ID))
-                    .thenReturn(List.of(doc));
 
             adminCinemaKybService.approveKyb(CINEMA_ID, admin);
 
@@ -398,8 +395,6 @@ class AdminCinemaKybServiceTest {
         @DisplayName("audit log được ghi với entityType CINEMA, PENDING→ACTIVE, actionBy là admin")
         void approveKyb_pendingCinema_writesAuditLog() {
             when(cinemaRepository.findByIdWithBrandAndDocuments(CINEMA_ID)).thenReturn(Optional.of(pendingCinema));
-            when(cinemaDocumentRepository.findAllByCinema_CinemaIdAndDocumentNumberIsNotNull(CINEMA_ID))
-                    .thenReturn(List.of());
 
             adminCinemaKybService.approveKyb(CINEMA_ID, admin);
 
@@ -417,8 +412,6 @@ class AdminCinemaKybServiceTest {
         @DisplayName("publish CinemaKybApprovedEvent với đúng cinemaId, cinemaName, ownerEmail")
         void approveKyb_pendingCinema_publishesApprovedEvent() {
             when(cinemaRepository.findByIdWithBrandAndDocuments(CINEMA_ID)).thenReturn(Optional.of(pendingCinema));
-            when(cinemaDocumentRepository.findAllByCinema_CinemaIdAndDocumentNumberIsNotNull(CINEMA_ID))
-                    .thenReturn(List.of());
 
             adminCinemaKybService.approveKyb(CINEMA_ID, admin);
 
@@ -435,8 +428,6 @@ class AdminCinemaKybServiceTest {
         void approveKyb_brandWithoutOwner_publishesEventWithNullEmail() {
             activeBrand.setOwner(null);
             when(cinemaRepository.findByIdWithBrandAndDocuments(CINEMA_ID)).thenReturn(Optional.of(pendingCinema));
-            when(cinemaDocumentRepository.findAllByCinema_CinemaIdAndDocumentNumberIsNotNull(CINEMA_ID))
-                    .thenReturn(List.of());
 
             adminCinemaKybService.approveKyb(CINEMA_ID, admin);
 
@@ -457,9 +448,8 @@ class AdminCinemaKybServiceTest {
 
         @Test
         @DisplayName("cinema PENDING → Cinema giữ nguyên PENDING, trả về response hợp lệ")
-        void rejectKyb_pendingCinema_cinemaRemainsPlending() {
+        void rejectKyb_pendingCinema_cinemaRemainsPending() {
             when(cinemaRepository.findByIdWithBrandAndDocuments(CINEMA_ID)).thenReturn(Optional.of(pendingCinema));
-            when(cinemaDocumentRepository.findAllByCinema_CinemaId(CINEMA_ID)).thenReturn(List.of());
 
             CinemaKybRejectResponse response = adminCinemaKybService.rejectKyb(CINEMA_ID, REJECT_REASON, admin);
 
@@ -537,8 +527,8 @@ class AdminCinemaKybServiceTest {
                     .documentNumber("ĐKDN-001")
                     .verificationStatus(VerificationStatus.PENDING).build();
 
+            pendingCinema.setDocuments(new ArrayList<>(List.of(doc1, doc2)));
             when(cinemaRepository.findByIdWithBrandAndDocuments(CINEMA_ID)).thenReturn(Optional.of(pendingCinema));
-            when(cinemaDocumentRepository.findAllByCinema_CinemaId(CINEMA_ID)).thenReturn(List.of(doc1, doc2));
 
             adminCinemaKybService.rejectKyb(CINEMA_ID, REJECT_REASON, admin);
 
@@ -554,7 +544,6 @@ class AdminCinemaKybServiceTest {
         @DisplayName("audit log được ghi với PENDING→PENDING kèm actionReason")
         void rejectKyb_pendingCinema_writesAuditLogWithReason() {
             when(cinemaRepository.findByIdWithBrandAndDocuments(CINEMA_ID)).thenReturn(Optional.of(pendingCinema));
-            when(cinemaDocumentRepository.findAllByCinema_CinemaId(CINEMA_ID)).thenReturn(List.of());
 
             adminCinemaKybService.rejectKyb(CINEMA_ID, REJECT_REASON, admin);
 
@@ -573,7 +562,6 @@ class AdminCinemaKybServiceTest {
         @DisplayName("publish CinemaKybRejectedEvent với đúng cinemaId, cinemaName, ownerEmail và reason")
         void rejectKyb_pendingCinema_publishesRejectedEvent() {
             when(cinemaRepository.findByIdWithBrandAndDocuments(CINEMA_ID)).thenReturn(Optional.of(pendingCinema));
-            when(cinemaDocumentRepository.findAllByCinema_CinemaId(CINEMA_ID)).thenReturn(List.of());
 
             adminCinemaKybService.rejectKyb(CINEMA_ID, REJECT_REASON, admin);
 
@@ -591,7 +579,6 @@ class AdminCinemaKybServiceTest {
         void rejectKyb_brandWithoutOwner_publishesEventWithNullEmail() {
             activeBrand.setOwner(null);
             when(cinemaRepository.findByIdWithBrandAndDocuments(CINEMA_ID)).thenReturn(Optional.of(pendingCinema));
-            when(cinemaDocumentRepository.findAllByCinema_CinemaId(CINEMA_ID)).thenReturn(List.of());
 
             adminCinemaKybService.rejectKyb(CINEMA_ID, REJECT_REASON, admin);
 

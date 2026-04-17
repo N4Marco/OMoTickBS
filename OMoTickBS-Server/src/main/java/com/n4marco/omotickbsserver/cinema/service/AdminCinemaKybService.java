@@ -118,8 +118,9 @@ public class AdminCinemaKybService {
         OffsetDateTime now = OffsetDateTime.now();
 
         // Verify các giấy tờ có document_number (tài liệu tùy chọn không có số → bỏ qua)
-        List<CinemaDocument> requiredDocs = cinemaDocumentRepository
-                .findAllByCinema_CinemaIdAndDocumentNumberIsNotNull(cinemaId);
+        List<CinemaDocument> requiredDocs = cinema.getDocuments().stream()
+                .filter(doc -> doc.getDocumentNumber() != null)
+                .toList();
         requiredDocs.forEach(doc -> {
             doc.setVerificationStatus(VerificationStatus.VERIFIED);
             doc.setVerifiedBy(currentUser);
@@ -185,7 +186,7 @@ public class AdminCinemaKybService {
         OffsetDateTime now = OffsetDateTime.now();
 
         // Đánh dấu tất cả cinema documents → REJECTED, lý do lưu vào documentNote
-        List<CinemaDocument> allDocs = cinemaDocumentRepository.findAllByCinema_CinemaId(cinemaId);
+        List<CinemaDocument> allDocs = cinema.getDocuments();
         allDocs.forEach(doc -> {
             doc.setVerificationStatus(VerificationStatus.REJECTED);
             doc.setVerifiedBy(currentUser);

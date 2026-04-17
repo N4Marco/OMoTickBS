@@ -2,7 +2,11 @@ package com.n4marco.omotickbsserver.cinema.repository;
 
 import com.n4marco.omotickbsserver.cinema.entity.Cinema;
 import com.n4marco.omotickbsserver.cinema.entity.CinemaStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
@@ -31,4 +35,21 @@ public interface CinemaRepository extends JpaRepository<Cinema, UUID> {
      * Lấy rạp thuộc brand theo trạng thái.
      */
     List<Cinema> findAllByBrand_BrandIdAndStatus(UUID brandId, CinemaStatus status);
+
+    /**
+     * Tải danh sách Cinema theo status kèm brand + owner (tránh N+1 khi map sang DTO).
+     * countQuery riêng để tránh lỗi khi Spring Data tự sinh count từ FETCH JOIN.
+     * Dùng cho review queue KYB của Super Admin.
+     */
+    @Query(value = "SELECT c FROM Cinema c LEFT JOIN FETCH c.brand b LEFT JOIN FETCH b.owner WHERE c.status = :status",
+           countQuery = "SELECT COUNT(c) FROM Cinema c WHERE c.status = :status")
+    Page<Cinema> findAllByStatusWithBrand(@Param("status") CinemaStatus status, Pageable pageable);
+
+    /**
+     * Tải Cinema kèm brand, owner và toàn bộ cinema_documents (dùng cho màn hình review KYB chi tiết).
+     * DISTINCT để tránh trùng dòng khi JOIN FETCH collection.
+     * Dùng bởi AdminCinemaKybService.
+     */
+    @Query("SELECT DISTINCT c FROM Cinema c LEFT JOIN FETCH c.brand b LEFT JOIN FETCH b.owner LEFT JOIN FETCH c.documents WHERE c.cinemaId = :cinemaId")
+    Optional<Cinema> findByIdWithBrandAndDocuments(@Param("cinemaId") UUID cinemaId);
 }

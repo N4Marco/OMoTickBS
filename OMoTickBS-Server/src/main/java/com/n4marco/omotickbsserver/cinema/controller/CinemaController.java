@@ -25,7 +25,7 @@ import java.util.UUID;
  * Endpoints quản lý rạp chiếu phim (Cinema) — sub-resource của Brand.
  */
 @RestController
-@RequestMapping("/cinemas")
+@RequestMapping("/brands")
 @RequiredArgsConstructor
 public class CinemaController {
 
@@ -44,7 +44,7 @@ public class CinemaController {
     }
 
     /**
-     * POST /api/v1/cinemas/{cinemaId}/documents — Upload giấy tờ pháp lý (Step 3).
+     * POST /api/v1/brands/{cinemaId}/documents — Upload giấy tờ pháp lý (Step 3).
      *
      * <p>Multipart fields:
      * <ul>
@@ -64,7 +64,7 @@ public class CinemaController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(result));
     }
 
-    /** POST /api/v1/cinemas/{cinemaId}/submit — Chuyển DRAFT → PENDING. */
+    /** POST /api/v1/brands/{cinemaId}/submit — Chuyển DRAFT → PENDING. */
     @PostMapping("/{cinemaId}/submit")
     public ResponseEntity<ApiResponse<CinemaResponse>> submitCinema(
             @PathVariable UUID cinemaId,

@@ -5,7 +5,7 @@ import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
 
 /**
- * Payload JSON (RequestPart "cinema") khi tạo chi nhánh rạp mới (UC-023).
+ * Payload JSON trong request body khi tạo chi nhánh rạp mới (UC-023).
  */
 public record CreateCinemaRequest(
 

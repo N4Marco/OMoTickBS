@@ -51,7 +51,7 @@ public class Cinema {
     @Column(name = "status", nullable = false,
             columnDefinition = "cinema_status_enum")
     @Builder.Default
-    private CinemaStatus status = CinemaStatus.PENDING;
+    private CinemaStatus status = CinemaStatus.DRAFT;
 
     @Column(name = "submitted_at")
     private OffsetDateTime submittedAt;

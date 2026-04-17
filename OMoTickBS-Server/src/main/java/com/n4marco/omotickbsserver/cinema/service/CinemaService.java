@@ -54,7 +54,6 @@ public class CinemaService {
      *   <li>Xác thực quyền: chủ brand (onboarding DRAFT) hoặc BRAND_ADMIN có scope.</li>
      *   <li>Xác định is_primary: true nếu chưa có rạp nào cho brand này.</li>
      *   <li>Lưu Cinema với status = DRAFT.</li>
-     *   <li>Upload tài liệu KYB lên Cloudinary và lưu CinemaDocument + VerificationMedia.</li>
      * </ol>
      *
      * @param brandId       ID của brand
@@ -127,11 +126,21 @@ public class CinemaService {
             Map<String, String> notes,
             User currentUser) {
 
+        // Validate: files và documentTypes không được null và phải cùng độ dài
+        if (files == null || documentTypes == null) {
+            throw AppException.badRequest("ERR_INVALID_UPLOAD_REQUEST",
+                    "Danh sách files và documentTypes không được null.");
+        }
+        if (files.size() != documentTypes.size()) {
+            throw AppException.badRequest("ERR_FILES_TYPES_SIZE_MISMATCH",
+                    "Số lượng files (" + files.size() + ") và documentTypes (" + documentTypes.size() + ") phải bằng nhau.");
+        }
+
         Cinema cinema = findCinemaAndVerifyOwner(cinemaId, currentUser);
 
         // Cache CinemaDocument đã lưu trong transaction này để tránh tạo trùng
         Map<CinemaDocumentType, CinemaDocument> docCache = new HashMap<>();
-        List<UUID> savedDocumentIds = new ArrayList<>();
+        LinkedHashSet<UUID> savedDocumentIds = new LinkedHashSet<>();
 
         for (int i = 0; i < files.size(); i++) {
             MultipartFile file = files.get(i);
@@ -170,19 +179,17 @@ public class CinemaService {
                     .build();
             verificationMediaRepository.save(media);
 
-            if (!savedDocumentIds.contains(doc.getId())) {
-                savedDocumentIds.add(doc.getId());
-            }
+            savedDocumentIds.add(doc.getId());
         }
 
-        return new DocumentUploadResponse(savedDocumentIds);
+        return new DocumentUploadResponse(new ArrayList<>(savedDocumentIds));
     }
 
     // ─── Submit Cinema reg ─────────────────────────────────────
 
     /**
      * Chuyển trạng thái DRAFT → PENDING (hoặc ACTIVE nếu SUPER_ADMIN).
-     * Bắt buộc brand đang ở DRAFT.
+     * Bắt buộc cinema đang ở DRAFT.
      */
     @Transactional
     public CinemaResponse submitCinema(UUID cinemaId, User currentUser) {

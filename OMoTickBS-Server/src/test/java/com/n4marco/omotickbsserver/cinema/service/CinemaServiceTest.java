@@ -542,6 +542,54 @@ class CinemaServiceTest {
         }
 
         @Test
+        @DisplayName("files null → ERR_INVALID_UPLOAD_REQUEST (400), không truy cập DB")
+        void uploadDocuments_nullFiles_throwsBadRequest() {
+            assertThatThrownBy(() -> cinemaService.uploadDocuments(
+                    CINEMA_ID, null, List.of(), null, owner))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> {
+                        assertThat(((AppException) ex).getCode()).isEqualTo("ERR_INVALID_UPLOAD_REQUEST");
+                        assertThat(((AppException) ex).getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
+                    });
+
+            verify(cinemaRepository, never()).findById(any());
+        }
+
+        @Test
+        @DisplayName("documentTypes null → ERR_INVALID_UPLOAD_REQUEST (400), không truy cập DB")
+        void uploadDocuments_nullDocumentTypes_throwsBadRequest() {
+            MockMultipartFile pdf = new MockMultipartFile("files", "cert.pdf", "application/pdf", "pdf".getBytes());
+
+            assertThatThrownBy(() -> cinemaService.uploadDocuments(
+                    CINEMA_ID, List.of(pdf), null, null, owner))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> {
+                        assertThat(((AppException) ex).getCode()).isEqualTo("ERR_INVALID_UPLOAD_REQUEST");
+                        assertThat(((AppException) ex).getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
+                    });
+
+            verify(cinemaRepository, never()).findById(any());
+        }
+
+        @Test
+        @DisplayName("files.size() != documentTypes.size() → ERR_FILES_TYPES_SIZE_MISMATCH (400), không truy cập DB")
+        void uploadDocuments_sizeMismatch_throwsBadRequest() {
+            MockMultipartFile pdf = new MockMultipartFile("files", "cert.pdf", "application/pdf", "pdf".getBytes());
+            MockMultipartFile img = new MockMultipartFile("files", "photo.jpg", "image/jpeg", "img".getBytes());
+            List<String> types = List.of(CinemaDocumentType.BRANCH_BUSINESS_CERTIFICATE.name()); // 1 type cho 2 files
+
+            assertThatThrownBy(() -> cinemaService.uploadDocuments(
+                    CINEMA_ID, List.of(pdf, img), types, null, owner))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> {
+                        assertThat(((AppException) ex).getCode()).isEqualTo("ERR_FILES_TYPES_SIZE_MISMATCH");
+                        assertThat(((AppException) ex).getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
+                    });
+
+            verify(cinemaRepository, never()).findById(any());
+        }
+
+        @Test
         @DisplayName("Cinema không tồn tại → ERR_CINEMA_NOT_FOUND (404)")
         void uploadDocuments_cinemaNotFound_throwsNotFound() {
             when(cinemaRepository.findById(CINEMA_ID)).thenReturn(Optional.empty());

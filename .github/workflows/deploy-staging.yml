@@ -14,6 +14,9 @@ jobs:
   validate:
     name: 🔍 Validate Environment
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     outputs:
       owner_lc: ${{ steps.set_owner.outputs.owner_lc }}
     steps:

@@ -1,0 +1,24 @@
+# 1. Thư mục build
+target/
+build/
+
+# 2. Các file thực thi cũ
+*.jar
+*.war
+*.class
+
+# 3. Cấu hình IDE (IntelliJ, VS Code, Eclipse...)
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+
+# 4. File log
+*.log
+logs/
+
+# 5. Các file của chính Docker
+Dockerfile
+.dockerignore

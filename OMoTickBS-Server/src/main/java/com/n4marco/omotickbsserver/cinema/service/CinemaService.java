@@ -185,6 +185,69 @@ public class CinemaService {
         return new DocumentUploadResponse(new ArrayList<>(savedDocumentIds));
     }
 
+    // ─── Query Cinema ──────────────────────────────────────────
+
+    /**
+     * Trả về danh sách rạp thuộc brand.
+     * Chỉ chủ brand (owner), BRAND_ADMIN có scope, hoặc SUPER_ADMIN mới được xem.
+     *
+     * @param brandId     ID của brand
+     * @param status      lọc theo trạng thái (null = không lọc)
+     * @param currentUser người dùng hiện tại
+     */
+    @Transactional(readOnly = true)
+    public List<CinemaResponse> getCinemasByBrand(
+            UUID brandId,
+            CinemaStatus status,
+            User currentUser) {
+
+        Brand brand = brandRepository.findById(brandId)
+                .orElseThrow(() -> AppException.notFound("ERR_BRAND_NOT_FOUND",
+                        "Không tìm thấy brand với ID: " + brandId));
+
+        boolean isOwner = brand.getOwner() != null
+                && brand.getOwner().getUserId().equals(currentUser.getUserId());
+        boolean isBrandAdmin = userRoleScopeRepository
+                .existsByUser_UserIdAndRole_RoleNameAndBrand_BrandId(
+                        currentUser.getUserId(), "BRAND_ADMIN", brandId);
+        boolean isSuperAdmin = currentUser.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_SUPER_ADMIN"));
+
+        if (!isOwner && !isBrandAdmin && !isSuperAdmin) {
+            throw AppException.forbidden("ERR_FORBIDDEN",
+                    "Bạn không có quyền xem danh sách rạp của brand này.");
+        }
+
+        List<Cinema> cinemas = (status != null)
+                ? cinemaRepository.findAllByBrand_BrandIdAndStatus(brandId, status)
+                : cinemaRepository.findAllByBrand_BrandId(brandId);
+
+        return cinemas.stream().map(CinemaResponse::from).toList();
+    }
+
+    /**
+     * Trả về chi tiết 1 cinema theo ID (public).
+     * Chỉ trả về cinema ở trạng thái ACTIVE để tránh lộ dữ liệu onboarding nội bộ.
+     * Các trạng thái không public (DRAFT, PENDING, SUSPENDED, CLOSED, MAINTENANCE)
+     * đều trả về 404 — không phân biệt "tồn tại nhưng không được xem" — để
+     * ngăn enumeration oracle qua UUID.
+     *
+     * @param cinemaId ID của cinema
+     */
+    @Transactional(readOnly = true)
+    public CinemaResponse getCinemaById(UUID cinemaId) {
+        Cinema cinema = cinemaRepository.findById(cinemaId)
+                .orElseThrow(() -> AppException.notFound("ERR_CINEMA_NOT_FOUND",
+                        "Không tìm thấy cinema với id: " + cinemaId));
+
+        if (cinema.getStatus() != CinemaStatus.ACTIVE) {
+            throw AppException.notFound("ERR_CINEMA_NOT_FOUND",
+                    "Không tìm thấy cinema với id: " + cinemaId);
+        }
+
+        return CinemaResponse.from(cinema);
+    }
+
     // ─── Submit Cinema reg ─────────────────────────────────────
 
     /**

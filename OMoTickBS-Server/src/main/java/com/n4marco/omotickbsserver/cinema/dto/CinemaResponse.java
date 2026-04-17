@@ -15,6 +15,8 @@ public record CinemaResponse(
         BigDecimal lat,
         BigDecimal longitude,
         CinemaStatus status,
+        boolean isPrimary,
+        OffsetDateTime submittedAt,
         OffsetDateTime createdAt
 ) {
     public static CinemaResponse from(Cinema cinema) {
@@ -26,6 +28,8 @@ public record CinemaResponse(
                 cinema.getLat(),
                 cinema.getLongitude(),
                 cinema.getStatus(),
+                cinema.isPrimary(),
+                cinema.getSubmittedAt(),
                 cinema.getCreatedAt()
         );
     }

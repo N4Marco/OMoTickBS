@@ -713,4 +713,221 @@ class CinemaServiceTest {
             verify(cinemaRepository, never()).save(any());
         }
     }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // getCinemasByBrand
+    // ─────────────────────────────────────────────────────────────────────────
+
+    @Nested
+    @DisplayName("getCinemasByBrand")
+    class GetCinemasByBrandTests {
+
+        @Test
+        @DisplayName("Owner, không có filter status → trả về tất cả rạp của brand")
+        void getCinemasByBrand_ownerNoFilter_returnsAll() {
+            Cinema c1 = Cinema.builder().cinemaId(UUID.randomUUID()).brand(activeBrand)
+                    .name("CGV HN 1").address("HN").provinceName("Hà Nội")
+                    .lat(BigDecimal.ONE).longitude(BigDecimal.ONE)
+                    .status(CinemaStatus.ACTIVE).isPrimary(true).build();
+            Cinema c2 = Cinema.builder().cinemaId(UUID.randomUUID()).brand(activeBrand)
+                    .name("CGV HN 2").address("HN").provinceName("Hà Nội")
+                    .lat(BigDecimal.ONE).longitude(BigDecimal.ONE)
+                    .status(CinemaStatus.DRAFT).isPrimary(false).build();
+
+            when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.of(activeBrand));
+            when(cinemaRepository.findAllByBrand_BrandId(BRAND_ID)).thenReturn(List.of(c1, c2));
+
+            List<CinemaResponse> result = cinemaService.getCinemasByBrand(BRAND_ID, null, owner);
+
+            assertThat(result).hasSize(2);
+            verify(cinemaRepository).findAllByBrand_BrandId(BRAND_ID);
+            verify(cinemaRepository, never()).findAllByBrand_BrandIdAndStatus(any(), any());
+        }
+
+        @Test
+        @DisplayName("Owner, filter status=ACTIVE → gọi findAllByBrand_BrandIdAndStatus")
+        void getCinemasByBrand_ownerWithStatusFilter_returnsFiltered() {
+            Cinema c1 = Cinema.builder().cinemaId(UUID.randomUUID()).brand(activeBrand)
+                    .name("CGV HN 1").address("HN").provinceName("Hà Nội")
+                    .lat(BigDecimal.ONE).longitude(BigDecimal.ONE)
+                    .status(CinemaStatus.ACTIVE).isPrimary(true).build();
+
+            when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.of(activeBrand));
+            when(cinemaRepository.findAllByBrand_BrandIdAndStatus(BRAND_ID, CinemaStatus.ACTIVE))
+                    .thenReturn(List.of(c1));
+
+            List<CinemaResponse> result = cinemaService.getCinemasByBrand(BRAND_ID, CinemaStatus.ACTIVE, owner);
+
+            assertThat(result).hasSize(1);
+            assertThat(result.get(0).status()).isEqualTo(CinemaStatus.ACTIVE);
+            verify(cinemaRepository).findAllByBrand_BrandIdAndStatus(BRAND_ID, CinemaStatus.ACTIVE);
+            verify(cinemaRepository, never()).findAllByBrand_BrandId(any());
+        }
+
+        @Test
+        @DisplayName("BRAND_ADMIN có scope → được phép xem")
+        void getCinemasByBrand_brandAdmin_allowed() {
+            when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.of(activeBrand));
+            when(userRoleScopeRepository
+                    .existsByUser_UserIdAndRole_RoleNameAndBrand_BrandId(ADMIN_ID, "BRAND_ADMIN", BRAND_ID))
+                    .thenReturn(true);
+            when(cinemaRepository.findAllByBrand_BrandId(BRAND_ID)).thenReturn(List.of());
+
+            List<CinemaResponse> result = cinemaService.getCinemasByBrand(BRAND_ID, null, brandAdmin);
+
+            assertThat(result).isEmpty();
+        }
+
+        @Test
+        @DisplayName("SUPER_ADMIN → được phép xem bất kỳ brand")
+        void getCinemasByBrand_superAdmin_allowed() {
+            when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.of(activeBrand));
+            when(cinemaRepository.findAllByBrand_BrandId(BRAND_ID)).thenReturn(List.of());
+
+            List<CinemaResponse> result = cinemaService.getCinemasByBrand(BRAND_ID, null, superAdmin);
+
+            assertThat(result).isEmpty();
+        }
+
+        @Test
+        @DisplayName("Brand không tồn tại → ERR_BRAND_NOT_FOUND (404)")
+        void getCinemasByBrand_brandNotFound_throwsNotFound() {
+            when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.empty());
+
+            assertThatThrownBy(() -> cinemaService.getCinemasByBrand(BRAND_ID, null, owner))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> {
+                        assertThat(((AppException) ex).getCode()).isEqualTo("ERR_BRAND_NOT_FOUND");
+                        assertThat(((AppException) ex).getStatus()).isEqualTo(HttpStatus.NOT_FOUND);
+                    });
+
+            verify(cinemaRepository, never()).findAllByBrand_BrandId(any());
+        }
+
+        @Test
+        @DisplayName("Không phải owner, không có scope, không phải SUPER_ADMIN → ERR_FORBIDDEN (403)")
+        void getCinemasByBrand_stranger_throwsForbidden() {
+            when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.of(activeBrand));
+            when(userRoleScopeRepository
+                    .existsByUser_UserIdAndRole_RoleNameAndBrand_BrandId(STRANGER_ID, "BRAND_ADMIN", BRAND_ID))
+                    .thenReturn(false);
+
+            assertThatThrownBy(() -> cinemaService.getCinemasByBrand(BRAND_ID, null, stranger))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> {
+                        assertThat(((AppException) ex).getCode()).isEqualTo("ERR_FORBIDDEN");
+                        assertThat(((AppException) ex).getStatus()).isEqualTo(HttpStatus.FORBIDDEN);
+                    });
+
+            verify(cinemaRepository, never()).findAllByBrand_BrandId(any());
+        }
+
+        @Test
+        @DisplayName("Response chứa isPrimary đúng theo entity")
+        void getCinemasByBrand_responseIncludesIsPrimary() {
+            Cinema primary = Cinema.builder().cinemaId(UUID.randomUUID()).brand(activeBrand)
+                    .name("CGV Main").address("HN").provinceName("Hà Nội")
+                    .lat(BigDecimal.ONE).longitude(BigDecimal.ONE)
+                    .status(CinemaStatus.ACTIVE).isPrimary(true).build();
+
+            when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.of(activeBrand));
+            when(cinemaRepository.findAllByBrand_BrandId(BRAND_ID)).thenReturn(List.of(primary));
+
+            List<CinemaResponse> result = cinemaService.getCinemasByBrand(BRAND_ID, null, owner);
+
+            assertThat(result.get(0).isPrimary()).isTrue();
+        }
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // getCinemaById
+    // ─────────────────────────────────────────────────────────────────────────
+
+    @Nested
+    @DisplayName("getCinemaById")
+    class GetCinemaByIdTests {
+
+        @Test
+        @DisplayName("Cinema ACTIVE → trả về CinemaResponse đúng fields")
+        void getCinemaById_activeCinema_returnsResponse() {
+            Cinema activeCinema = Cinema.builder()
+                    .cinemaId(CINEMA_ID).brand(activeBrand).name("CGV Hà Nội")
+                    .address("123 Tràng Tiền").provinceName("Hà Nội")
+                    .lat(new BigDecimal("21.0285")).longitude(new BigDecimal("105.8542"))
+                    .status(CinemaStatus.ACTIVE).isPrimary(true).build();
+
+            when(cinemaRepository.findById(CINEMA_ID)).thenReturn(Optional.of(activeCinema));
+
+            CinemaResponse result = cinemaService.getCinemaById(CINEMA_ID);
+
+            assertThat(result.cinemaId()).isEqualTo(CINEMA_ID);
+            assertThat(result.name()).isEqualTo("CGV Hà Nội");
+            assertThat(result.status()).isEqualTo(CinemaStatus.ACTIVE);
+            assertThat(result.isPrimary()).isTrue();
+        }
+
+        @Test
+        @DisplayName("Cinema không tồn tại → ERR_CINEMA_NOT_FOUND (404)")
+        void getCinemaById_notFound_throwsNotFound() {
+            when(cinemaRepository.findById(CINEMA_ID)).thenReturn(Optional.empty());
+
+            assertThatThrownBy(() -> cinemaService.getCinemaById(CINEMA_ID))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> {
+                        assertThat(((AppException) ex).getCode()).isEqualTo("ERR_CINEMA_NOT_FOUND");
+                        assertThat(((AppException) ex).getStatus()).isEqualTo(HttpStatus.NOT_FOUND);
+                    });
+        }
+
+        @Test
+        @DisplayName("Cinema DRAFT → 404 (không lộ trạng thái nội bộ)")
+        void getCinemaById_draftCinema_throwsNotFound() {
+            when(cinemaRepository.findById(CINEMA_ID)).thenReturn(Optional.of(draftCinema));
+
+            assertThatThrownBy(() -> cinemaService.getCinemaById(CINEMA_ID))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> {
+                        assertThat(((AppException) ex).getCode()).isEqualTo("ERR_CINEMA_NOT_FOUND");
+                        assertThat(((AppException) ex).getStatus()).isEqualTo(HttpStatus.NOT_FOUND);
+                    });
+        }
+
+        @Test
+        @DisplayName("Cinema PENDING → 404 (không lộ trạng thái nội bộ)")
+        void getCinemaById_pendingCinema_throwsNotFound() {
+            Cinema pendingCinema = Cinema.builder()
+                    .cinemaId(CINEMA_ID).brand(activeBrand).name("CGV HN")
+                    .address("HN").provinceName("Hà Nội")
+                    .lat(BigDecimal.ONE).longitude(BigDecimal.ONE)
+                    .status(CinemaStatus.PENDING).isPrimary(false).build();
+
+            when(cinemaRepository.findById(CINEMA_ID)).thenReturn(Optional.of(pendingCinema));
+
+            assertThatThrownBy(() -> cinemaService.getCinemaById(CINEMA_ID))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> {
+                        assertThat(((AppException) ex).getCode()).isEqualTo("ERR_CINEMA_NOT_FOUND");
+                        assertThat(((AppException) ex).getStatus()).isEqualTo(HttpStatus.NOT_FOUND);
+                    });
+        }
+
+        @Test
+        @DisplayName("Cinema SUSPENDED → 404 (không lộ trạng thái nội bộ)")
+        void getCinemaById_suspendedCinema_throwsNotFound() {
+            Cinema suspendedCinema = Cinema.builder()
+                    .cinemaId(CINEMA_ID).brand(activeBrand).name("CGV HN")
+                    .address("HN").provinceName("Hà Nội")
+                    .lat(BigDecimal.ONE).longitude(BigDecimal.ONE)
+                    .status(CinemaStatus.SUSPENDED).isPrimary(false).build();
+
+            when(cinemaRepository.findById(CINEMA_ID)).thenReturn(Optional.of(suspendedCinema));
+
+            assertThatThrownBy(() -> cinemaService.getCinemaById(CINEMA_ID))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> {
+                        assertThat(((AppException) ex).getCode()).isEqualTo("ERR_CINEMA_NOT_FOUND");
+                        assertThat(((AppException) ex).getStatus()).isEqualTo(HttpStatus.NOT_FOUND);
+                    });
+        }
+    }
 }

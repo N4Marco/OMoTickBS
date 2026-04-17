@@ -5,6 +5,7 @@ import com.n4marco.omotickbsserver.brand.dto.DocumentUploadResponse;
 import com.n4marco.omotickbsserver.cinema.dto.CinemaResponse;
 import com.n4marco.omotickbsserver.cinema.dto.CreateCinemaRequest;
 import com.n4marco.omotickbsserver.cinema.dto.CreateCinemaResponse;
+import com.n4marco.omotickbsserver.cinema.entity.CinemaStatus;
 import com.n4marco.omotickbsserver.cinema.service.CinemaService;
 import com.n4marco.omotickbsserver.shared.response.ApiResponse;
 import com.n4marco.omotickbsserver.user.entity.User;
@@ -70,6 +71,16 @@ public class CinemaController {
             @PathVariable UUID cinemaId,
             @AuthenticationPrincipal User currentUser) {
         CinemaResponse result = cinemaService.submitCinema(cinemaId, currentUser);
+        return ResponseEntity.ok(ApiResponse.success(result));
+    }
+
+    /** GET /api/v1/brands/{brandId}/cinemas — Danh sách rạp thuộc brand. */
+    @GetMapping("/{brandId}/cinemas")
+    public ResponseEntity<ApiResponse<List<CinemaResponse>>> getCinemasByBrand(
+            @PathVariable UUID brandId,
+            @RequestParam(required = false) CinemaStatus status,
+            @AuthenticationPrincipal User currentUser) {
+        List<CinemaResponse> result = cinemaService.getCinemasByBrand(brandId, status, currentUser);
         return ResponseEntity.ok(ApiResponse.success(result));
     }
 }

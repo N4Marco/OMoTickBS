@@ -14,4 +14,9 @@ public interface CinemaRepository extends JpaRepository<Cinema, UUID> {
      * nên kết quả trả về tối đa 1 bản ghi.
      */
     Optional<Cinema> findByBrand_BrandIdAndIsPrimaryTrue(UUID brandId);
+
+    /**
+     * Kiểm tra brand đã có rạp nào chưa — dùng để xác định is_primary khi tạo rạp mới.
+     */
+    boolean existsByBrand_BrandId(UUID brandId);
 }

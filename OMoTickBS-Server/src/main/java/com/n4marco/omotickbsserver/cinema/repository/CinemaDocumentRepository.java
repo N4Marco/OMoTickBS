@@ -1,9 +1,12 @@
 package com.n4marco.omotickbsserver.cinema.repository;
 
+import com.n4marco.omotickbsserver.cinema.entity.Cinema;
 import com.n4marco.omotickbsserver.cinema.entity.CinemaDocument;
+import com.n4marco.omotickbsserver.cinema.entity.CinemaDocumentType;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface CinemaDocumentRepository extends JpaRepository<CinemaDocument, UUID> {
@@ -16,4 +19,7 @@ public interface CinemaDocumentRepository extends JpaRepository<CinemaDocument, 
      * sẽ bị bỏ qua khi approve theo spec.
      */
     List<CinemaDocument> findAllByCinema_CinemaIdAndDocumentNumberIsNotNull(UUID cinemaId);
+
+    Optional<CinemaDocument> findByCinemaAndDocumentType(Cinema cinema, CinemaDocumentType documentType);
+
 }

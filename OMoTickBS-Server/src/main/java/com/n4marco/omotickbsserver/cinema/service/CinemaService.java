@@ -1,0 +1,261 @@
+package com.n4marco.omotickbsserver.cinema.service;
+
+import com.n4marco.omotickbsserver.brand.dto.DocumentUploadResponse;
+import com.n4marco.omotickbsserver.brand.entity.Brand;
+import com.n4marco.omotickbsserver.brand.entity.BrandStatus;
+import com.n4marco.omotickbsserver.brand.repository.BrandRepository;
+import com.n4marco.omotickbsserver.cinema.dto.CinemaResponse;
+import com.n4marco.omotickbsserver.cinema.dto.CreateCinemaRequest;
+import com.n4marco.omotickbsserver.cinema.dto.CreateCinemaResponse;
+import com.n4marco.omotickbsserver.cinema.entity.Cinema;
+import com.n4marco.omotickbsserver.cinema.entity.CinemaDocument;
+import com.n4marco.omotickbsserver.cinema.entity.CinemaDocumentType;
+import com.n4marco.omotickbsserver.cinema.entity.CinemaStatus;
+import com.n4marco.omotickbsserver.cinema.repository.CinemaDocumentRepository;
+import com.n4marco.omotickbsserver.cinema.repository.CinemaRepository;
+import com.n4marco.omotickbsserver.shared.entity.MediaType;
+import com.n4marco.omotickbsserver.shared.entity.VerificationMedia;
+import com.n4marco.omotickbsserver.shared.exception.AppException;
+import com.n4marco.omotickbsserver.shared.repository.VerificationMediaRepository;
+import com.n4marco.omotickbsserver.upload.service.CloudinaryService;
+import com.n4marco.omotickbsserver.user.entity.User;
+import com.n4marco.omotickbsserver.user.repository.UserRoleScopeRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.time.OffsetDateTime;
+import java.util.*;
+
+/**
+ * Xử lý nghiệp vụ tạo chi nhánh rạp kèm hồ sơ KYB (UC-023).
+ */
+@Service
+@RequiredArgsConstructor
+public class CinemaService {
+
+    private static final String CINEMA_DOCS_FOLDER   = "cinemas/documents";
+
+    private final CinemaRepository cinemaRepository;
+    private final CinemaDocumentRepository cinemaDocumentRepository;
+    private final VerificationMediaRepository verificationMediaRepository;
+    private final UserRoleScopeRepository userRoleScopeRepository;
+    private final CloudinaryService cloudinaryService;
+    private final BrandRepository brandRepository;
+
+    /**
+     * Tạo chi nhánh rạp mới cho brand, kèm tài liệu KYB (nếu có).
+     *
+     * <p>Luồng hoạt động:
+     * <ol>
+     *   <li>Tải brand, kiểm tra tồn tại.</li>
+     *   <li>Từ chối nếu brand đang PENDING (đang chờ duyệt).</li>
+     *   <li>Xác thực quyền: chủ brand (onboarding DRAFT) hoặc BRAND_ADMIN có scope.</li>
+     *   <li>Xác định is_primary: true nếu chưa có rạp nào cho brand này.</li>
+     *   <li>Lưu Cinema với status = DRAFT.</li>
+     * </ol>
+     *
+     * @param brandId       ID của brand
+     * @param request       thông tin cơ bản của rạp
+     * @param currentUser   người dùng hiện tại
+     * @return thông tin rạp vừa tạo
+     */
+    @Transactional
+    public CreateCinemaResponse createDraft(
+            UUID brandId,
+            CreateCinemaRequest request,
+            User currentUser) {
+
+        // 1. Tải brand
+        Brand brand = brandRepository.findById(brandId)
+                .orElseThrow(() -> AppException.notFound("ERR_BRAND_NOT_FOUND",
+                        "Không tìm thấy brand với ID: " + brandId));
+
+        // 2. Brand PENDING → không được phép thêm rạp trong thời gian chờ duyệt
+        if (brand.getStatus() == BrandStatus.PENDING) {
+            throw AppException.badRequest("ERR_BRAND_PENDING_REVIEW",
+                    "Brand đang trong quá trình duyệt (PENDING). Không thể thêm rạp trong thời gian này.");
+        }
+
+        // 3. Kiểm tra quyền: chủ brand (flow onboarding DRAFT) hoặc BRAND_ADMIN scoped
+        boolean isOwner = brand.getOwner() != null
+                && brand.getOwner().getUserId().equals(currentUser.getUserId());
+        boolean isBrandAdmin = userRoleScopeRepository
+                .existsByUser_UserIdAndRole_RoleNameAndBrand_BrandId(
+                        currentUser.getUserId(), "BRAND_ADMIN", brandId);
+
+        if (!isOwner && !isBrandAdmin) {
+            throw AppException.forbidden("ERR_FORBIDDEN",
+                    "Bạn không có quyền thêm rạp cho brand này.");
+        }
+
+        // 4. Rạp đầu tiên của brand → is_primary = true
+        boolean isPrimary = !cinemaRepository.existsByBrand_BrandId(brandId);
+
+        // 5. Tạo cinema với status DRAFT — sẽ chuyển sang PENDING khi submit form
+        Cinema cinema = Cinema.builder()
+                .brand(brand)
+                .name(request.name())
+                .address(request.address())
+                .provinceName(request.provinceName())
+                .lat(request.lat())
+                .longitude(request.longitude())
+                .status(CinemaStatus.DRAFT)
+                .isPrimary(isPrimary)
+                .build();
+        cinemaRepository.save(cinema);
+
+        return new CreateCinemaResponse(
+                cinema.getCinemaId(),
+                cinema.getName(),
+                cinema.getStatus(),
+                cinema.isPrimary());
+    }
+
+    /**
+     * Upload giấy tờ pháp lý. Một documentType có thể có nhiều file (nhiều mặt).
+     * files[i] ↔ documentTypes[i] (cùng độ dài, documentType có thể lặp lại).
+     * Chỉ chấp nhận ảnh (image/*) và PDF.
+     */
+    @Transactional
+    public DocumentUploadResponse uploadDocuments(
+            UUID cinemaId,
+            List<MultipartFile> files,
+            List<String> documentTypes,
+            Map<String, String> notes,
+            User currentUser) {
+
+        // Validate: files và documentTypes không được null và phải cùng độ dài
+        if (files == null || documentTypes == null) {
+            throw AppException.badRequest("ERR_INVALID_UPLOAD_REQUEST",
+                    "Danh sách files và documentTypes không được null.");
+        }
+        if (files.size() != documentTypes.size()) {
+            throw AppException.badRequest("ERR_FILES_TYPES_SIZE_MISMATCH",
+                    "Số lượng files (" + files.size() + ") và documentTypes (" + documentTypes.size() + ") phải bằng nhau.");
+        }
+
+        Cinema cinema = findCinemaAndVerifyOwner(cinemaId, currentUser);
+
+        // Cache CinemaDocument đã lưu trong transaction này để tránh tạo trùng
+        Map<CinemaDocumentType, CinemaDocument> docCache = new HashMap<>();
+        LinkedHashSet<UUID> savedDocumentIds = new LinkedHashSet<>();
+
+        for (int i = 0; i < files.size(); i++) {
+            MultipartFile file = files.get(i);
+            CinemaDocumentType docType = parseCinemaDocumentType(documentTypes.get(i));
+
+            // Validate: chỉ chấp nhận ảnh và PDF
+            MediaType fileType = resolveMediaType(file.getOriginalFilename(), file.getContentType());
+
+            // Upload file lên Cloudinary
+            String fileUrl = cloudinaryService.uploadFile(file, CINEMA_DOCS_FOLDER);
+
+            // Tìm hoặc tạo CinemaDocument cho (cinema, documentType)
+            CinemaDocument doc = docCache.computeIfAbsent(docType, type ->
+                    cinemaDocumentRepository
+                            .findByCinemaAndDocumentType(cinema, type)
+                            .orElseGet(() -> CinemaDocument.builder()
+                                    .cinema(cinema)
+                                    .documentType(type)
+                                    .build()));
+
+            // Ghi note một lần per documentType (từ map notes)
+            if (notes != null) {
+                String note = notes.get(docType.name());
+                if (note != null && !note.isBlank()) {
+                    doc.setDocumentNote(note);
+                }
+            }
+            doc = cinemaDocumentRepository.save(doc);
+            docCache.put(docType, doc); // cập nhật cache với entity đã persist
+
+            // Lưu VerificationMedia
+            VerificationMedia media = VerificationMedia.builder()
+                    .cinemaDocument(doc)
+                    .fileUrl(fileUrl)
+                    .fileType(fileType)
+                    .build();
+            verificationMediaRepository.save(media);
+
+            savedDocumentIds.add(doc.getId());
+        }
+
+        return new DocumentUploadResponse(new ArrayList<>(savedDocumentIds));
+    }
+
+    // ─── Submit Cinema reg ─────────────────────────────────────
+
+    /**
+     * Chuyển trạng thái DRAFT → PENDING (hoặc ACTIVE nếu SUPER_ADMIN).
+     * Bắt buộc cinema đang ở DRAFT.
+     */
+    @Transactional
+    public CinemaResponse submitCinema(UUID cinemaId, User currentUser) {
+        Cinema cinema = findCinemaAndVerifyOwner(cinemaId, currentUser);
+
+        if (cinema.getStatus() != CinemaStatus.DRAFT) {
+            throw AppException.badRequest("ERR_CINEMA_NOT_DRAFT",
+                    "Chỉ có thể submit cinema đang ở trạng thái DRAFT.");
+        }
+
+        boolean isSuperAdmin = currentUser.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_SUPER_ADMIN"));
+
+        cinema.setStatus(isSuperAdmin ? CinemaStatus.ACTIVE : CinemaStatus.PENDING);
+        cinema.setSubmittedAt(OffsetDateTime.now());
+
+        return CinemaResponse.from(cinemaRepository.save(cinema));
+    }
+
+    // ─── Các hàm tiện ích ──────────────────────────────────────────────────────────────
+
+    private Cinema findCinemaAndVerifyOwner(UUID cinemaId, User currentUser) {
+        Cinema cinema = cinemaRepository.findById(cinemaId)
+                .orElseThrow(() -> AppException.notFound("ERR_CINEMA_NOT_FOUND",
+                        "Không tìm thấy cinema với id: " + cinemaId));
+
+        boolean isOwner = cinema.getBrand().getOwner() != null
+                && cinema.getBrand().getOwner().getUserId().equals(currentUser.getUserId());
+        boolean isSuperAdmin = currentUser.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_SUPER_ADMIN"));
+
+        if (!isOwner && !isSuperAdmin) {
+            throw AppException.forbidden("ERR_CINEMA_FORBIDDEN",
+                    "Bạn không có quyền thực hiện hành động với cinema này.");
+        }
+
+        return cinema;
+    }
+
+    private CinemaDocumentType parseCinemaDocumentType(String value) {
+        try {
+            return CinemaDocumentType.valueOf(value);
+        } catch (IllegalArgumentException e) {
+            throw AppException.badRequest("ERR_INVALID_DOCUMENT_TYPE",
+                    "documentType không hợp lệ: " + value);
+        }
+    }
+
+    /**
+     * Xác định MediaType từ MIME type.
+     * Chỉ chấp nhận ảnh (image/*) và PDF. Các định dạng khác bị từ chối.
+     */
+    private MediaType resolveMediaType(String originalFilename, String contentType) {
+        if (contentType != null) {
+            if (contentType.startsWith("image/")) return MediaType.IMAGE;
+            if (contentType.equals("application/pdf")) return MediaType.PDF;
+        }
+        // Fallback: kiểm tra đuôi file
+        if (originalFilename != null) {
+            String lower = originalFilename.toLowerCase();
+            if (lower.endsWith(".pdf")) return MediaType.PDF;
+            if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")
+                    || lower.endsWith(".png") || lower.endsWith(".webp")
+                    || lower.endsWith(".gif") || lower.endsWith(".bmp")) return MediaType.IMAGE;
+        }
+        throw AppException.badRequest("ERR_UNSUPPORTED_FILE_TYPE",
+                "Định dạng file không được hỗ trợ. Chỉ chấp nhận ảnh (JPG, PNG, ...) và PDF.");
+    }
+}

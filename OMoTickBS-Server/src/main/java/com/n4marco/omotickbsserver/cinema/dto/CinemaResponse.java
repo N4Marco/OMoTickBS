@@ -1,0 +1,32 @@
+package com.n4marco.omotickbsserver.cinema.dto;
+
+import com.n4marco.omotickbsserver.cinema.entity.Cinema;
+import com.n4marco.omotickbsserver.cinema.entity.CinemaStatus;
+
+import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+import java.util.UUID;
+
+public record CinemaResponse(
+        UUID cinemaId,
+        String name,
+        String address,
+        String provinceName,
+        BigDecimal lat,
+        BigDecimal longitude,
+        CinemaStatus status,
+        OffsetDateTime createdAt
+) {
+    public static CinemaResponse from(Cinema cinema) {
+        return new CinemaResponse(
+                cinema.getCinemaId(),
+                cinema.getName(),
+                cinema.getAddress(),
+                cinema.getProvinceName(),
+                cinema.getLat(),
+                cinema.getLongitude(),
+                cinema.getStatus(),
+                cinema.getCreatedAt()
+        );
+    }
+}

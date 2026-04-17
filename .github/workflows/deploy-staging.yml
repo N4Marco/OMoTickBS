@@ -43,6 +43,15 @@ jobs:
             "DB_NAME|${{ vars.STAGING_DB_NAME }}"
             "DB_USER|${{ vars.STAGING_DB_USER }}"
             "DB_PASSWORD|${{ secrets.STAGING_DB_PASSWORD }}"
+            "DB_PORT|${{ vars.STAGING_DB_PORT }}"
+            "POSTGRES_USER|${{ vars.STAGING_DB_NAME }}"
+            "POSTGRES_DB|${{ vars.STAGING_POSTGRES_DB }}"
+            "REDIS_PORT|${{ vars.STAGING_REDIS_PORT }}"
+            "RABBITMQ_USERNAME|${{ vars.STAGING_RABBITMQ_USERNAME }}"
+            "RABBITMQ_PORT|${{ vars.STAGING_RABBITMQ_PORT }}"
+            RABBITMQ_USERNAME=${{ vars.STAGING_RABBITMQ_USERNAME }}
+            SERVER_PORT=${{ vars.STAGING_SERVER_PORT }}
+            CLIENT_PORT=${{ vars.STAGING_CLIENT_PORT }}
             "RABBITMQ_USER|${{ vars.STAGING_RABBITMQ_USER }}"
             "JWT_ACCESS_EXPIRATION_MS|${{ vars.STAGING_JWT_ACCESS_EXPIRATION_MS }}"       
             "JWT_REFRESH_EXPIRATION_MS|${{ vars.STAGING_JWT_REFRESH_EXPIRATION_MS }}"

@@ -21,7 +21,7 @@ jobs:
       owner_lc: ${{ steps.set_owner.outputs.owner_lc }}
     steps:
       - name: 🛒 Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: 🛠️ Set Lowercase Owner
         id: set_owner
@@ -80,15 +80,15 @@ jobs:
       packages: write
     steps:
       - name: 🛒 Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
       - name: 🐳 Log in to GHCR
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: 📦 Build and Push
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: ./OMoTickBS-Server
           push: true
@@ -104,15 +104,15 @@ jobs:
       packages: write
     steps:
       - name: 🛒 Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
       - name: 🐳 Log in to GHCR
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: 📦 Build and Push
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: ./OMoTickBS-Client
           push: true

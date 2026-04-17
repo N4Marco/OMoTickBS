@@ -1,0 +1,151 @@
+name: Deploy Staging (OMoTickBS)
+
+on:
+  push:
+    branches:
+      - develop
+  workflow_dispatch:
+
+env:
+  REGISTRY: ghcr.io
+  SERVER_IMAGE: ghcr.io/${{ github.repository_owner }}/omotickbs-server
+  CLIENT_IMAGE: ghcr.io/${{ github.repository_owner }}/omotickbs-client
+
+jobs:
+  validate-and-deploy:
+    name: 🚀 Validate, Build & Deploy to GHCR
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      packages: write
+    
+    steps:
+      - name: 🛒 Checkout Code
+        uses: actions/checkout@v4
+
+      - name: 🔍 Pre-flight Environment Check
+        id: check_env
+        shell: bash
+        run: |
+          echo "===================================================="
+          echo "🔍 STARTING ENVIRONMENT VALIDATION"
+          echo "===================================================="
+          
+          ENV_LIST=(
+            "STAGING_SSH_HOST|${{ secrets.STAGING_SSH_HOST }}"
+            "STAGING_SSH_USER|${{ secrets.STAGING_SSH_USER }}"
+            "STAGING_SSH_KEY|${{ secrets.STAGING_SSH_KEY }}"
+            "DB_NAME|${{ vars.DB_NAME }}"
+            "DB_USER|${{ vars.DB_USER }}"
+            "DB_PASSWORD|${{ secrets.DB_PASSWORD }}"
+            "RABBITMQ_USER|${{ vars.RABBITMQ_USER }}"
+            "JWT_ACCESS_EXPIRATION_MS|${{ vars.JWT_ACCESS_EXPIRATION_MS }}"       
+            "JWT_REFRESH_EXPIRATION_MS|${{ vars.JWT_REFRESH_EXPIRATION_MS }}"
+            "MAX_FILE_SIZE|${{ vars.MAX_FILE_SIZE }}"
+            "MAX_REQUEST_SIZE|${{ vars.MAX_REQUEST_SIZE }}"
+            "ADMIN_EMAIL|${{ secrets.ADMIN_EMAIL }}"
+            "ADMIN_PASSWORD|${{ secrets.ADMIN_PASSWORD }}"
+            "REDIS_PASSWORD|${{ secrets.REDIS_PASSWORD }}"
+            "RABBITMQ_PASSWORD|${{ secrets.RABBITMQ_PASSWORD }}"
+            "JWT_SECRET|${{ secrets.JWT_SECRET }}"
+            "CLOUDINARY_CLOUD_NAME|${{ secrets.CLOUDINARY_CLOUD_NAME }}"
+            "CLOUDINARY_API_SECRET|${{ secrets.CLOUDINARY_API_SECRET }}"
+            "CLOUDINARY_API_KEY|${{ secrets.CLOUDINARY_API_KEY }}"
+            "RESEND_API_KEY|${{ secrets.RESEND_API_KEY }}"
+            "RESEND_FROM_EMAIL|${{ secrets.RESEND_FROM_EMAIL }}"
+            "FIREBASE_PROJECT_ID|${{ secrets.FIREBASE_PROJECT_ID }}"
+          )
+
+          MISSING_COUNT=0
+          
+          for item in "${ENV_LIST[@]}"; do
+            NAME=$(echo $item | cut -d'|' -f1)
+            VALUE=$(echo $item | cut -d'|' -f2)
+            
+            if [ -z "$VALUE" ]; then
+              printf "❌ %-35s [MISSING]\n" "$NAME"
+              MISSING_COUNT=$((MISSING_COUNT + 1))
+            else
+              printf "✅ %-35s [SET]\n" "$NAME"
+            fi
+          done
+
+          echo "===================================================="
+          if [ $MISSING_COUNT -gt 0 ]; then
+            echo "❌ Validation Failed: $MISSING_COUNT environment variables are missing!"
+            echo "Please check your GitHub Secrets and Variables."
+            exit 1
+          else
+            echo "🚀 All environment variables are set. Proceeding to build..."
+          fi
+          echo "===================================================="
+
+      # --- BUILD & PUSH (CHỈ CHẠY NẾU CHECK TRÊN PASS) ---
+      - name: 🐳 Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 📦 Build and Push Backend
+        uses: docker/build-push-action@v6
+        with:
+          context: ./OMoTickBS-Server
+          push: true
+          tags: ${{ env.SERVER_IMAGE }}
+
+      - name: 📦 Build and Push Frontend
+        uses: docker/build-push-action@v6
+        with:
+          context: ./OMoTickBS-Client
+          push: true
+          tags: ${{ env.CLIENT_IMAGE }}
+          build-args: |
+            VITE_API_BASE_URL=https://staging-api.omotickbs.com
+
+      # --- DEPLOY QUA SSH ---
+      - name: 🚚 Deploy to Staging VPS
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          GHCR_USERNAME: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SERVER_TAG: staging
+          ENV_CONTENT: |
+            SERVER_IMAGE=${{ env.SERVER_IMAGE }}
+            CLIENT_IMAGE=${{ env.CLIENT_IMAGE }}
+            DB_NAME=${{ vars.DB_NAME }}
+            DB_USER=${{ vars.DB_USER }}
+            DB_PASSWORD=${{ secrets.DB_PASSWORD }}
+            RABBITMQ_USER=${{ vars.RABBITMQ_USER }}
+            JWT_ACCESS_EXPIRATION_MS=${{ vars.JWT_ACCESS_EXPIRATION_MS }}       
+            JWT_REFRESH_EXPIRATION_MS=${{ vars.JWT_REFRESH_EXPIRATION_MS }}
+            MAX_FILE_SIZE=${{ vars.MAX_FILE_SIZE }}
+            MAX_REQUEST_SIZE=${{ vars.MAX_REQUEST_SIZE }}
+            ADMIN_EMAIL=${{ secrets.ADMIN_EMAIL }}
+            ADMIN_PASSWORD=${{ secrets.ADMIN_PASSWORD }}
+            REDIS_PASSWORD=${{ secrets.REDIS_PASSWORD }}
+            RABBITMQ_PASSWORD=${{ secrets.RABBITMQ_PASSWORD }}
+            JWT_SECRET=${{ secrets.JWT_SECRET }}
+            CLOUDINARY_CLOUD_NAME=${{ secrets.CLOUDINARY_CLOUD_NAME }}
+            CLOUDINARY_API_SECRET=${{ secrets.CLOUDINARY_API_SECRET }}
+            CLOUDINARY_API_KEY=${{ secrets.CLOUDINARY_API_KEY }}
+            RESEND_API_KEY=${{ secrets.RESEND_API_KEY }}
+            RESEND_FROM_EMAIL=${{ secrets.RESEND_FROM_EMAIL }}
+            FIREBASE_PROJECT_ID=${{ secrets.FIREBASE_PROJECT_ID }}
+        with:
+          host: ${{ secrets.STAGING_SSH_HOST }}
+          username: ${{ secrets.STAGING_SSH_USER }}
+          key: ${{ secrets.STAGING_SSH_KEY }}
+          envs: ENV_CONTENT,GHCR_USERNAME,GHCR_TOKEN
+          script: |
+            set -e
+            echo "🚚 Starting deployment on VPS..."
+            mkdir -p ~/omotick-staging
+            cd ~/omotick-staging
+            echo "$ENV_CONTENT" > .env
+            echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USERNAME" --password-stdin
+            docker compose pull
+            docker compose up -d --remove-orphans
+            echo "✅ Deployment successful!"

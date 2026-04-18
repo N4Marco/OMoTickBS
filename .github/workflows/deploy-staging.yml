@@ -148,7 +148,7 @@ jobs:
           ENV_CONTENT: |
             DB_NAME=${{ vars.STAGING_DB_NAME }}
             DB_USER=${{ vars.STAGING_DB_USER }}
-            DB_PASSWORD=${{ vars.STAGING_DB_PASSWORD }}
+            DB_PASSWORD=${{ secrets.STAGING_DB_PASSWORD }}
             REDIS_PASSWORD=${{ secrets.STAGING_REDIS_PASSWORD }}
             RABBITMQ_USERNAME=${{ vars.STAGING_RABBITMQ_USERNAME }}
             RABBITMQ_PASSWORD=${{ secrets.STAGING_RABBITMQ_PASSWORD }}

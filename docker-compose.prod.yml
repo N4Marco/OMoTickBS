@@ -12,7 +12,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -q -U $$POSTGRES_USER -d $$POSTGRES_DB']
+      test: ['CMD-SHELL', 'pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB']
       interval: 5s
       timeout: 5s
       retries: 10
@@ -50,7 +50,7 @@ services:
       interval: 15s
       timeout: 10s
       retries: 5
-      start_period: 45s  # QUAN TRỌNG: Cho phép 45s đầu tiên để RabbitMQ khởi động mà không tính là lỗi
+      start_period: 45s
 
   server:
     image: ${SERVER_IMAGE}

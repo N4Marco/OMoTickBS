@@ -40,28 +40,20 @@ jobs:
             "STAGING_SSH_HOST|${{ secrets.STAGING_SSH_HOST }}"
             "STAGING_SSH_USER|${{ secrets.STAGING_SSH_USER }}"
             "STAGING_SSH_KEY|${{ secrets.STAGING_SSH_KEY }}"
+            "VITE_API_BASE_URL|${{ secrets.VITE_API_BASE_URL }}"
             "DB_NAME|${{ vars.STAGING_DB_NAME }}"
             "DB_USER|${{ vars.STAGING_DB_USER }}"
             "DB_PASSWORD|${{ secrets.STAGING_DB_PASSWORD }}"
-            "DB_PORT|${{ vars.STAGING_DB_PORT }}"
-            "POSTGRES_USER|${{ vars.STAGING_DB_NAME }}"
-            "POSTGRES_DB|${{ vars.STAGING_POSTGRES_DB }}"
-            "REDIS_PORT|${{ vars.STAGING_REDIS_PORT }}"
+            "REDIS_PASSWORD|${{ secrets.STAGING_REDIS_PASSWORD }}"
             "RABBITMQ_USERNAME|${{ vars.STAGING_RABBITMQ_USERNAME }}"
-            "RABBITMQ_PORT|${{ vars.STAGING_RABBITMQ_PORT }}"
-            RABBITMQ_USERNAME=${{ vars.STAGING_RABBITMQ_USERNAME }}
-            SERVER_PORT=${{ vars.STAGING_SERVER_PORT }}
-            CLIENT_PORT=${{ vars.STAGING_CLIENT_PORT }}
-            "RABBITMQ_USER|${{ vars.STAGING_RABBITMQ_USER }}"
+            "RABBITMQ_PASSWORD|${{ secrets.STAGING_RABBITMQ_PASSWORD }}"
+            "SETUP_ADMIN_EMAIL|${{ secrets.STAGING_SETUP_ADMIN_EMAIL }}"
+            "SETUP_ADMIN_PASSWORD|${{ secrets.STAGING_SETUP_ADMIN_PASSWORD }}"
+            "JWT_ACCESS_TOKEN_SECRET|${{ secrets.STAGING_JWT_ACCESS_TOKEN_SECRET }}"
             "JWT_ACCESS_EXPIRATION_MS|${{ vars.STAGING_JWT_ACCESS_EXPIRATION_MS }}"       
             "JWT_REFRESH_EXPIRATION_MS|${{ vars.STAGING_JWT_REFRESH_EXPIRATION_MS }}"
             "MAX_FILE_SIZE|${{ vars.STAGING_MAX_FILE_SIZE }}"
             "MAX_REQUEST_SIZE|${{ vars.STAGING_MAX_REQUEST_SIZE }}"
-            "ADMIN_EMAIL|${{ secrets.STAGING_ADMIN_EMAIL }}"
-            "ADMIN_PASSWORD|${{ secrets.STAGING_ADMIN_PASSWORD }}"
-            "REDIS_PASSWORD|${{ secrets.STAGING_REDIS_PASSWORD }}"
-            "RABBITMQ_PASSWORD|${{ secrets.STAGING_RABBITMQ_PASSWORD }}"
-            "JWT_SECRET|${{ secrets.STAGING_JWT_SECRET }}"
             "CLOUDINARY_CLOUD_NAME|${{ secrets.STAGING_CLOUDINARY_CLOUD_NAME }}"
             "CLOUDINARY_API_SECRET|${{ secrets.STAGING_CLOUDINARY_API_SECRET }}"
             "CLOUDINARY_API_KEY|${{ secrets.STAGING_CLOUDINARY_API_KEY }}"
@@ -101,7 +93,7 @@ jobs:
         with:
           context: ./OMoTickBS-Server
           push: true
-          tags: ghcr.io/${{ needs.validate.outputs.owner_lc }}/omotickbs-server:latest
+          tags: ghcr.io/${{ needs.validate.outputs.owner_lc }}/omotickbs-servers:staging-latest
 
   # --- JOB 3: BUILD FRONTEND (Chạy song song với Backend) ---
   build-client:
@@ -125,9 +117,9 @@ jobs:
         with:
           context: ./OMoTickBS-Client
           push: true
-          tags: ghcr.io/${{ needs.validate.outputs.owner_lc }}/omotickbs-client:latest
+          tags: ghcr.io/${{ needs.validate.outputs.owner_lc }}/omotickbs-client:staging-latest
           build-args: |
-            VITE_API_BASE_URL=https://staging-api.omotickbs.com
+            VITE_API_BASE_URL=${{ secrets.VITE_API_BASE_URL }}
 
   # --- JOB 4: DEPLOY QUA SSH CHO STAGING VPS ---
   deploy:
@@ -145,7 +137,7 @@ jobs:
           username: ${{ secrets.STAGING_SSH_USER }}
           key: ${{ secrets.STAGING_SSH_KEY }}
           source: "docker-compose.prod.yml"
-          target: "~/omotick-staging"
+          target: "~/omotickbs-staging"
 
       - name: 🚚 Deploy to Staging VPS
         uses: appleboy/ssh-action@v1.2.0
@@ -154,36 +146,27 @@ jobs:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SERVER_TAG: staging
           ENV_CONTENT: |
-            DB_PORT=${{ vars.STAGING_DB_PORT }}
-            POSTGRES_USER=${{ vars.STAGING_DB_NAME }}
-            POSTGRES_DB=${{ vars.STAGING_POSTGRES_DB }}
-            REDIS_PORT=${{ vars.STAGING_REDIS_PORT }}
-            RABBITMQ_USERNAME=${{ vars.STAGING_RABBITMQ_USERNAME }}
-            RABBITMQ_PORT=${{ vars.STAGING_RABBITMQ_PORT }}
-            RABBITMQ_USERNAME=${{ vars.STAGING_RABBITMQ_USERNAME }}
-            SERVER_PORT=${{ vars.STAGING_SERVER_PORT }}
-            CLIENT_PORT=${{ vars.STAGING_CLIENT_PORT }}
-            SERVER_IMAGE=ghcr.io/${{ needs.validate.outputs.owner_lc }}/omotickbs-server:latest
-            CLIENT_IMAGE=ghcr.io/${{ needs.validate.outputs.owner_lc }}/omotickbs-client:latest
             DB_NAME=${{ vars.STAGING_DB_NAME }}
             DB_USER=${{ vars.STAGING_DB_USER }}
-            DB_PASSWORD=${{ secrets.STAGING_DB_PASSWORD }}
-            RABBITMQ_USER=${{ vars.STAGING_RABBITMQ_USER }}
-            JWT_ACCESS_EXPIRATION_MS=${{ vars.STAGING_JWT_ACCESS_EXPIRATION_MS }}       
-            JWT_REFRESH_EXPIRATION_MS=${{ vars.STAGING_JWT_REFRESH_EXPIRATION_MS }}
+            DB_PASSWORD=${{ vars.STAGING_DB_PASSWORD }}
+            REDIS_PASSWORD=${{ secrets.STAGING_REDIS_PASSWORD }}
+            RABBITMQ_USERNAME=${{ vars.STAGING_RABBITMQ_USERNAME }}
+            RABBITMQ_PASSWORD=${{ secrets.STAGING_RABBITMQ_PASSWORD }}
             MAX_FILE_SIZE=${{ vars.STAGING_MAX_FILE_SIZE }}
             MAX_REQUEST_SIZE=${{ vars.STAGING_MAX_REQUEST_SIZE }}
-            ADMIN_EMAIL=${{ secrets.STAGING_ADMIN_EMAIL }}
-            ADMIN_PASSWORD=${{ secrets.STAGING_ADMIN_PASSWORD }}
-            REDIS_PASSWORD=${{ secrets.STAGING_REDIS_PASSWORD }}
-            RABBITMQ_PASSWORD=${{ secrets.STAGING_RABBITMQ_PASSWORD }}
-            JWT_SECRET=${{ secrets.STAGING_JWT_SECRET }}
+            SETUP_ADMIN_EMAIL=${{ secrets.STAGING_SETUP_ADMIN_EMAIL }}
+            SETUP_ADMIN_PASSWORD=${{ secrets.STAGING_SETUP_ADMIN_PASSWORD }}
+            JWT_ACCESS_TOKEN_SECRET=${{ secrets.STAGING_JWT_ACCESS_TOKEN_SECRET }}
+            JWT_ACCESS_EXPIRATION_MS=${{ vars.STAGING_JWT_ACCESS_EXPIRATION_MS }}       
+            JWT_REFRESH_EXPIRATION_MS=${{ vars.STAGING_JWT_REFRESH_EXPIRATION_MS }}
             CLOUDINARY_CLOUD_NAME=${{ secrets.STAGING_CLOUDINARY_CLOUD_NAME }}
             CLOUDINARY_API_SECRET=${{ secrets.STAGING_CLOUDINARY_API_SECRET }}
             CLOUDINARY_API_KEY=${{ secrets.STAGING_CLOUDINARY_API_KEY }}
             RESEND_API_KEY=${{ secrets.STAGING_RESEND_API_KEY }}
             RESEND_FROM_EMAIL=${{ secrets.STAGING_RESEND_FROM_EMAIL }}
             FIREBASE_PROJECT_ID=${{ secrets.STAGING_FIREBASE_PROJECT_ID }}
+            SERVER_IMAGE=ghcr.io/${{ needs.validate.outputs.owner_lc }}/omotickbs-servers:staging-latest
+            CLIENT_IMAGE=ghcr.io/${{ needs.validate.outputs.owner_lc }}/omotickbs-client:staging-latest
         with:
           host: ${{ secrets.STAGING_SSH_HOST }}
           username: ${{ secrets.STAGING_SSH_USER }}
@@ -191,7 +174,7 @@ jobs:
           envs: ENV_CONTENT,GHCR_USERNAME,GHCR_TOKEN
           script: |
             set -e
-            mkdir -p ~/omotick-staging && cd ~/omotick-staging
+            mkdir -p ~/omotickbs-staging && cd ~/omotickbs-staging
             echo "$ENV_CONTENT" > .env
             echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USERNAME" --password-stdin
             docker compose -f docker-compose.prod.yml pull

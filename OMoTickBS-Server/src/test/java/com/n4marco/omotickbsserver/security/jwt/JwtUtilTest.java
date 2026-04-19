@@ -86,25 +86,24 @@ class JwtUtilTest {
     void tryValidateToken_withValidToken_shouldReturnClaims() {
         String token = jwtUtil.generateAccessToken(testUser);
 
-        Claims claims = jwtUtil.tryValidateToken(token);
+        Claims claims = jwtUtil.validateToken(token);
 
         assertThat(claims).isNotNull();
     }
 
     @Test
-    @DisplayName("tryValidateToken — token bị giả mạo chữ ký phải trả về null")
-    void tryValidateToken_withTamperedSignature_shouldReturnNull() {
+    @DisplayName("validateToken — token bị giả mạo chữ ký phải throw JwtException")
+    void validateToken_withTamperedSignature_shouldThrowJwtException() {
         String token = jwtUtil.generateAccessToken(testUser);
         String tampered = token + "x";  // phá chữ ký
 
-        Claims claims = jwtUtil.tryValidateToken(tampered);
-
-        assertThat(claims).isNull();
+        assertThatThrownBy(() -> jwtUtil.validateToken(tampered))
+                .isInstanceOf(io.jsonwebtoken.JwtException.class);
     }
 
     @Test
-    @DisplayName("tryValidateToken — token hết hạn phải trả về null")
-    void tryValidateToken_withExpiredToken_shouldReturnNull() {
+    @DisplayName("validateToken — token hết hạn phải throw ExpiredJwtException")
+    void validateToken_withExpiredToken_shouldThrowExpiredJwtException() {
         // Tạo JwtUtil thứ 2 với TTL âm để token hết hạn ngay lập tức
         JwtProperties expiredProps = new JwtProperties();
         expiredProps.setAccessTokenSecret(TEST_SECRET);
@@ -116,16 +115,17 @@ class JwtUtilTest {
 
         String expiredToken = expiredJwtUtil.generateAccessToken(testUser);
 
-        Claims claims = jwtUtil.tryValidateToken(expiredToken);
-
-        assertThat(claims).isNull();
+        assertThatThrownBy(() -> jwtUtil.validateToken(expiredToken))
+                .isInstanceOf(io.jsonwebtoken.ExpiredJwtException.class);
     }
 
     @Test
-    @DisplayName("tryValidateToken — chuỗi rỗng phải trả về null")
-    void tryValidateToken_withBlankToken_shouldReturnNull() {
-        assertThat(jwtUtil.tryValidateToken("")).isNull();
-        assertThat(jwtUtil.tryValidateToken("not.a.jwt")).isNull();
+    @DisplayName("validateToken — chuỗi rỗng hoặc không phải JWT phải throw JwtException")
+    void validateToken_withBlankOrInvalidToken_shouldThrowJwtException() {
+        assertThatThrownBy(() -> jwtUtil.validateToken(""))
+                .isInstanceOf(io.jsonwebtoken.JwtException.class);
+        assertThatThrownBy(() -> jwtUtil.validateToken("not.a.jwt"))
+                .isInstanceOf(io.jsonwebtoken.JwtException.class);
     }
 
     @Test

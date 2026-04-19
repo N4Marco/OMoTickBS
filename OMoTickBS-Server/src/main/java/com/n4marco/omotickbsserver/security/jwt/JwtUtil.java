@@ -77,11 +77,14 @@ public class JwtUtil {
      * Parses and validates a JWT, returning claims when valid.
      */
     public Claims validateToken(String token) {
+        if (token == null || token.isBlank()) {
+            throw new JwtException("JWT token is blank");
+        }
         return Jwts.parser()
-                .verifyWith(secretKey)
-                .build()
-                .parseSignedClaims(token)
-                .getPayload();
+            .verifyWith(secretKey)
+            .build()
+            .parseSignedClaims(token)
+            .getPayload();
     }
 
     /**

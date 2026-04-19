@@ -85,18 +85,6 @@ public class JwtUtil {
     }
 
     /**
-     * Returns claims for a valid token or null when token validation fails.
-     */
-    public Claims tryValidateToken(String token) {
-        try {
-            return validateToken(token);
-        } catch (JwtException | IllegalArgumentException e) {
-            log.debug("Invalid JWT token: {}", e.getMessage());
-            return null;
-        }
-    }
-
-    /**
      * Returns the JWT ID claim.
      */
     public String getJti(Claims claims) {

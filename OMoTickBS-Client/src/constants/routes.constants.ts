@@ -23,6 +23,7 @@ export const ROUTES = {
   LOYALTY: '/loyalty',
 
   MANAGE: {
+    ROOT: '/manage',
     SCREENINGS: '/manage/screenings',
     ROOMS: '/manage/rooms',
     EVENTS: '/manage/events',

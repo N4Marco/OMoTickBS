@@ -51,13 +51,9 @@ export default function Header() {
           </>
         )}
 
-        {hasManageAccess(role) && (
-          <Link to={ROUTES.MANAGE.SCREENINGS}>Quản lý</Link>
-        )}
+        {hasManageAccess(role) && <Link to={ROUTES.MANAGE.ROOT}>Quản lý</Link>}
 
-        {hasBrandAccess(role) && (
-          <Link to={ROUTES.MANAGE.CINEMAS}>Chuỗi rạp</Link>
-        )}
+        {hasBrandAccess(role) && <Link to={ROUTES.MANAGE.ROOT}>Chuỗi rạp</Link>}
 
         {role === 'SUPER_ADMIN' && <Link to={ROUTES.ADMIN.KYB}>Admin</Link>}
       </nav>

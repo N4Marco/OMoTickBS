@@ -3,8 +3,10 @@ import { ProtectedRoute } from './ProtectedRoute'
 import { RoleGuard } from './RoleGuard'
 import { ROUTES } from '@/constants/routes.constants'
 import MainLayout from '@/components/layout/MainLayout'
+import DashboardLayout from '@/components/layout/DashboardLayout'
 import LoginPage from '@/pages/auth/LoginPage'
 import RegisterPage from '@/pages/auth/RegisterPage'
+import DashboardPage from '@/pages/manage/DashboardPage'
 
 // ─── Placeholder pages (replace when implemented) ─────────────────────────
 const Placeholder = ({ name }: { name: string }) => (
@@ -57,6 +59,34 @@ export const router = createBrowserRouter([
           {
             path: ROUTES.BOOKING.CONFIRMATION(),
             element: <Placeholder name='Booking Confirmation' />
+          }
+        ]
+      },
+
+      // ─── Fallback ─────────────────────────────────────────────────────────
+      {
+        path: ROUTES.FORBIDDEN,
+        element: <Placeholder name='403 — Forbidden' />
+      },
+      {
+        path: '*',
+        element: <Navigate to='/' replace />
+      }
+    ]
+  },
+
+  // ─── Dashboard layout ──────────────────────────────────────────────────────
+  // Dành cho CINEMA_MANAGER, BRAND_ADMIN, SUPER_ADMIN
+  {
+    element: <ProtectedRoute />,
+    children: [
+      {
+        element: <DashboardLayout />,
+        children: [
+          // Dashboard index
+          {
+            path: ROUTES.MANAGE.ROOT,
+            element: <DashboardPage />
           },
 
           // Cinema Manager +
@@ -122,16 +152,6 @@ export const router = createBrowserRouter([
             ]
           }
         ]
-      },
-
-      // ─── Fallback ─────────────────────────────────────────────────────────
-      {
-        path: ROUTES.FORBIDDEN,
-        element: <Placeholder name='403 — Forbidden' />
-      },
-      {
-        path: '*',
-        element: <Navigate to='/' replace />
       }
     ]
   }

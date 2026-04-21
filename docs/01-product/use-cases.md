@@ -1,6 +1,7 @@
 # Use Cases — OMoTickBS
 
 > Mọi Use Case đều có format chuẩn: **Mã UC**, Actor chính, Tiền điều kiện, Luồng chính, Luồng thay thế / ngoại lệ, Hậu điều kiện.
+
 > Cross-reference: Mỗi UC phải map đến ít nhất 1 API endpoint trong `api-spec.md`.
 
 ---
@@ -110,9 +111,10 @@
 | Thuộc tính | Nội dung |
 |---|---|
 | **Actor** | Cinema Manager (P-03) |
-| **Tiền điều kiện** | Cinema ở trạng thái `ACTIVE` |
-| **Luồng chính** | 1. Cinema Manager vào "Quản lý Phòng" → 2. Bấm "Thêm phòng" → 3. Nhập: tên phòng, sức chứa, số hàng, số cột → 4. Định nghĩa loại ghế (seat types) và map vào từng vị trí (hàng·cột) → 5. Lưu |
-| **Hậu điều kiện** | Phòng chiếu mới được tạo với sơ đồ ghế hoàn chỉnh |
+| **Tiền điều kiện** | Brand Admin đã hoàn thành khai báo hạ tầng mẫu tại UC-026 (loại phòng, loại ghế); Cinema ở trạng thái `ACTIVE` |
+| **Luồng chính** | 1. Cinema Manager vào `Quản lý Phòng` → 2. Bấm `Thêm phòng` → 3. Nhập: tên phòng, sức chứa, loại phòng, số hàng, số cột → 4. Chọn loại ghế và map vào từng vị trí (hàng·cột) hoặc đánh dấu ô trống là lối đi hoặc đánh dấu xám đậm là ghế hỏng kèm lý do để hiển thị cho khách → 5. Hệ thống tự động tính tổng sức chứa dựa trên sơ đồ → 6. Lưu |
+| **Luồng thay thế** | Loại phòng hoặc loại ghế mong muốn không có trong danh sách → Manager phải yêu cầu Brand Admin cập nhật tại UC-026 hoặc tự cập nhật tùy permission mà brand gán cho. |
+| **Hậu điều kiện** | Phòng chiếu được tạo thành công, sẵn sàng để lập lịch. Dữ liệu ghế đã được liên kết với Base Price từ Brand |
 
 ---
 
@@ -132,8 +134,8 @@
 | Thuộc tính | Nội dung |
 |---|---|
 | **Actor** | Cinema Manager (P-03) |
-| **Tiền điều kiện** | Phim đã được Brand Admin phân bổ cho cinema; Phòng chiếu đã cấu hình |
-| **Luồng chính** | 1. Vào "Lịch Chiếu" → 2. Bấm "Thêm suất chiếu" → 3. Chọn phim từ danh sách đã được phân bổ → 4. Chọn phòng chiếu → 5. Chọn ngày và giờ bắt đầu → 6. Hệ thống tự tính giờ kết thúc (+ thời lượng phim) → 7. Hệ thống kiểm tra trùng phòng → 8. Lưu |
+| **Tiền điều kiện** | Phim đã được phân bổ kèm chỉ tiêu nếu có (UC-022); Phòng chiếu đã có sơ đồ (UC-011). |
+| **Luồng chính** | 1. Manager vào `Lập lịch chiếu` → 2. Chọn ngày cần lập lịch → 3. Chọn Phim: Hệ thống chỉ hiển thị các phim đang có trạng thái ASSIGNED tại rạp trong khoảng thời gian đó → 4. Theo dõi chỉ tiêu (Quota Tracker): Hệ thống hiển thị bảng tiến độ: "Phim A: Đã lập 0/5 suất yêu cầu"; "Yêu cầu đặc biệt: Ưu tiên phòng IMAX" → 5. Chọn Phòng & Giờ: <ul><li> Hệ thống lọc các phòng phù hợp với yêu cầu (nếu có).</li><li> Manager chọn khung giờ bắt đầu</li></ul> → 6. Hệ thống tự tính giờ kết thúc (+ thời gian dọn phòng) và kiểm tra xung đột → 7. Lưu suất chiếu. |
 | **Luồng thay thế** | Trùng phòng chiếu → cảnh báo và không cho lưu |
 | **Hậu điều kiện** | Suất chiếu được tạo, ghế khởi tạo trạng thái `AVAILABLE` |
 
@@ -163,16 +165,18 @@
 
 ## Nhóm 3: Quản lý Chuỗi Rạp (Brand Management)
 
-### UC-020: Đăng ký Brand — Self-Service Onboarding
+### UC-020: Đăng ký Brand
 
 | Thuộc tính | Nội dung |
 |---|---|
 | **Actor** | Đối tác (P-06) muốn trở thành Brand Admin |
-| **Tiền điều kiện** | Đối tác đã đăng ký và đăng nhập tài khoản cơ bản (UC-041) |
-| **Luồng chính** | 1. Đăng nhập tài khoản cơ bản → 2. Nhập Tên brand, Logo, Mô tả; `onBlur` tên auto-gọi `GET /brands/check-name` → `POST /brands/draft` nhận `brandId` → 3. Upload 6 loại giấy tờ pháp lý, mỗi loại có trường `note` tùy chọn → `POST /brands/{brandId}/documents` → 4. Nhập thông tin rạp chính, hệ thống gán `is_primary=true` → `POST /brands/{brandId}/cinemas` → 5. Tích chọn điều khoản → `POST /brands/{brandId}/submit`; transaction chuyển `DRAFT→PENDING`. Mỗi bước hoàn thành đều lưu ngay vào DB với `status=DRAFT`; nếu thoát giữa chừng, lần sau đăng nhập tiếp tục từ bước chưa xong. |
-| **Luồng thay thế — Tên trùng** | `check-name` trả về `true` → hiển thị lỗi inline, block Submit Step 2 cho đến khi đổi tên. |
-| **Luồng thay thế — Super Admin tự tạo** | Có thể bỏ qua Step 3 (giấy tờ), tự gán sau; sau khi submit Brand tự động chuyển `ACTIVE` bỏ qua bước `PENDING`. |
-| **Hậu điều kiện** | Brand `PENDING`; `owner_id` = tài khoản người gửi; chờ Super Admin duyệt (UC-035). |
+| **Tiền điều kiện** | User đã có tài khoản và đăng nhập thành công (UC-042) |
+| **Luồng chính** | 1. User vào dashboard sau đăng nhập và chọn CTA `Đăng ký Brand` (MVP đề xuất đặt tại dashboard hoặc menu hồ sơ) → 2. Hệ thống hiển thị một form duy nhất gồm 3 phần: `Thông tin Brand`, `Tài liệu minh chứng`, `Điều khoản và xác nhận` → 3. User điền thông tin Brand cơ bản → 4. User tải lên các tài liệu minh chứng → 5. User tích xác nhận đã đọc và đồng ý điều khoản → 6. User bấm `Submit` → 7. Hệ thống tạo hồ sơ Brand mới với `status = PENDING`, gắn `owner_id` là user gửi đơn và đưa vào hàng đợi duyệt của admin. -> 8. Hiển thị request thành công kèm giới thiệu cài đặt sớm, nếu ok thì điều hướng sang UC-026 (Cấu hình hạ tầng). |
+| **Luồng thay thế — Tên trùng** | `check-name` trả về `true` → hiển thị lỗi inline, block cho đến khi đổi tên. |
+| **Luồng thay thế — Super Admin tự tạo** | Có thể bỏ qua step giấy tờ, tự gán sau; sau khi submit Brand tự động chuyển `ACTIVE` bỏ qua bước `PENDING`. |
+| **Luồng thay thế — Thiếu dữ liệu** | Nếu thiếu thông tin Brand, thiếu tài liệu bắt buộc hoặc chưa tick điều khoản thì hệ thống hiển thị lỗi inline và không cho submit. |
+| **Luồng thay thế — Đã có hồ sơ đang chờ** | Nếu user đã có 1 hồ sơ Brand `PENDING` thì hệ thống không cho tạo hồ sơ mới, thay vào đó điều hướng sang màn hình trạng thái hồ sơ hiện tại. |
+| **Hậu điều kiện** | Hồ sơ Brand mới được tạo với `status = PENDING`; user chờ admin duyệt tại UC-035. |
 
 ---
 
@@ -193,9 +197,20 @@
 |---|---|
 | **Actor** | Brand Admin (P-04) |
 | **Tiền điều kiện** | Phim đã được pull về danh mục brand (UC-021); Cinema ở trạng thái `ACTIVE` |
-| **Luồng chính** | 1. Chọn phim trong danh mục brand → 2. Bấm "Phân bổ cho rạp" → 3. Chọn 1 hoặc nhiều cinema thuộc chuỗi → 4. Xác nhận → 5. Hệ thống tạo liên kết phim-cinema |
-| **Hậu điều kiện** | Cinema Manager của rạp được chọn có thể thấy phim trong danh sách khi lập lịch chiếu |
+| **Luồng chính (Hướng A: Phim → Rạp)** | <ul><li>1. Chọn phim trong `Phim Brand`</li><li>2. Bấm `Phân bổ cho rạp`</li><li>3. Chọn danh sách 1 hoặc nhiều cinema</li><li>4. Thiết lập chỉ tiêu chung/riêng nếu cần:<ul><li>Thời gian: Từ ngày... đến ngày...</li><li>Yêu cầu suất chiếu: Tối thiểu X suất/ngày</li><li>Yêu cầu đặc biệt: Ghi chú về việc ưu tiên phòng chiếu lớn hoặc loại ghế đặc biệt</li></ul></li><li>5. Xác nhận</li><li>6. Hệ thống tạo bản ghi `movie_cinema_assignment` với trạng thái `ASSIGNED`</li></ul> |
+| **Luồng chính (Hướng B: Rạp → Phim)** | <ul><li>1. Vào chi tiết một rạp cụ thể trong `Chi nhánh rạp`</li><li>2. Chọn tab `Phim đang/sẽ chiếu`</li><li>3. Hệ thống hiển thị danh sách phim hiện có tại rạp và nút `Thêm phim từ Brand`</li><li>4. User xem danh sách phim thuộc Brand nhưng chưa được giao cho rạp này</li><li>5. Chọn phim và thực hiện bước thiết lập chỉ tiêu tương tự Hướng A</li></ul> |
+| **Luồng thay thế** | Phim đã được giao trước đó cho rạp này và vẫn còn hiệu lực → Hệ thống báo `Phim đã được phân bổ`, cho phép cập nhật lại chỉ tiêu nếu cần. |
+| **Hậu điều kiện** | Cinema Manager nhận được thông báo `Nhiệm vụ lập lịch mới`; Suất chiếu chỉ có thể được tạo (UC-013) trong khoảng thời gian đã được giao. |
 
+#### Note1: Để hiện thực hóa logic này, bảng trung gian giữa Phim và Cinema không nên chỉ là bảng mapping đơn thuần mà cần chứa các metadata sau:
+- **start_date / end_date**: Khoảng thời gian rạp được phép mở bán vé phim này.  
+- **min_showtimes_per_day**: Con số để hệ thống kiểm soát (Validation) ở UC-013 (Lập lịch). Nếu Manager lập lịch ít hơn số này, hệ thống có thể cảnh báo.  
+- **assignment_status**: Ví dụ `DRAFT`, `ASSIGNED`, `COMPLETED`.  
+- **note**: Lưu các chỉ thị dạng description của Brand Admin xuống Cinema Manager.
+
+#### Note2: Để xử lý việc "ấn vào chi tiết rạp mà thấy thiếu thì giao", đề xuất xử lý UI bên trong trang chi tiết rạp sẽ như sau:
+- Tab `Phim đang khai thác`: Những phim rạp đang chiếu.
+- Tab `Phim chưa phân bổ`: Đây là kết quả của phép MINUS (hoặc NOT IN) giữa Danh mục phim của Brand và Phim đã có tại Rạp. Brand Admin chỉ cần nhìn vào đây là biết rạp này đang "hụt" phim gì so với cả chuỗi để bấm `Giao ngay` là Modal thực thi luồng phân bổ.
 ---
 
 ### UC-023: Nộp hồ sơ KYB cho rạp chi nhánh mới
@@ -204,7 +219,7 @@
 |---|---|
 | **Actor** | Brand Admin (P-04) |
 | **Tiền điều kiện** | Brand ở trạng thái `ACTIVE` |
-| **Luồng chính** | 1. Vào "Quản lý Rạp" → 2. Bấm "Thêm rạp mới" → 3. Nhập thông tin rạp: tên, địa chỉ, tỉnh thành, tọa độ → 4. Tạo tài khoản Cinema Manager mới → 5. Upload hồ sơ pháp lý (Cloudinary) → 6. Gửi hồ sơ để duyệt → 7. Cinema ở trạng thái `PENDING` |
+| **Luồng chính** | 1. Vào `Quản lý Rạp` → 2. Bấm `Thêm rạp mới` → 3. Nhập thông tin rạp: tên, địa chỉ, tỉnh thành, tọa độ, hotline → 4. Upload hồ sơ pháp lý (Cloudinary) → 5. Gửi hồ sơ để duyệt → 6. Cinema ở trạng thái `PENDING` -> 7. Hiển thị request thành công kèm giới thiệu cài đặt sớm, nếu ok thì điều hướng sang UC-026 (Cấu hình hạ tầng). |
 | **Hậu điều kiện** | Cinema mới được tạo với trạng thái `PENDING`; Hồ sơ KYB gửi đến queue duyệt của Super Admin |
 
 ---
@@ -215,10 +230,33 @@
 |---|---|
 | **Actor** | Brand Admin (P-04) |
 | **Tiền điều kiện** | Brand đã có cinema |
-| **Luồng chính** | 1. Vào "Quản lý Nhân sự" → 2. Tạo tài khoản mới hoặc gán role `CINEMA_MANAGER` cho user hiện có → 3. Chỉ định phạm vi: gắn với cinema cụ thể |
+| **Luồng chính** | 1. Vào "Quản lý Nhân sự" → 2. Tạo tài khoản mới và gán role `CINEMA_MANAGER` → 3. Chỉ định phạm vi: gắn với cinema cụ thể |
 | **Hậu điều kiện** | User mới có thể đăng nhập Dashboard với phạm vi cinema được gán |
 
 ---
+
+### UC-025: Xem dashboard tổng Brand
+
+| Thuộc tính | Nội dung |
+|---|---|
+| **Actor** | Brand Admin (P-04) |
+| **Tiền điều kiện** | Brand đã `ACTIVE`; actor được gán role `BRAND_ADMIN` theo brand |
+| **Luồng chính** | 1. Brand Admin vào dashboard của brand → 2. Chọn khoảng thời gian hoặc cụm rạp cần xem → 3. Hệ thống hiển thị doanh thu tổng, số lượng rạp thuộc nhánh, phim đang khai thác và danh sách các cụm rạp → 4. Brand Admin chọn từng cụm rạp để xem chi tiết sâu hơn. |
+| **Hậu điều kiện** | Brand Admin có góc nhìn tổng quan để điều hành brand trong MVP |
+
+---
+
+### UC-026: Khai báo tài nguyên và Tiêu chuẩn rạp (Onboarding Infrastructure)
+
+| Thuộc tính | Nội dung |
+|---|---|
+| **Actor** | Brand Admin (P-04), Cinema Manager (P-03) |
+| **Tiền điều kiện** | Cinema đang ở trạng thái DRAFT/PENDING/ACTIVE; actor được gán role `BRAND_ADMIN` theo brand hoặc có role `CINEMA_MANAGER` có scope của Brand |
+| **Luồng chính** | <ul><li>1. Định nghĩa danh mục Loại phòng: Chọn từ template của Brand hoặc tạo mới (ví dụ: Cinema 1 này có 5 phòng Standard, 2 phòng IMAX, 1 phòng Gold Class).</li><li>2. Định nghĩa danh mục Loại ghế: Khai báo các loại ghế sẽ có trong cinema này (Standard, VIP, Sweetbox, Bed).</li><li>3. Thiết lập bảng giá cơ sở (Base Price): Quy định giá gốc cho từng loại ghế/loại phòng tại chi nhánh này (vì mỗi tỉnh thành/chi nhánh có thể có giá khác nhau).</li><li>4. Xác nhận hoàn tất khai báo hạ tầng.</li></ul> |
+| **Hậu điều kiện** | Rạp thiết lập infra thành công |
+
+#### Note1: Hướng dẫn xử lý các trạng thái:
+- Có 3 trạng thái tương ứng với các trường hợp, một là lúc họ có báo cáo từ chi nhánh đang mở dự kiến infra thì họ cũng đang tạo draft mẫu đăng ký, khi thay đổi infra thực tế thì họ có thể vào cấu hình đang draft để sửa một cách tiện lợi, hai là khi đang chờ duyệt cũng cho phép luồng, ba là họ muốn cinema manager tự cấu hình thì sẽ gán quyền cho cinema manager họ tự vào setup ghế sau (cái này tùy quy trình làm việc của cinema)
 
 ## Nhóm 4: Quản trị Nền tảng (Super Admin)
 
@@ -272,10 +310,10 @@
 | Thuộc tính | Nội dung |
 |---|---|
 | **Actor** | Super Admin (P-05) |
-| **Tiền điều kiện** | Có Brand ở trạng thái `PENDING` (từ UC-020) |
-| **Luồng chính** | 1. Vào "Duyệt Brand" → 2. Chọn hồ sơ → 3. Hệ thống chỉ hiển thị các bước đối tác đã hoàn thành → 4A. Duyệt: Brand → `ACTIVE`; thêm `user_role_scopes` cho `owner_id` với role `BRAND_ADMIN` + `brand_id`; gửi email thông báo; ghi audit log → 4B. Từ chối: nhập lý do; Brand giữ `PENDING`; gửi email phản hồi đến tài khoản `owner_id`. |
-| **Luồng thay thế** | Đối tác bổ sung tài liệu và submit lại → Brand quay về `PENDING`, tạo phiên bản mới cho documents. |
-| **Hậu điều kiện** | Duyệt: Brand `ACTIVE`; `owner_id` được gán thêm scope `BRAND_ADMIN`. Từ chối: Brand `PENDING`; đối tác nhận email lý do. |
+| **Tiền điều kiện** | Có hồ sơ Brand ở trạng thái `PENDING` từ UC-020 |
+| **Luồng chính** | 1. Vào "Duyệt Brand" → 2. Chọn hồ sơ → 3. Xem 2 nhóm dữ liệu đã gửi: `Thông tin Brand`, `Tài liệu minh chứng` → 4A. Nếu hợp lệ, admin bấm `Approve` → 5A. Hệ thống chuyển Brand sang `ACTIVE`, gán thêm role `BRAND_ADMIN` cho `owner_id`, gửi thông báo và ghi audit log → 4B. Nếu chưa hợp lệ, admin bấm `Reject`, nhập lý do → 5B. Hệ thống cập nhật kết quả review và gửi phản hồi cho người nộp. |
+| **Luồng thay thế** | Người nộp chỉnh sửa theo phản hồi và tạo lần gửi mới sau khi hồ sơ cũ đã được xử lý xong. |
+| **Hậu điều kiện** | Duyệt: Brand `ACTIVE`, user nộp hồ sơ trở thành `BRAND_ADMIN`. Từ chối: hồ sơ `REJECTED`, user nhận được lý do để nộp lại. |
 
 ---
 
@@ -345,11 +383,12 @@
 | UC-013 | Lập lịch chiếu | Cinema Manager | P0 |
 | UC-014 | Tạo sự kiện khuyến mãi | Cinema Manager | P1 |
 | UC-015 | Báo cáo doanh thu | Cinema Manager, Brand Admin | P1 |
-| UC-020 | Đăng ký Brand (Self-Service Onboarding) | Đối tác (Partner) | P0 |
+| UC-020 | Đăng ký Brand | User đã đăng nhập | P0 |
 | UC-021 | Pull phim về catalog | Brand Admin | P0 |
 | UC-022 | Phân bổ phim cho cinema | Brand Admin | P0 |
 | UC-023 | Nộp hồ sơ KYB rạp mới | Brand Admin | P0 |
 | UC-024 | Quản lý Cinema Manager | Brand Admin | P1 |
+| UC-025 | Xem dashboard tổng Brand | Brand Admin | P1 |
 | UC-031 | Push phim lên nền tảng | Super Admin | P0 |
 | UC-032 | Duyệt hồ sơ KYB (Cinema) | Super Admin | P0 |
 | UC-033 | Quản lý người dùng | Super Admin | P1 |

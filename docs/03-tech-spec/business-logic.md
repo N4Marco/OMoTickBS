@@ -52,6 +52,32 @@
 
 ---
 
+## BL-002A: Brand Registration State Machine
+
+```
+      [User submit form]
+             │
+             ▼
+          PENDING
+          /    \
+ [Approve]      [Reject]
+     │             │
+     ▼             ▼
+   ACTIVE      REJECTED
+```
+
+**Quy tắc:**
+
+- `PENDING → ACTIVE`: chỉ Super Admin. Kèm theo:
+  - Gán thêm role `BRAND_ADMIN` cho `owner_id`
+  - Ghi audit log cho entity `BRAND`
+  - Gửi thông báo cho người nộp hồ sơ
+- `PENDING → REJECTED`: chỉ Super Admin. Bắt buộc có `reason`.
+- `REJECTED`: hồ sơ đóng lại về mặt review. Người dùng muốn nộp lại thì tạo một lần gửi mới thay vì sửa trên hồ sơ cũ.
+- Trong MVP không dùng `DRAFT` nhiều bước cho luồng đăng ký brand bên ngoài.
+
+---
+
 ## BL-003: Cinema Status State Machine
 
 ```

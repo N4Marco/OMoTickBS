@@ -92,11 +92,11 @@ sequenceDiagram
 
 ---
 
-## SD-02: Brand Self-Service Onboarding & Review Sequence (UC-020 + UC-035)
+## SD-02: Brand Registration & Review Sequence (UC-020 + UC-035)
 
 ```mermaid
 sequenceDiagram
-    actor Partner as Đối tác (P-06)
+    actor Partner as User đã đăng nhập
     actor SuperAdmin as Super Admin (P-05)
     participant Client
     participant API as API Server

@@ -210,6 +210,42 @@
 
 ---
 
+## EC-011: User Submit Brand Registration Without Accepting Terms
+
+**Tình huống:** User đã điền đủ thông tin Brand và tải tài liệu nhưng chưa tick vào ô xác nhận điều khoản.
+
+**Hành vi mong muốn:**
+- Nút `Submit` bị disabled hoặc API trả `HTTP 422 ERR_VALIDATION`
+- Hiển thị thông báo rõ: "Bạn cần xác nhận đã đọc và đồng ý điều khoản"
+- Không tạo bản ghi Brand `PENDING`
+
+**Cách xử lý kỹ thuật:**
+- Frontend chặn submit ở lớp form validation
+- Backend vẫn kiểm tra `acceptedTerms = true` để tránh bypass client
+
+**Business rule ref:** BL-002A  
+**Test case ref:** TC-051
+
+---
+
+## EC-012: User Gửi Trùng Hồ Sơ Brand Khi Đang Chờ Duyệt
+
+**Tình huống:** User đã có 1 hồ sơ Brand `PENDING` nhưng tiếp tục bấm `Đăng ký Brand` và submit lần nữa.
+
+**Hành vi mong muốn:**
+- Hệ thống không tạo thêm hồ sơ mới
+- Điều hướng user sang màn hình trạng thái hồ sơ hiện tại
+- Hiển thị thông báo: "Bạn đã có hồ sơ đang chờ duyệt"
+
+**Cách xử lý kỹ thuật:**
+- Trước khi tạo hồ sơ mới, backend kiểm tra theo `owner_id` còn hồ sơ `PENDING` hay không
+- Trả `HTTP 409` với metadata của hồ sơ hiện tại để frontend redirect
+
+**Business rule ref:** BL-002A  
+**Test case ref:** TC-052
+
+---
+
 ## Bảng tổng hợp Edge Cases
 
 | EC | Tình huống | Ưu tiên | Cách xử lý |
@@ -224,3 +260,5 @@
 | EC-008 | Concurrent voucher use | HIGH | SELECT FOR UPDATE + LOCKED status |
 | EC-009 | Guest uses member email | MEDIUM | Treat as guest, no point accrual |
 | EC-010 | Room schedule overlap | HIGH | DB EXCLUDE constraint |
+| EC-011 | Submit brand without accepting terms | HIGH | FE + BE validation |
+| EC-012 | Duplicate pending brand registration | HIGH | Owner-level pending check |

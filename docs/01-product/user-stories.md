@@ -176,54 +176,51 @@
 
 ## Epic 3: Brand Onboarding & KYB
 
-### US-021: Đăng ký Brand theo quy trình Self-Service (đa bước)
-**As a** đối tác mới (P-06),  
-**I want to** điền form đăng ký Brand theo từng bước, với hướng dẫn rõ ràng cho từng loại giấy tờ,  
-**so that** tôi có thể tự hoàn thành hồ sơ mà không cần hỗ trợ trực tiếp.
+### US-021: Đăng ký Brand bằng một form duy nhất
+**As a** user đã đăng nhập,  
+**I want to** điền một form đăng ký Brand tập trung tại một điểm vào rõ ràng trong hệ thống,  
+**so that** tôi có thể gửi hồ sơ nhanh mà không phải đi qua onboarding nhiều bước.
 
 **UC:** UC-020
 
 **Acceptance Criteria:**
-- [ ] Form chia 5 bước rõ ràng: (1) Thông tin Brand → (2) Giấy tờ Brand → (3) Thông tin Rạp chính → (4) Giấy tờ Rạp chính → (5) Xác nhận
-- [ ] `onBlur` input tên brand: tự động kiểm tra trùng, hiển thị lỗi inline nếu đã tồn tại
-- [ ] Bước 2 — 3 loại giấy tờ Brand (bắt buộc tất cả): `BUSINESS_REGISTRATION_CERTIFICATE`, `FILM_SCREENING_LICENSE`, `TRADEMARK_CERTIFICATE`; mỗi loại có tiêu đề, mô tả mục đích, hướng dẫn chụp, trường note tùy chọn
-- [ ] Hỗ trợ định dạng: JPG, PNG, PDF; tối đa 10MB / file
-- [ ] Bước 3 — nhập thông tin rạp chính; hệ thống tự gán `is_primary=true`
-- [ ] Bước 4 — 5 loại giấy tờ Rạp; bắt buộc (3): `BRANCH_BUSINESS_CERTIFICATE`, `FIRE_SAFETY_CERTIFICATE`, `PREMISES_LEASE_CONTRACT`; tùy chọn cho phép null (2): `FOOD_SAFETY_LICENSE`, `CINEMA_LOCATION_LICENSE`; mỗi loại có trường note tùy chọn
-- [ ] Bước 5 — tích chọn điều khoản trước khi submit
-- [ ] Submit cuối cùng chuyển trạng thái `DRAFT → PENDING` bằng transaction nguyên tử
+- [ ] Có 1 entry point rõ ràng sau đăng nhập, ưu tiên đặt tại dashboard với CTA `Đăng ký Brand`
+- [ ] Form chỉ gồm 3 phần: `Thông tin Brand`, `Tài liệu minh chứng`, `Điều khoản và xác nhận`
+- [ ] `Thông tin Brand` chứa các trường tối thiểu để admin nhận diện và liên hệ brand
+- [ ] `Tài liệu minh chứng` cho phép đính kèm nhiều file và hiển thị lỗi nếu thiếu tài liệu bắt buộc
+- [ ] `Điều khoản và xác nhận` bắt buộc phải tick trước khi nút `Submit` được kích hoạt
+- [ ] Sau khi submit thành công, hệ thống tạo hồ sơ Brand ở trạng thái `PENDING`
 
 ---
 
-### US-022: Tiếp tục hồ sơ đăng ký còn dang dở (Draft Recovery)
-**As a** đối tác mới (P-06),  
-**I want to** quay lại và tiếp tục hồ sơ đã điền dở từ lần trước,  
-**so that** tôi không phải bắt đầu lại từ đầu nếu bị gián đoạn.
+### US-022: Theo dõi trạng thái hồ sơ đăng ký Brand
+**As a** user đã nộp hồ sơ Brand,  
+**I want to** xem được hồ sơ của mình đang chờ duyệt, được duyệt hay bị từ chối,  
+**so that** tôi biết bước tiếp theo cần làm gì.
 
 **UC:** UC-020
 
 **Acceptance Criteria:**
-- [ ] Sau mỗi bước submit thành công, dữ liệu được lưu ngay vào DB với `status=DRAFT`
-- [ ] Khi đăng nhập lại mà có DRAFT tồn tại: hiển thị prompt "Bạn có hồ sơ đang dở, tiếp tục?"
-- [ ] Hệ thống tự nhảy đến bước đầu tiên chưa hoàn thành
-- [ ] Cho phép quay về bước trước để chỉnh sửa thông tin đã điền
-- [ ] Đối tác có thể hủy DRAFT và bắt đầu lại
+- [ ] Có màn hình trạng thái hồ sơ sau khi user submit thành công
+- [ ] Trạng thái tối thiểu gồm: `PENDING`, `ACTIVE`, `REJECTED`
+- [ ] Nếu `PENDING`, hệ thống thông báo rõ hồ sơ đang chờ admin review
+- [ ] Nếu `REJECTED`, hiển thị lý do để user chuẩn bị gửi lại
+- [ ] Nếu `ACTIVE`, user được hướng dẫn truy cập khu vực Brand Admin
 
 ---
 
-    ### US-023: Theo dõi trạng thái hồ sơ Brand
-**As a** đối tác mới (P-06),  
-**I want to** biết hồ sơ của mình đang ở trạng thái nào,  
-**so that** tôi không phải chờ đợi mà không biết gì.
+### US-023: Tài khoản được nâng quyền sau khi Brand được duyệt
+**As a** user đã nộp hồ sơ Brand,  
+**I want to** dùng lại chính tài khoản cũ sau khi hồ sơ được approve,  
+**so that** tôi không phải tạo tài khoản mới để vận hành brand.
 
 **UC:** UC-020, UC-035
 
 **Acceptance Criteria:**
-- [ ] Trang trạng thái hiển thị: `DRAFT` / `PENDING` / `ACTIVE` với mô tả rõ nghĩa
-- [ ] Nếu `PENDING`: hiển thị thời gian nộp, hướng dẫn chờ đợi
-- [ ] Nếu bị từ chối: hiển thị lý do từ chối và hướng dẫn bổ sung hồ sơ
-- [ ] Nhận email thông báo khi trạng thái thay đổi (PENDING → ACTIVE hoặc bị từ chối)
-- [ ] Sau khi ACTIVE: được điều hướng tự động đến Brand Dashboard khi đăng nhập
+- [ ] Khi admin approve, hệ thống gán thêm role `BRAND_ADMIN` cho user đã nộp hồ sơ
+- [ ] User không cần đăng ký lại hay tạo tài khoản nội bộ mới
+- [ ] Sau lần đăng nhập tiếp theo, user truy cập được dashboard của Brand
+- [ ] Quyền tối thiểu của Brand Admin trong MVP gồm: quản lý tài khoản rạp, xem doanh thu tổng, pull phim từ bảng phim, xem chi tiết cụm rạp
 
 ---
 
@@ -236,11 +233,10 @@
 
 **Acceptance Criteria:**
 - [ ] Queue danh sách Brand `PENDING`, sắp xếp theo thời gian nộp (FIFO)
-- [ ] Xem chi tiết hồ sơ: thông tin brand, tất cả giấy tờ pháp lý (có note của đối tác), thông tin rạp chính
-- [ ] Preview giấy tờ trực tiếp trong dashboard (Cloudinary viewer, không cần download)
-- [ ] Hệ thống chỉ hiển thị các bước đối tác đã hoàn thành
+- [ ] Xem chi tiết hồ sơ: thông tin brand, tài liệu minh chứng, xác nhận điều khoản
+- [ ] Preview tài liệu trực tiếp trong dashboard nếu file hỗ trợ
 - [ ] Duyệt: Brand → `ACTIVE`; `owner_id` được gán thêm scope `BRAND_ADMIN`; email thông báo tự động gửi
-- [ ] Từ chối: bắt buộc nhập lý do; Brand giữ `PENDING`; email phản hồi gửi đến tài khoản owner
+- [ ] Từ chối: bắt buộc nhập lý do; hồ sơ chuyển `REJECTED`; email phản hồi gửi đến tài khoản owner
 - [ ] Ghi audit log với actor, thời gian, trạng thái trước/sau
 
 ---

@@ -147,109 +147,65 @@
 
 ---
 
-## Flow 3: Brand Self-Service Onboarding & Review (UC-020 + UC-035)
+## Flow 3: Brand Registration & Review (UC-020 + UC-035)
 
-**Actor:** Đối tác mới (P-06), Super Admin (P-05)  
-**Entry point:** Trang đăng ký đối tác  
-**Exit point:** Brand `ACTIVE`, Brand Admin sẵn sàng vận hành
+**Actor:** User đã đăng nhập, Super Admin (P-05)  
+**Entry point:** Dashboard sau đăng nhập với CTA `Đăng ký Brand`  
+**Exit point:** Brand `ACTIVE`, tài khoản người nộp có thêm quyền `BRAND_ADMIN`
 
 ```
-[Trang đăng ký đối tác]
+[Dashboard sau đăng nhập]
     │
-    ◆ Đã có tài khoản?
-    ├── KHÔNG → [Đăng ký tài khoản cơ bản (UC-041)] → Xác minh email
-    └── CÓ → Đăng nhập
-        │
-        ◆ Có DRAFT đang dở?
-        ├── CÓ → Hiển thị "Tiếp tục hồ sơ còn dang dở" → nhảy đến bước chưa xong
-        └── KHÔNG → Bắt đầu từ đầu
-            │
-            ▼
-    [Bước 2 — Thông tin Brand]
-      ├── Nhập: Tên brand, Logo (upload), Mô tả
-      │
-      ◆ onBlur input tên: GET /brands/check-name?name=...
-      ├── Tên đã tồn tại → Lỗi inline, block Submit
-      └── Tên chưa tồn tại
-          │
-          ▼
-      [⚙️ POST /brands/draft → nhận brandId; status=DRAFT]
-          │
-          ▼
-    [Bước 3 — Giấy tờ pháp lý Brand]
-      ├── Upload 3 giấy tờ Brand (bắt buộc tất cả):
-      │     BUSINESS_REGISTRATION_CERTIFICATE / FILM_SCREENING_LICENSE / TRADEMARK_CERTIFICATE
-      ├── Mỗi loại có trường note tùy chọn
-      │
-      ◆ Đủ 3 giấy tờ Brand?
-      ├── KHÔNG → Highlight các mục còn thiếu, block Submit
-      └── CÓ
-          │
-          ▼
-      [⚙️ POST /brands/{brandId}/documents; status=DRAFT]
-          │
-          ▼
-    [Bước 4 — Thông tin Rạp chính]
-      ├── Nhập: Tên rạp, địa chỉ, tỉnh/thành, tọa độ, v.v.
-      ├── Hệ thống tự gán is_primary=true
-          │
-          ▼
-      [⚙️ POST /brands/{brandId}/cinemas; status=DRAFT → nhận cinemaId]
-          │
-          ▼
-    [Bước 5 — Giấy tờ pháp lý Rạp chính]
-      ├── Upload 5 giấy tờ Rạp:
-      │     Bắt buộc (3): BRANCH_BUSINESS_CERTIFICATE / FIRE_SAFETY_CERTIFICATE / PREMISES_LEASE_CONTRACT
-      │     Tùy chọn (2): FOOD_SAFETY_LICENSE / CINEMA_LOCATION_LICENSE (cho phép null nếu không áp dụng)
-      ├── Mỗi loại có trường note tùy chọn
-      │
-      ◆ Đủ 3 giấy tờ Rạp bắt buộc?
-      ├── KHÔNG → Highlight các mục còn thiếu, block Submit
-      └── CÓ
-          │
-          ▼
-      [⚙️ POST /cinemas/{cinemaId}/documents; status=DRAFT]
-          │
-          ▼
-    [Bước 6 — Xác nhận & Submit]
-      ├── Hiển thị tóm tắt toàn bộ thông tin đã điền
-      ├── Tích chọn: "Tôi chịu trách nhiệm... Tôi đồng ý điều khoản"
-          │
-          ▼
-      [⚙️ POST /brands/{brandId}/submit]
-      Transaction: DRAFT → PENDING; commit toàn bộ vào DB
-          │
-          ▼
-    [Trang xác nhận — "Hồ sơ đang chờ duyệt"]
-    ⚙️ Gửi email thông báo đã nhận hồ sơ → tài khoản owner
-        │
-        ▼ (Phía Super Admin — UC-035)
-    [Super Admin nhận hồ sơ mới trong queue]
+    ▼
+[CTA "Đăng ký Brand"]
+    │
+    ◆ User đã có hồ sơ Brand `PENDING`?
+    ├── CÓ → Điều hướng sang trang trạng thái hồ sơ
+    └── KHÔNG
         │
         ▼
-    [Super Admin mở hồ sơ — xem thông tin + preview tài liệu]
-    (Chỉ hiển thị các bước đối tác đã hoàn thành)
+    [Form đăng ký Brand]
+      ├── Phần 1: Thông tin Brand
+      ├── Phần 2: Tài liệu minh chứng
+      └── Phần 3: Điều khoản + ô tick xác nhận
         │
-        ◆ Hồ sơ hợp lệ?
-        ├── KHÔNG →
-        │   Super Admin nhập lý do từ chối
-        │   ⚙️ PATCH /admin/brands/{brandId}/reject
-        │   Brand giữ nguyên PENDING
-        │   ⚙️ Gửi email + lý do → tài khoản owner
-        │   Đối tác bổ sung và submit lại (flow lặp từ bước chưa đúng)
-        │
-        └── CÓ →
-            ⚙️ PATCH /admin/brands/{brandId}/approve
-            ⚙️ Brand → ACTIVE
-            ⚙️ INSERT user_role_scopes: owner_id + BRAND_ADMIN + brand_id
-            ⚙️ Ghi audit log
-            ⚙️ Gửi email chúc mừng → tài khoản owner
-                │
-                ▼
-            [Đối tác đăng nhập lại với tài khoản cũ]
-            Token mới chứa scope BRAND_ADMIN
-            Được điều hướng đến Brand Dashboard
-            Rạp chính hiển thị — Sẵn sàng cấu hình và bán vé
+        ◆ Dữ liệu hợp lệ và đã tick điều khoản?
+        ├── KHÔNG → Hiển thị lỗi inline, giữ user ở form
+        └── CÓ
+            │
+            ▼
+        [⚙️ POST /brands/registrations]
+        Tạo hồ sơ Brand với `status = PENDING`
+            │
+            ▼
+        [Trang trạng thái hồ sơ]
+        "Hồ sơ đăng ký Brand đang chờ duyệt"
+            │
+            ▼ (Phía Super Admin — UC-035)
+        [Queue duyệt Brand]
+            │
+            ▼
+        [Super Admin mở hồ sơ]
+        Xem: thông tin Brand + tài liệu minh chứng + xác nhận điều khoản
+            │
+            ◆ Hồ sơ hợp lệ?
+            ├── KHÔNG →
+            │   [Nhập lý do từ chối]
+            │   [⚙️ PATCH /admin/brands/{brandId}/reject]
+            │   Hồ sơ chuyển `REJECTED`
+            │   User nhận phản hồi để chuẩn bị gửi lại
+            │
+            └── CÓ →
+                [⚙️ PATCH /admin/brands/{brandId}/approve]
+                [⚙️ Brand → ACTIVE]
+                [⚙️ User nộp hồ sơ được gán role `BRAND_ADMIN`]
+                [⚙️ Ghi audit log]
+                    │
+                    ▼
+                [User đăng nhập lại]
+                Cùng tài khoản cũ, có thêm quyền Brand Admin
+                Vào được Brand Dashboard:
+                quản lý tài khoản rạp, doanh thu tổng, pull phim, xem chi tiết cụm rạp
 ```
 
 ---
@@ -373,6 +329,6 @@
 |---|---|---|---|
 | Flow 1 | Guest | Tìm phim muốn xem | Vé QR gửi email |
 | Flow 2 | Member | Tìm phim + có voucher | Vé QR + điểm được cộng |
-| Flow 3 | Đối tác (P-06) + Super Admin | Muốn gia nhập nền tảng | Brand ACTIVE + tài khoản được nâng scope BRAND_ADMIN |
+| Flow 3 | User đã đăng nhập + Super Admin | Muốn đăng ký Brand trên nền tảng | Brand ACTIVE + tài khoản được nâng scope BRAND_ADMIN |
 | Flow 4 | Admin/Brand/Cinema | Phim mới ra rạp | Suất chiếu online |
 | Flow 5 | Member | Có đủ điểm tích lũy | Voucher trong wallet |

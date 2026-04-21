@@ -223,14 +223,14 @@
 
 ---
 
-## Flow D: Brand Self-Service Onboarding & Review (UC-020 + UC-035)
+## Flow D: Brand Registration & Review (UC-020 + UC-035)
 
-### D.1 Đối tác điền form đa bước
+### D.1 User gửi form đăng ký Brand
 
 ```
 [Browser — Đối tác (P-06), đã đăng nhập]
 
-──── Bước 2: Thông tin Brand ────────────────────────────────
+──── Bước 1: Thông tin Brand ────────────────────────────────
 
     │ (1) GET /api/v1/brands/check-name?name={name}   (onBlur)
     ▼
@@ -254,9 +254,9 @@
 [PostgreSQL]
     │ (6) Response: {brandId, status: DRAFT}
     ▼
-[Browser] ──► Chuyển Bước 3; lưu brandId vào state
+[Browser] ──► Chuyển Bước 2; lưu brandId vào state
 
-──── Bước 3: Giấy tờ pháp lý Brand (3 loại bắt buộc) ────────────────────────────────
+──── Bước 2: Giấy tờ pháp lý Brand (3 loại bắt buộc) ────────────────────────────────
 
     │ (7) POST /api/v1/brands/{brandId}/documents
     │     multipart/form-data: [{file, document_type, note}] × 3
@@ -276,47 +276,9 @@
     │
     │ (11) Response: {documentIds[]}
     ▼
-[Browser] ──► Chuyển Bước 4
+[Browser] ──► Chuyển Bước 3
 
-──── Bước 4: Thông tin Rạp chính ────────────────────────────────────────
-
-    │ (12) POST /api/v1/brands/{brandId}/cinemas
-    │      Body: {name, address, province, lat, long, ...}
-    ▼
-[API Server]
-    │
-    │ (13) INSERT cinemas (brand_id, name, address, ..., is_primary=true, status=DRAFT)
-    ▼
-[PostgreSQL]
-    │ (14) Response: {cinemaId}
-    ▼
-[Browser] ──► Chuyển Bước 5
-
-──── Bước 5: Giấy tờ pháp lý Rạp chính (5 loại, 2 tùy chọn) ────────────────────────────────
-
-    │ (15) POST /api/v1/cinemas/{cinemaId}/documents
-    │      multipart/form-data: [{file, document_type, note}] × 5
-    │      document_type ∈ {BRANCH_BUSINESS_CERTIFICATE, FIRE_SAFETY_CERTIFICATE, FOOD_SAFETY_LICENSE,
-    │                        PREMISES_LEASE_CONTRACT, CINEMA_LOCATION_LICENSE}
-    │      FOOD_SAFETY_LICENSE, CINEMA_LOCATION_LICENSE: file optional; record vẫn INSERT với document_number=NULL
-    ▼
-[API Server]
-    │
-    loop Mỗi file có nội dung
-        │ (16) Upload file lên Cloudinary SDK
-        ▼
-    [Cloudinary]
-        │ (17) Trả về secure_url
-        ▼
-    [API Server]
-        │ (18) INSERT cinema_documents (cinema_id, document_type, note, file_url, status=DRAFT)
-    end
-    │
-    │ (19) Response: {documentIds[]}
-    ▼
-[Browser] ──► Chuyển Bước 6
-
-──── Bước 6: Submit ────────────────────────────────────────────
+──── Bước 3: Submit ────────────────────────────────────────────
 
     │ (20) POST /api/v1/brands/{brandId}/submit
     ▼

@@ -56,6 +56,9 @@ public class CinemaDocument {
     @Builder.Default
     private VerificationStatus verificationStatus = VerificationStatus.PENDING;
 
+    @Column(name = "conditions_note", columnDefinition = "TEXT")
+    private String conditionsNote;
+
     @Column(name = "document_note", columnDefinition = "TEXT")
     private String documentNote;
 
@@ -65,6 +68,10 @@ public class CinemaDocument {
 
     @Column(name = "verified_at")
     private OffsetDateTime verifiedAt;
+
+    @Column(name = "submission_version", nullable = false)
+    @Builder.Default
+    private int submissionVersion = 1;
 
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)

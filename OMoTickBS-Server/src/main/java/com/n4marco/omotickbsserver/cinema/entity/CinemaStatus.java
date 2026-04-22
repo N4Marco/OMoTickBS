@@ -4,7 +4,5 @@ public enum CinemaStatus {
     DRAFT,
     PENDING,
     ACTIVE,
-    MAINTENANCE,
-    SUSPENDED,
     CLOSED
 }

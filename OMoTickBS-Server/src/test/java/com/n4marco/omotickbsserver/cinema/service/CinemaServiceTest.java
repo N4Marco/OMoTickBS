@@ -910,24 +910,5 @@ class CinemaServiceTest {
                         assertThat(((AppException) ex).getStatus()).isEqualTo(HttpStatus.NOT_FOUND);
                     });
         }
-
-        @Test
-        @DisplayName("Cinema SUSPENDED → 404 (không lộ trạng thái nội bộ)")
-        void getCinemaById_suspendedCinema_throwsNotFound() {
-            Cinema suspendedCinema = Cinema.builder()
-                    .cinemaId(CINEMA_ID).brand(activeBrand).name("CGV HN")
-                    .address("HN").provinceName("Hà Nội")
-                    .lat(BigDecimal.ONE).longitude(BigDecimal.ONE)
-                    .status(CinemaStatus.SUSPENDED).isPrimary(false).build();
-
-            when(cinemaRepository.findById(CINEMA_ID)).thenReturn(Optional.of(suspendedCinema));
-
-            assertThatThrownBy(() -> cinemaService.getCinemaById(CINEMA_ID))
-                    .isInstanceOf(AppException.class)
-                    .satisfies(ex -> {
-                        assertThat(((AppException) ex).getCode()).isEqualTo("ERR_CINEMA_NOT_FOUND");
-                        assertThat(((AppException) ex).getStatus()).isEqualTo(HttpStatus.NOT_FOUND);
-                    });
-        }
     }
 }

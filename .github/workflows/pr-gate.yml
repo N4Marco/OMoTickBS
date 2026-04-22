@@ -15,6 +15,32 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # ─── Detect Changes: Nhận diện thư mục có thay đổi ───────────────────────
+  detect-changes:
+    name: Detect Changed Paths
+    runs-on: ubuntu-latest
+    outputs:
+      docs: ${{ steps.filter.outputs.docs }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+      backend: ${{ steps.filter.outputs.backend }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Filter Paths
+        uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            backend:
+              - 'OMoTickBS-Server/**'
+              - '.github/workflows/**'
+            frontend:
+              - 'OMoTickBS-Client/**'
+              - '.github/workflows/**'
+            docs:
+              - 'docs/**'
+              - '*.md'
+
   # ─── Validation: Kiểm tra Env/Secrets trước khi chạy ──────────────────────
   check-env:
     name: Validate Environment Variables

@@ -167,12 +167,12 @@ Thanh Hòa chịu trách nhiệm toàn bộ vận hành rạp Galaxy Quang Trung
 **Tên đại diện:** Hoàng Kiên, 38 tuổi, CEO chuỗi rạp địa phương tỉnh Bình Dương
 
 **Mô tả:**
-Hoàng Kiên sở hữu 3 rạp chiếu phim ở Bình Dương và muốn đưa hệ thống bán vé lên online thay vì bán tại quầy. Anh tìm hiểu về OMoTickBS qua giới thiệu, vào website, tự đăng ký tài khoản và điền form đăng ký đối tác. Anh không có đội kỹ thuật hỗ trợ nên cần hướng dẫn rõ ràng từng bước. Sau khi được phê duyệt, anh trở thành Brand Admin và tiếp tục mở thêm chi nhánh.
+Hoàng Kiên sở hữu 3 rạp chiếu phim ở Bình Dương và muốn đưa hệ thống bán vé lên online thay vì bán tại quầy. Anh tìm hiểu về OMoTickBS qua giới thiệu, vào website, tự đăng ký tài khoản và gửi hồ sơ `Đăng ký Brand` bằng một form duy nhất sau khi đăng nhập. Anh không có đội kỹ thuật hỗ trợ nên cần luồng đơn giản, dễ hiểu. Sau khi được phê duyệt, anh trở thành Brand Admin và tiếp tục mở thêm chi nhánh.
 
 **Mục tiêu chính:**
-- Đăng ký thương hiệu và rạp chính trên OMoTickBS mà không cần qua đại diện bán hàng
-- Biết chính xác mình đang ở bước nào và cần chuẩn bị gì
-- Không mất công làm lại từ đầu nếu bị gián đoạn giữa chừng
+- Đăng ký thương hiệu trên OMoTickBS mà không cần qua đại diện bán hàng
+- Biết chính xác hồ sơ của mình đang chờ duyệt hay cần bổ sung gì
+- Gửi hồ sơ nhanh trong một lần thao tác
 - Nhận phản hồi rõ ràng từ Super Admin nếu hồ sơ bị từ chối
 
 **Điểm đau (Pain Points):**
@@ -183,11 +183,11 @@ Hoàng Kiên sở hữu 3 rạp chiếu phim ở Bình Dương và muốn đưa 
 **Hành vi kỹ thuật:**
 - Dùng Desktop, thường làm ngoài giờ hành chính
 - Kỹ năng kỹ thuật trung bình: dùng email, upload file được
-- Có thể thoát giữa chừng và quay lại sau vài ngày
+- Chủ yếu thao tác gọn trong một lần gửi hồ sơ
 
 **Kỳ vọng hệ thống:**
-- Form chia bước rõ ràng, lưu tự động sau mỗi bước
-- Hướng dẫn chi tiết cho từng loại giấy tờ (mô tả, ví dụ, định dạng chấp nhận)
+- Một form ngắn gọn, dễ hiểu, gom đủ 3 phần: thông tin brand, tài liệu minh chứng, điều khoản
+- Hướng dẫn rõ tài liệu nào là bắt buộc và chấp nhận định dạng nào
 - Trạng thái hồ sơ minh bạch: đang duyệt / cần bổ sung / đã duyệt
 - Sau khi duyệt, tài khoản hiện tại tự động được nâng quyền (không cần tạo mới)
 
@@ -195,13 +195,49 @@ Hoàng Kiên sở hữu 3 rạp chiếu phim ở Bình Dương và muốn đưa 
 
 ---
 
+---
+
+## P-07: Nhân viên bán vé (Ticket Staff)
+
+**Tên đại diện:** Mỹ Linh, 22 tuổi, nhân viên soát vé tại Galaxy Quang Trung
+
+**Mô tả:**
+Mỹ Linh làm việc tại quầy soát vé của rạp. Mỗi ngày cô xử lý hàng chục lượt khách check-in vé điện tử — quét QR Code, tra cứu booking ID khi khách không có QR, và in vé vật lý. Cô không có quyền chỉnh sửa lịch chiếu, xem báo cáo doanh thu, hay tạo tài khoản cho khách.
+
+**Mục tiêu chính:**
+- Xác nhận check-in nhanh, không gây hàng dài vào giờ cao điểm
+- Tra cứu booking theo ID khi khách không có QR Code
+- In lại vé vật lý khi máy in gặp sự cố mà không đổi trạng thái vé
+- Nhận diện rõ ràng các trường hợp lỗi: vé đã dùng, sai rạp, suất đã qua
+
+**Điểm đau (Pain Points):**
+- Xử lý lượng khách lớn trước suất chiếu — mỗi giây đều quan trọng
+- Khách hay quên email chứa vé, cần tra cứu thủ công
+- Máy in nhiệt đôi khi hết giấy hoặc kẹt giấy; cần in lại mà không làm rối trạng thái booking
+
+**Hành vi kỹ thuật:**
+- Dùng màn hình cảm ứng hoặc máy tính tại quầy (không dùng điện thoại cá nhân)
+- Chỉ dùng Staff App / Web — không có quyền vào Brand Dashboard hay Cinema Dashboard
+- Cần giao diện tối giản, chữ lớn, phản hồi nhanh
+
+**Kỳ vọng hệ thống:**
+- Quét QR → hiển thị kết quả check-in trong vòng < 1 giây
+- Màn hình kết quả phân biệt màu rõ ràng: xanh = hợp lệ, đỏ = lỗi kèm lý do cụ thể
+- Nút "In lại" chỉ gửi lại lệnh in, không thay đổi `CHECKED_IN`
+- Cảnh báo ngăn chặn gian lận: hiển thị tên nhân viên + giờ check-in nếu vé đã được dùng trước đó
+
+**Quyền hệ thống:** `TICKET_STAFF` — phạm vi 1 Cinema cụ thể được gán (UC-029); được tạo và quản lý bởi Brand Admin hoặc Cinema Manager tùy `allow_staff_creation` config (UC-028)
+
+---
+
 ## Tóm tắt Persona Map
 
-| Persona | Loại tài khoản | Quyền hệ thống | Primary Surface |
-|---|---|---|---|
-| P-01 Guest | Không có tài khoản | Không có | Customer Web |
-| P-02 Member | Tài khoản người dùng | — | Customer Web |
-| P-03 Cinema Manager | Staff account | `CINEMA_MANAGER` (1 cinema) | Cinema Dashboard |
-| P-04 Brand Admin | Staff account | `BRAND_ADMIN` (1 brand) | Brand Dashboard |
-| P-05 Super Admin | Platform account | `SUPER_ADMIN` (global) | Admin Dashboard |
-| P-06 New Partner | Tài khoản cơ bản (P-02) | — → `BRAND_ADMIN` sau khi duyệt | Customer Web → Brand Dashboard |
+| Persona | Loại tài khoản | Quyền hệ thống | Primary Surface | UC chính |
+|---|---|---|---|---|
+| P-01 Guest | Không có tài khoản | Không có | Customer Web | UC-001→006 |
+| P-02 Member | Tài khoản người dùng | — | Customer Web | UC-001→008 |
+| P-03 Cinema Manager | Staff account | `CINEMA_MANAGER` (1 cinema) | Cinema Dashboard | UC-011, 013, 014, 015 |
+| P-04 Brand Admin | Staff account | `BRAND_ADMIN` (1 brand) | Brand Dashboard | UC-021→029 |
+| P-05 Super Admin | Platform account | `SUPER_ADMIN` (global) | Admin Dashboard | UC-031→036 |
+| P-06 New Partner | Tài khoản cơ bản (P-02) | — → `BRAND_ADMIN` sau khi duyệt | Customer Web → Brand Dashboard | UC-020, 035 |
+| P-07 Ticket Staff | Staff account | `TICKET_STAFF` (1 cinema) | Staff App / Web | UC-016, 029 |

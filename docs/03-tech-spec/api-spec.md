@@ -8,7 +8,7 @@
 > { "success": false, "error": { "code": "ERR_CODE", "message": "..." } }
 > ```
 > Authentication: `Authorization: Bearer <JWT>` (trừ các endpoint public)  
-> RBAC: `[PUBLIC]` = không cần auth, `[MEMBER]` = user đăng nhập, `[CINEMA]` = CINEMA_MANAGER, `[BRAND]` = BRAND_ADMIN, `[ADMIN]` = SUPER_ADMIN
+> RBAC: `[PUBLIC]` = không cần auth, `[MEMBER]` = user đăng nhập, `[CINEMA]` = CINEMA_MANAGER, `[BRAND]` = BRAND_ADMIN, `[ADMIN]` = SUPER_ADMIN, `[STAFF]` = TICKET_STAFF (scoped to 1 Cinema)
 
 > **Token Strategy — Refresh Token Cookie Only:**  
 > `accessToken` trả về trong response body (thời hạn ngắn: 15 phút).  
@@ -30,6 +30,8 @@
 | POST | `/auth/forgot-password` | PUBLIC | Gửi email quên mật khẩu | `{email}` | `{message}` |
 | POST | `/auth/reset-password` | PUBLIC | Đặt lại mật khẩu | `{token, newPassword}` | `{message}` |
 | GET | `/auth/verify-email` | PUBLIC | Xác minh email sau đăng ký | `?token=...` | Redirect |
+| POST | `/auth/guest-otp` | PUBLIC | Gửi OTP vào email để tra cứu lịch sử vé khách vãng lai | `{email}` | `{message, expiresIn: 300}` |
+| POST | `/auth/guest-otp/verify` | PUBLIC | Xác minh OTP, trả về guest session token (15 phút) | `{email, otp}` | `{guestToken}` |
 
 ---
 
@@ -48,15 +50,12 @@
 
 ## 3. Brands (`/brands`)
 
-### 3.1 Self-Service Onboarding (UC-020)
+### 3.1 Brand Registration (UC-020)
 
 | Method | Path | Auth | Mô tả | Request Body | Response |
 |---|---|---|---|---|---|
-| GET | `/brands/check-name` | MEMBER | Kiểm tra tên brand trùng. Gọi `onBlur` input tên. | `?name={name}` | `{exists: bool}` |
-| POST | `/brands/draft` | MEMBER | Lưu thông tin cơ bản (Step 2). Token JWT xác định `owner_id`. | `{name, logoUrl, description}` | `{brandId, status: DRAFT}` |
-| POST | `/brands/{brandId}/documents` | MEMBER | Tải lên giấy tờ pháp lý (Step 3). `@RequestPart` xử lý song song file và JSON. | `multipart/form-data: [{file, document_type, note}]` | `{documentIds[]}` |
-| POST | `/brands/{brandId}/cinemas` | MEMBER | Lưu rạp chính (Step 4). Tự động gán `is_primary = true`. | `{name, address, province, lat, long, ...}` | `{cinemaId}` |
-| POST | `/brands/{brandId}/submit` | MEMBER | Transaction: `DRAFT` → `PENDING`, commit toàn bộ (Step 5). | — | `{brandId, status: PENDING}` |
+| POST | `/brands/registrations` | MEMBER | Tạo hồ sơ đăng ký Brand từ một form duy nhất. `owner_id` lấy từ JWT hiện tại. | `{brandInfo, attachments[], acceptedTerms: true}` | `{brandId, status: PENDING, submittedAt}` |
+| GET | `/brands/registrations/me` | MEMBER | Xem hồ sơ brand gần nhất của user hiện tại. | — | `{brandId, status, submittedAt, reviewReason?}` |
 
 ### 3.2 Brand Management
 
@@ -64,6 +63,7 @@
 |---|---|---|---|---|---|
 | GET | `/brands/{brandId}` | BRAND | Thông tin brand của mình | — | `{brand}` |
 | PATCH | `/brands/{brandId}` | BRAND | Cập nhật thông tin brand | `{name?, logoUrl?, description?}` | `{brand}` |
+| GET | `/brands/{brandId}/dashboard` | BRAND | Số liệu tổng quan của brand trong MVP | `?from&to` | `{totalRevenue, cinemasCount, activeMoviesCount, cinemas[]}` |
 | GET | `/brands/{brandId}/cinemas` | BRAND | Danh sách cinema thuộc brand | `?status` | `{cinemas[]}` |
 | GET | `/brands/{brandId}/movies` | BRAND | Danh mục phim đã pull | `?page&size` | `{movies[], total}` |
 | POST | `/brands/{brandId}/movies/{movieId}/pull` | BRAND | Pull phim về danh mục brand | — | `{brandMovieId}` |
@@ -76,9 +76,9 @@
 | Method | Path | Auth | Mô tả | Request Body | Response |
 |---|---|---|---|---|---|
 | GET | `/admin/brands` | ADMIN | Danh sách brand theo trạng thái | `?status&page` | `{brands[], total}` |
-| GET | `/admin/brands/{brandId}` | ADMIN | Chi tiết hồ sơ brand + tài liệu KYB | — | `{brand, documents[], cinema}` |
+| GET | `/admin/brands/{brandId}` | ADMIN | Chi tiết hồ sơ brand cần review | — | `{brand, brandInfo, attachments[], acceptedTerms, owner}` |
 | PATCH | `/admin/brands/{brandId}/approve` | ADMIN | Duyệt brand → `ACTIVE`; gán scope `BRAND_ADMIN` cho `owner_id`. | — | `{brand, message}` |
-| PATCH | `/admin/brands/{brandId}/reject` | ADMIN | Từ chối brand, giữ `PENDING`. | `{reason}` | `{message}` |
+| PATCH | `/admin/brands/{brandId}/reject` | ADMIN | Từ chối brand. | `{reason}` | `{message}` |
 
 ---
 
@@ -97,8 +97,9 @@
 |---|---|---|---|---|---|
 | GET | `/admin/kyb` | ADMIN | Queue hồ sơ KYB pending | `?status&page` | `{submissions[], total}` |
 | GET | `/admin/kyb/{documentId}` | ADMIN | Chi tiết hồ sơ + media URLs | — | `{document, mediaUrls[]}` |
-| PATCH | `/admin/kyb/{documentId}/approve` | ADMIN | Duyệt hồ sơ | — | `{message, cinemaStatus: ACTIVE}` |
+| PATCH | `/admin/kyb/{documentId}/approve` | ADMIN | Duyệt hồ sơ toàn phần → Cinema ACTIVE | — | `{message, cinemaStatus: ACTIVE}` |
 | PATCH | `/admin/kyb/{documentId}/reject` | ADMIN | Từ chối hồ sơ | `{reason}` | `{message}` |
+| PATCH | `/admin/kyb/{cinemaId}/conditional-approve` | ADMIN | Duyệt từng phần — Cinema vào INFRA_READY, có thể cấu hình hạ tầng nhưng chưa bán vé | `{conditionsNote}` | `{message, cinemaStatus: INFRA_READY}` |
 | GET | `/brands/{brandId}/kyb` | BRAND | Xem trạng thái KYB của các cinema | — | `{submissions[]}` |
 
 ---
@@ -161,13 +162,17 @@
 
 | Method | Path | Auth | Mô tả | Request Body | Response |
 |---|---|---|---|---|---|
-| POST | `/bookings/hold` | PUBLIC | Giữ chỗ (tạo seat hold) | `{screeningId, seatIds[]}` | `{bookingId, expiresAt, totalAmount}` |
+| POST | `/bookings/hold` | PUBLIC | Giữ chỗ (tạo seat hold). Validate quy tắc chặn ghế đơn lẻ — trả 422 `ERR_SEAT_RULE_VIOLATION` nếu vi phạm. | `{screeningId, seatIds[]}` | `{bookingId, expiresAt, totalAmount}` |
 | POST | `/bookings/{bookingId}/guest-info` | PUBLIC | Điền thông tin khách vãng lai | `{guestName, guestEmail, guestPhone}` | `{booking}` |
 | POST | `/bookings/{bookingId}/apply-voucher` | MEMBER | Áp dụng voucher | `{voucherId}` | `{finalAmount, discountAmount}` |
 | DELETE | `/bookings/{bookingId}/voucher` | MEMBER | Hủy áp dụng voucher | — | `{finalAmount}` |
 | GET | `/bookings/{bookingId}` | PUBLIC | Xem thông tin booking (by bookingId + email/token) | — | `{booking, items[]}` |
 | GET | `/users/me/bookings` | MEMBER | Lịch sử đặt vé của member | `?page&size&status` | `{bookings[], total}` |
+| GET | `/bookings/guest-history` | PUBLIC (guestToken) | Lịch sử đặt vé của guest — truyền `guestToken` trong header | `Authorization: Bearer <guestToken>` | `{bookings[]}` |
 | POST | `/bookings/{bookingId}/resend-ticket` | PUBLIC | Gửi lại email vé | `{email}` | `{message}` |
+| GET | `/bookings/check-in/lookup` | STAFF | Tra cứu vé trước khi check-in (by QR hoặc bookingId) | `?qr=...` hoặc `?bookingId=...` | `{booking, guestName, seatLabels[], status}` |
+| POST | `/bookings/{bookingId}/check-in` | STAFF | Check-in vé tại rạp — `staffId` lấy từ JWT. Trả 409 nếu đã check-in. | `—` | `{checkInSuccess: true, printStatus: "OK"\|"ERROR", printMessage?}` |
+| POST | `/bookings/{bookingId}/reprint` | STAFF | Gửi lại lệnh in vé — không thay đổi trạng thái booking | `—` | `{printStatus, printMessage?}` |
 
 ---
 
@@ -199,13 +204,28 @@
 | Method | Path | Auth | Mô tả | Request Body | Response |
 |---|---|---|---|---|---|
 | GET | `/cinemas/{cinemaId}/events` | PUBLIC | Sự kiện đang active của rạp | — | `{events[]}` |
-| POST | `/cinemas/{cinemaId}/events` | CINEMA | Tạo sự kiện mới | `{name, description, discountType, discountValue, validFrom, validUntil, appliesToSeatTypeId?}` | `{event}` |
-| PATCH | `/cinemas/{cinemaId}/events/{eventId}` | CINEMA | Cập nhật sự kiện | partial body | `{event}` |
+| POST | `/cinemas/{cinemaId}/events` | CINEMA | Tạo sự kiện / khuyến mãi đề xuất. Nếu `auto_approve_promotion = false` → status = PENDING, chờ Brand Admin duyệt. | `{name, description, proposalReason?, discountType, discountValue, validFrom, validUntil, appliesToSeatTypeId?}` | `{event, status}` |
+| PATCH | `/cinemas/{cinemaId}/events/{eventId}` | CINEMA | Cập nhật sự kiện (chỉ khi PENDING/DRAFT) | partial body | `{event}` |
 | DELETE | `/cinemas/{cinemaId}/events/{eventId}` | CINEMA | Vô hiệu hóa sự kiện | — | `{message}` |
+| POST | `/brands/{brandId}/events` | BRAND | Tạo sự kiện cấp Brand (áp dụng toàn chuỗi) — auto APPROVED | `{name, discountType, discountValue, validFrom, validUntil, appliesToSeatTypeId?}` | `{event, status: APPROVED}` |
+| PATCH | `/brands/{brandId}/events/{eventId}/approve` | BRAND | Duyệt đề xuất khuyến mãi từ Cinema Manager | `—` | `{event, status: APPROVED}` |
+| PATCH | `/brands/{brandId}/events/{eventId}/reject` | BRAND | Từ chối đề xuất khuyến mãi | `{reason}` | `{event, status: REJECTED}` |
+| GET | `/brands/{brandId}/events` | BRAND | Danh sách sự kiện của brand theo trạng thái | `?status&cinemaId&page` | `{events[], total}` |
 
 ---
 
-## 12. Notifications (`/notifications`)
+## 12. Brand Config (`/brands/{brandId}/config`)
+
+> Brand Admin cấu hình 13 tham số vận hành của toàn chuỗi (UC-028). Thay đổi có hiệu lực từ ngày hôm sau (`effective_from = CURRENT_DATE + 1`). Giá trị được cache Redis và invalidate khi có PUT.
+
+| Method | Path | Auth | Mô tả | Request Body | Response |
+|---|---|---|---|---|---|
+| GET | `/brands/{brandId}/config` | BRAND | Lấy cấu hình hiện tại (merge defaults nếu chưa có bản ghi) | — | `{config: {seatHoldTtlSeconds, maxSeatsPerOrder, blockSingleSeatAtEdge, blockSingleSeatInMiddle, ignoreBlockWhenOccupancyLessThan, ignoreRuleBeforeShowtimeMinutes, seatTypeRowExempt[], cleaningBufferTimeMinutes, allowCinemaPromotion, autoApprovePromotion, allowManagerCreateStaff, effectiveFrom, updatedAt}}` |
+| PUT | `/brands/{brandId}/config` | BRAND | Cập nhật một phần hoặc toàn bộ cấu hình | partial config body | `{config, effectiveFrom}` |
+
+---
+
+## 13. Notifications (`/notifications`)
 
 | Method | Path | Auth | Mô tả | Request Body | Response |
 |---|---|---|---|---|---|
@@ -213,12 +233,14 @@
 
 ---
 
-## 13. Admin Dashboard (`/admin`)
+## 14. Admin Dashboard (`/admin`)
 
 | Method | Path | Auth | Mô tả | Request Body | Response |
 |---|---|---|---|---|---|
 | GET | `/admin/dashboard` | ADMIN | KPIs tổng hợp nền tảng | `?from&to` | `{totalBookings, totalRevenue, activeCinemas, pendingKYB}` |
 | GET | `/admin/audit-logs` | ADMIN | Xem audit log | `?entityType&entityId&from&to&page` | `{logs[], total}` |
+| GET | `/admin/audit-alerts` | ADMIN | Xem webhook race condition alerts chưa resolve | `?resolved=false&page` | `{alerts[], total}` |
+| PATCH | `/admin/audit-alerts/{alertId}/resolve` | ADMIN | Đánh dấu alert đã xử lý | `{note?}` | `{alert}` |
 
 ---
 
@@ -238,3 +260,9 @@
 | `ERR_ROOM_CONFLICT` | 409 | Phòng chiếu bị trùng lịch |
 | `ERR_CINEMA_NOT_ACTIVE` | 403 | Cinema chưa được kích hoạt (KYB chưa duyệt) |
 | `ERR_MOVIE_NOT_ASSIGNED` | 403 | Phim chưa được phân bổ cho cinema này |
+| `ERR_SEAT_RULE_VIOLATION` | 422 | Vi phạm quy tắc chừa ghế đơn lẻ — body có `violatingSeatIds[]` và `ruleViolated` |
+| `ERR_ALREADY_CHECKED_IN` | 409 | Vé đã được check-in — body có `checkedInAt`, `checkedInBy` |
+| `ERR_WRONG_CINEMA` | 403 | Ticket Staff đang check-in vé thuộc rạp khác ngoài scope |
+| `ERR_SHOWTIME_ENDED` | 422 | Suất chiếu đã kết thúc, không thể check-in |
+| `ERR_GUEST_ACCESS_EXPIRED` | 401 | Guest Access Token hết hạn — client cần khởi tạo OTP flow |
+| `ERR_CINEMA_NOT_VERIFIED` | 403 | Cinema đang ở INFRA_READY — chưa đủ điều kiện mở bán vé |

@@ -1,6 +1,6 @@
 # Data Flow Diagrams — OMoTickBS
 
-> Mô tả luồng dữ liệu qua các thành phần hệ thống cho 4 critical flows. Ký hiệu: `[Component]` = thành phần xử lý, `(Data)` = dữ liệu, `→` = hướng đi.
+> Mô tả luồng dữ liệu qua các thành phần hệ thống cho 5 critical flows. Ký hiệu: `[Component]` = thành phần xử lý, `(Data)` = dữ liệu, `→` = hướng đi.
 
 ---
 
@@ -40,8 +40,17 @@
     ▼
 [API Server — BookingController]
     │
-    │ (8) Validate: screening tồn tại, chưa bắt đầu
-    │               seatIds ≤ 8, thuộc screening
+    │ (8) Validate:
+    │     ├── screening tồn tại, chưa bắt đầu, thuộc cinema đang ACTIVE
+    │     ├── seatIds.length ≤ MAX_SEATS_PER_ORDER (brand config, mặc định 8)
+    │     ├── Tất cả seatId thuộc screening
+    │     └── Quy tắc ghế (brand config):
+    │           BLOCK_SINGLE_SEAT_IN_MIDDLE: không cho chừa 1 ghế giữa 2 nhóm
+    │           BLOCK_SINGLE_SEAT_AT_EDGE: không cho chừa 1 ghế ở rìa hàng
+    │           Bỏ qua nếu IGNORE_BLOCK_WHEN_OCCUPANCY_LESS_THAN thỏa mãn
+    │           Bỏ qua nếu IGNORE_RULE_BEFORE_SHOWTIME thỏa mãn
+    │           Bỏ qua ghế thuộc loại trong SEAT_TYPE_ROW_EXEMPT
+    │           → Vi phạm: HTTP 422 {violatingSeatIds: [...], message}
     ▼
 [Redis — SETNX "seat:hold:{screeningId}:{seatId}" userId]
     │
@@ -49,11 +58,12 @@
     │     └── Nếu key đã tồn tại → seat bị hold bởi người khác
     │         → HTTP 409 Conflict
     │
-    │ (10) Tất cả ghế SETNX thành công → SET EX 900 (15 phút)
+    │ (10) Tất cả ghế SETNX thành công
+    │      → SET EX {SEAT_HOLD_TTL} (brand config, mặc định 900s = 15 phút)
     ▼
 [PostgreSQL]
     │
-    │ (11) INSERT booking (status=PENDING_PAYMENT, expires_at=now+15min)
+    │ (11) INSERT booking (status=PENDING_PAYMENT, expires_at=now+SEAT_HOLD_TTL)
     │      INSERT booking_items (seat_ids...)
     │
     │ (12) Response: {bookingId, expiresAt, totalAmount}
@@ -114,13 +124,24 @@
     ▼ (Async — RabbitMQ consumer)
 [BookingWorker]
     │
-    │ (13) UPDATE booking.status = CONFIRMED/PAYMENT_FAILED
-    │      UPDATE screening_seat_status (seatIds) → BOOKED
-    │      DELETE Redis keys "seat:hold:{screeningId}:{seatId}"
+    │ (13) Race condition check:
+    │      Nếu Redis seat hold key đã hết TTL nhưng booking vẫn PENDING:
+    │      → Webhook vẫn được xử lý (webhook là nguồn sự thật duy nhất)
+    │      → INSERT audit_alert_log (type=WEBHOOK_AFTER_TTL, bookingId, gatewayRef)
+    │      → Tái tạo ghế BOOKED ngay trong transaction bên dưới
+    │
+    │      UPDATE booking.status = CONFIRMED / PAYMENT_FAILED
+    │      UPDATE screening_seat_status (seatIds) → BOOKED  (nếu CONFIRMED)
+    │      DELETE Redis keys "seat:hold:{screeningId}:{seatId}" (nếu còn tồn tại)
     ▼
     │ (14) Nếu CONFIRMED:
     │      ├── INSERT loyalty_transaction (nếu là Member)
     │      ├── UPDATE voucher.status = USED (nếu có voucher áp dụng)
+    │      ├── Nếu là Guest booking:
+    │      │     Tạo Guest Access Token (JWT HS256, exp=15 phút)
+    │      │     Payload: {bookingId, email, role: "GUEST_VIEW"}
+    │      │     SET Redis "guest:access:{token}" = bookingId, TTL 900s
+    │      │     → Gắn vào ticket.send message để TicketWorker nhúng vào email
     │      └── Publish "ticket.send" message to RabbitMQ
     ▼
 [TicketWorker]
@@ -130,6 +151,8 @@
     ▼
 [Resend API]
     │ (16) Gửi email vé → địa chỉ email của booking
+    │      Nếu Guest: email chứa link `/booking/success?accessToken={token}`
+    │      Nếu Member: email chứa link đến lịch sử vé đăng nhập
     ▼
 [End] — User nhận email trong inbox
 ```
@@ -223,14 +246,14 @@
 
 ---
 
-## Flow D: Brand Self-Service Onboarding & Review (UC-020 + UC-035)
+## Flow D: Brand Registration & Review (UC-020 + UC-035)
 
-### D.1 Đối tác điền form đa bước
+### D.1 User gửi form đăng ký Brand
 
 ```
 [Browser — Đối tác (P-06), đã đăng nhập]
 
-──── Bước 2: Thông tin Brand ────────────────────────────────
+──── Bước 1: Thông tin Brand ────────────────────────────────
 
     │ (1) GET /api/v1/brands/check-name?name={name}   (onBlur)
     ▼
@@ -254,9 +277,9 @@
 [PostgreSQL]
     │ (6) Response: {brandId, status: DRAFT}
     ▼
-[Browser] ──► Chuyển Bước 3; lưu brandId vào state
+[Browser] ──► Chuyển Bước 2; lưu brandId vào state
 
-──── Bước 3: Giấy tờ pháp lý Brand (3 loại bắt buộc) ────────────────────────────────
+──── Bước 2: Giấy tờ pháp lý Brand (3 loại bắt buộc) ────────────────────────────────
 
     │ (7) POST /api/v1/brands/{brandId}/documents
     │     multipart/form-data: [{file, document_type, note}] × 3
@@ -276,47 +299,9 @@
     │
     │ (11) Response: {documentIds[]}
     ▼
-[Browser] ──► Chuyển Bước 4
+[Browser] ──► Chuyển Bước 3
 
-──── Bước 4: Thông tin Rạp chính ────────────────────────────────────────
-
-    │ (12) POST /api/v1/brands/{brandId}/cinemas
-    │      Body: {name, address, province, lat, long, ...}
-    ▼
-[API Server]
-    │
-    │ (13) INSERT cinemas (brand_id, name, address, ..., is_primary=true, status=DRAFT)
-    ▼
-[PostgreSQL]
-    │ (14) Response: {cinemaId}
-    ▼
-[Browser] ──► Chuyển Bước 5
-
-──── Bước 5: Giấy tờ pháp lý Rạp chính (5 loại, 2 tùy chọn) ────────────────────────────────
-
-    │ (15) POST /api/v1/cinemas/{cinemaId}/documents
-    │      multipart/form-data: [{file, document_type, note}] × 5
-    │      document_type ∈ {BRANCH_BUSINESS_CERTIFICATE, FIRE_SAFETY_CERTIFICATE, FOOD_SAFETY_LICENSE,
-    │                        PREMISES_LEASE_CONTRACT, CINEMA_LOCATION_LICENSE}
-    │      FOOD_SAFETY_LICENSE, CINEMA_LOCATION_LICENSE: file optional; record vẫn INSERT với document_number=NULL
-    ▼
-[API Server]
-    │
-    loop Mỗi file có nội dung
-        │ (16) Upload file lên Cloudinary SDK
-        ▼
-    [Cloudinary]
-        │ (17) Trả về secure_url
-        ▼
-    [API Server]
-        │ (18) INSERT cinema_documents (cinema_id, document_type, note, file_url, status=DRAFT)
-    end
-    │
-    │ (19) Response: {documentIds[]}
-    ▼
-[Browser] ──► Chuyển Bước 6
-
-──── Bước 6: Submit ────────────────────────────────────────────
+──── Bước 3: Submit ────────────────────────────────────────────
 
     │ (20) POST /api/v1/brands/{brandId}/submit
     ▼
@@ -367,7 +352,7 @@
     ▼
 [Super Admin] — Preview tài liệu (Cloudinary viewer)
 
-    ─── Nhánh Duyệt ────────────────────────────────────────────
+    ─── Nhánh Duyệt Toàn Phần ──────────────────────────────────
 
     │ (7A) PATCH /api/v1/admin/brands/{brandId}/approve
     ▼
@@ -414,16 +399,81 @@
 
 ---
 
+## Flow E: Check-in & In vé tại rạp (UC-016)
+
+```
+[Staff Web — Ticket Staff (P-07)]
+    │
+    │ (1) GET /api/v1/bookings/lookup?qr={qrPayload}   hoặc   ?bookingId={id}
+    │     Header: Authorization: Bearer <TICKET_STAFF JWT>
+    ▼
+[API Server — CheckInController]
+    │
+    │ (2) Validate RBAC: role = TICKET_STAFF; token scope = cinemaId khớp cinema hiện hành
+    ▼
+[PostgreSQL]
+    │ (3) SELECT booking JOIN booking_items JOIN screenings JOIN movies
+    │     WHERE booking_id = ? (hoặc decode từ QR payload)
+    │     → {bookingId, status, cinemaId, checkedInBy, movieTitle,
+    │         roomName, seatNumbers, screeningStartTime, totalAmount, customerName}
+    ▼
+[API Server]
+    │ (4) Validate:
+    │     ├── booking.cinema_id ≠ staff.cinema_scope → HTTP 403 "Vé không thuộc chi nhánh này"
+    │     ├── booking.status = CHECKED_IN
+    │     │     → HTTP 409 "Vé đã sử dụng lúc [checkedInAt] bởi NV [checkedInBy]"
+    │     └── booking.status ≠ CONFIRMED → HTTP 422 "Vé không hợp lệ (trạng thái: {status})"
+    ▼
+[Staff Web] ──► (5) Hiển thị thông tin: Tên phim, Phòng, Ghế, Giờ chiếu, Tổng tiền
+    │              Nút "Xác nhận Check-in"
+
+    │ (6) POST /api/v1/bookings/{bookingId}/check-in
+    │     Header: Authorization: Bearer <TICKET_STAFF JWT>
+    ▼
+[API Server]
+    │
+    │ (7) BEGIN TRANSACTION
+    │     UPDATE bookings SET status = 'CHECKED_IN',
+    │            checked_in_by = staffId, checked_in_at = NOW()
+    │     INSERT status_action_logs (entity_type='BOOKING', CONFIRMED→CHECKED_IN,
+    │            actor=staffId, cinema_id=staff.cinema_scope)
+    │     COMMIT TRANSACTION
+    ▼
+[PrintService]
+    │ (8) Gửi lệnh in đến máy in nhiệt (thermal printer) qua print queue
+    │     Payload: {bookingId, movieTitle, roomName, seatNumbers, screeningTime, qrCode}
+    │
+    │     Nếu máy in báo lỗi (offline / hết giấy / kẹt giấy):
+    │     → Check-in vẫn ghi nhận thành công (HTTP 200)
+    │     → Response thêm: {printStatus: "ERROR", printMessage: "Máy in không phản hồi"}
+    ▼
+[Staff Web]
+    │ (9) Nếu printStatus = ERROR:
+    │     → Hiển thị banner cảnh báo + nút "In lại"
+    │     Nút "In lại": POST /api/v1/bookings/{bookingId}/reprint
+    │     → Chỉ gửi lại lệnh in; không thay đổi trạng thái booking
+    │     → Có thể bấm nhiều lần đến khi in thành công
+    ▼
+[End] — Khách hàng nhận vé vật lý; Booking = CHECKED_IN;
+        Dữ liệu check-in hiển thị trong báo cáo UC-015
+```
+
+---
+
 ## Tóm lược Data Ownership
 
 | Domain | Primary Store | Cache (Redis) | Async (RabbitMQ) |
 |---|---|---|---|
-| Seat availability | PostgreSQL (source of truth) | 30s cache + hold keys | — |
+| Seat availability | PostgreSQL (source of truth) | 30s cache + hold keys (TTL = SEAT_HOLD_TTL) | — |
 | Booking state | PostgreSQL | Seat hold TTL keys | booking.confirm queue |
 | Payment events | PostgreSQL | — | booking.exchange |
+| Guest Access Token | Redis only (TTL 900s) | — | — |
+| Audit alert (webhook-after-TTL) | PostgreSQL (audit_alert_log) | — | — |
+| Check-in events | PostgreSQL (status_action_logs) | — | — |
 | Movie catalog | PostgreSQL | 5 min page cache | — |
 | Brand documents (KYB) | PostgreSQL + Cloudinary URLs | — | brand.notification |
 | Cinema documents (KYB) | PostgreSQL + Cloudinary URLs | — | brand.notification |
 | Brand/Cinema status | PostgreSQL | — | brand.exchange |
+| Brand config (UC-028) | PostgreSQL (brand_configs) | Active config cache (invalidate on change) | — |
 | JWT blacklist | Redis only | — | — |
 | Loyalty points | PostgreSQL | — | — |

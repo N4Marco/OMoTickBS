@@ -44,6 +44,8 @@ jobs:
   # ─── Validation: Kiểm tra Env/Secrets trước khi chạy ──────────────────────
   check-env:
     name: Validate Environment Variables
+    needs: detect-changes
+    if: ${{ needs.detect-changes.outputs.backend == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - name: Check required secrets & vars
@@ -102,6 +104,8 @@ jobs:
   # ─── Backend: Build + Test ──────────────────────────────────────────────────
   backend:
     name: Backend — Build & Test
+    needs: [detect-changes, check-env]
+    if: ${{ needs.detect-changes.outputs.backend == 'true' }}
     runs-on: ubuntu-latest
 
     services:
@@ -199,6 +203,8 @@ jobs:
   # ─── Frontend: Lint + Type Check + Build ────────────────────────────────────
   frontend:
     name: Frontend — Lint, Type Check & Build
+    needs: detect-changes
+    if: ${{ needs.detect-changes.outputs.frontend == 'true' }}
     runs-on: ubuntu-latest
 
     defaults:

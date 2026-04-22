@@ -195,13 +195,49 @@ Hoàng Kiên sở hữu 3 rạp chiếu phim ở Bình Dương và muốn đưa 
 
 ---
 
+---
+
+## P-07: Nhân viên bán vé (Ticket Staff)
+
+**Tên đại diện:** Mỹ Linh, 22 tuổi, nhân viên soát vé tại Galaxy Quang Trung
+
+**Mô tả:**
+Mỹ Linh làm việc tại quầy soát vé của rạp. Mỗi ngày cô xử lý hàng chục lượt khách check-in vé điện tử — quét QR Code, tra cứu booking ID khi khách không có QR, và in vé vật lý. Cô không có quyền chỉnh sửa lịch chiếu, xem báo cáo doanh thu, hay tạo tài khoản cho khách.
+
+**Mục tiêu chính:**
+- Xác nhận check-in nhanh, không gây hàng dài vào giờ cao điểm
+- Tra cứu booking theo ID khi khách không có QR Code
+- In lại vé vật lý khi máy in gặp sự cố mà không đổi trạng thái vé
+- Nhận diện rõ ràng các trường hợp lỗi: vé đã dùng, sai rạp, suất đã qua
+
+**Điểm đau (Pain Points):**
+- Xử lý lượng khách lớn trước suất chiếu — mỗi giây đều quan trọng
+- Khách hay quên email chứa vé, cần tra cứu thủ công
+- Máy in nhiệt đôi khi hết giấy hoặc kẹt giấy; cần in lại mà không làm rối trạng thái booking
+
+**Hành vi kỹ thuật:**
+- Dùng màn hình cảm ứng hoặc máy tính tại quầy (không dùng điện thoại cá nhân)
+- Chỉ dùng Staff App / Web — không có quyền vào Brand Dashboard hay Cinema Dashboard
+- Cần giao diện tối giản, chữ lớn, phản hồi nhanh
+
+**Kỳ vọng hệ thống:**
+- Quét QR → hiển thị kết quả check-in trong vòng < 1 giây
+- Màn hình kết quả phân biệt màu rõ ràng: xanh = hợp lệ, đỏ = lỗi kèm lý do cụ thể
+- Nút "In lại" chỉ gửi lại lệnh in, không thay đổi `CHECKED_IN`
+- Cảnh báo ngăn chặn gian lận: hiển thị tên nhân viên + giờ check-in nếu vé đã được dùng trước đó
+
+**Quyền hệ thống:** `TICKET_STAFF` — phạm vi 1 Cinema cụ thể được gán (UC-029); được tạo và quản lý bởi Brand Admin hoặc Cinema Manager tùy `allow_staff_creation` config (UC-028)
+
+---
+
 ## Tóm tắt Persona Map
 
-| Persona | Loại tài khoản | Quyền hệ thống | Primary Surface |
-|---|---|---|---|
-| P-01 Guest | Không có tài khoản | Không có | Customer Web |
-| P-02 Member | Tài khoản người dùng | — | Customer Web |
-| P-03 Cinema Manager | Staff account | `CINEMA_MANAGER` (1 cinema) | Cinema Dashboard |
-| P-04 Brand Admin | Staff account | `BRAND_ADMIN` (1 brand) | Brand Dashboard |
-| P-05 Super Admin | Platform account | `SUPER_ADMIN` (global) | Admin Dashboard |
-| P-06 New Partner | Tài khoản cơ bản (P-02) | — → `BRAND_ADMIN` sau khi duyệt | Customer Web → Brand Dashboard |
+| Persona | Loại tài khoản | Quyền hệ thống | Primary Surface | UC chính |
+|---|---|---|---|---|
+| P-01 Guest | Không có tài khoản | Không có | Customer Web | UC-001→006 |
+| P-02 Member | Tài khoản người dùng | — | Customer Web | UC-001→008 |
+| P-03 Cinema Manager | Staff account | `CINEMA_MANAGER` (1 cinema) | Cinema Dashboard | UC-011, 013, 014, 015 |
+| P-04 Brand Admin | Staff account | `BRAND_ADMIN` (1 brand) | Brand Dashboard | UC-021→029 |
+| P-05 Super Admin | Platform account | `SUPER_ADMIN` (global) | Admin Dashboard | UC-031→036 |
+| P-06 New Partner | Tài khoản cơ bản (P-02) | — → `BRAND_ADMIN` sau khi duyệt | Customer Web → Brand Dashboard | UC-020, 035 |
+| P-07 Ticket Staff | Staff account | `TICKET_STAFF` (1 cinema) | Staff App / Web | UC-016, 029 |

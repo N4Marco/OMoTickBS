@@ -35,6 +35,7 @@ Mục tiêu của OMoTickBS là thay thế quy trình bán vé phân tán, thi�
 | **Cinema Manager** | Quản lý vận hành 1 cụm rạp: phòng chiếu, ghế, lịch chiếu, sự kiện | Phạm vi 1 Cinema |
 | **Brand Admin** | Quản lý toàn bộ rạp thuộc 1 chuỗi: pull phim, mở rạp mới, report | Phạm vi 1 Brand |
 | **Super Admin** | Quản lý toàn nền tảng: duyệt KYB, push phim, config hệ thống | Toàn nền tảng |
+| **Ticket Staff** | Nhân viên tại quầy: check-in QR và in vé vật lý cho khách | Phạm vi 1 Cinema |
 
 ---
 
@@ -63,6 +64,8 @@ Chương trình tích điểm tự động theo giá trị giao dịch (1 điể
 - [ ] Chọn lịch chiếu, phòng chiếu
 - [ ] Sơ đồ ghế real-time (ghế đã đặt, đang giữ, còn trống)
 - [ ] Đặt vé không cần đăng nhập (Guest Booking) — yêu cầu email + số điện thoại
+- [ ] Tra cứu lịch sử vé (Guest) qua email + OTP một lần — không cần tài khoản
+- [ ] Gửi lại vé và QR Code về email (Guest hoặc Member)
 - [ ] Đặt vé khi đăng nhập — áp dụng voucher, điểm thành viên
 - [ ] Thanh toán qua VNPay / MoMo / ZaloPay
 - [ ] Nhận vé QR Code qua email (Resend)
@@ -73,30 +76,43 @@ Chương trình tích điểm tự động theo giá trị giao dịch (1 điể
 
 ### 5.2 Dành cho Cinema Manager
 
-- [ ] Dashboard tổng quan doanh thu rạp
+- [ ] Dashboard tổng quan doanh thu rạp (KPI: doanh thu, vé, lấp đầy, phim ăn khách; breakdown theo phim/phòng/ghế/payment)
 - [ ] Quản lý phòng chiếu (Room): tạo, cấu hình sơ đồ ghế
 - [ ] Quản lý loại ghế và bảng giá (seat types + pricing rules)
 - [ ] Lập lịch chiếu phim (Screening): chọn phim từ danh mục brand, chọn phòng, giờ chiếu
-- [ ] Tạo và quản lý sự kiện (Events) và khuyến mãi ngày lễ
+- [ ] Đề xuất sự kiện và khuyến mãi (nếu Brand Admin bật quyền) — trạng thái PENDING chờ duyệt
 - [ ] Xem danh sách đặt vé theo suất chiếu
+- [ ] Quản lý tài khoản Ticket Staff (nếu Brand Admin gán quyền)
 
 ### 5.3 Dành cho Brand Admin
 
-- [ ] Dashboard tổng quan toàn chuỗi rạp
-- [ ] Quản lý danh sách cinema thuộc chuỗi
+- [ ] Dashboard tổng quan toàn chuỗi rạp (4 tầng: Financial Health, Movie Portfolio, Cinema Ranking, Compliance)
+- [ ] Quản lý danh sách cinema thuộc chuỗi; thay đổi rạp chính (Primary Cinema)
+- [ ] Khai báo hạ tầng rạp (Onboarding Infrastructure): loại phòng, loại ghế, bảng giá cơ sở
 - [ ] Kéo (pull) phim từ catalog của nền tảng về danh mục chuỗi
-- [ ] Phân bổ phim cho các cinema trong chuỗi
-- [ ] Gửi hồ sơ mở rạp mới (KYB) và theo dõi trạng thái
-- [ ] Quản lý tài khoản Cinema Manager
+- [ ] Phân bổ phim và chỉ tiêu lịch chiếu cho các cinema trong chuỗi
+- [ ] Tạo và kiểm soát khuyến mãi toàn chuỗi; duyệt / từ chối đề xuất từ Cinema Manager
+- [ ] Gửi hồ sơ mở rạp mới (KYB) và theo dõi trạng thái (PENDING / CONDITIONALLY_APPROVED / VERIFIED / REJECTED)
+- [ ] Quản lý tài khoản Cinema Manager (tạo, gán scope, khóa, reset mật khẩu)
+- [ ] Quản lý tài khoản Ticket Staff
+- [ ] Cấu hình chính sách vận hành Brand (UC-028): seat hold TTL, số ghế tối đa, quy tắc chặn ghế, cleaning buffer, auto-approve promotion, ...
 
 ### 5.4 Dành cho Super Admin
 
 - [ ] Dashboard tổng quan toàn nền tảng
-- [ ] Duyệt hồ sơ KYB của Brand và Cinema (approve / reject)
+- [ ] Duyệt hồ sơ KYB của Brand và Cinema — hỗ trợ 3 kết quả: Duyệt toàn phần (ACTIVE), Duyệt từng phần / Infra-only (INFRA_READY), Từ chối (REJECTED + lý do)
 - [ ] Đẩy (push) thông tin phim mới lên nền tảng
 - [ ] Quản lý danh mục thể loại phim
-- [ ] Quản lý người dùng và phân quyền
-- [ ] Xem audit log toàn hệ thống
+- [ ] Quản lý người dùng và phân quyền (tìm kiếm, khóa, reset mật khẩu)
+- [ ] Xem audit log toàn hệ thống (filter theo entity type / actor / thời gian; xuất CSV)
+
+### 5.5 Dành cho Ticket Staff (Nhân viên bán vé)
+
+- [ ] Đăng nhập vào Staff Web / App với tài khoản được Brand Admin / Cinema Manager cấp
+- [ ] Quét mã QR hoặc nhập Booking ID để tra cứu thông tin vé
+- [ ] Xác nhận check-in (Booking → `CHECKED_IN`); ghi nhận staff_id + timestamp
+- [ ] Phát hiện gian lận: cảnh báo rõ khi vé đã `CHECKED_IN`; từ chối vé sai rạp
+- [ ] In vé vật lý / hóa đơn qua máy in nhiệt; nút "In lại" không thay đổi trạng thái booking
 
 ---
 
@@ -113,7 +129,7 @@ Chương trình tích điểm tự động theo giá trị giao dịch (1 điể
 ## 7. Các ràng buộc chính (Key Constraints)
 
 - **Thị trường:** Việt Nam — giao diện và nội dung tiếng Việt (V1)
-- **Pháp lý:** Yêu cầu KYB (Know Your Business) trước khi rạp được phép bán vé trực tuyến
+- **Pháp lý:** Yêu cầu KYB (Know Your Business) trước khi rạp được phép bán vé trực tuyến; hỗ trợ duyệt từng phần (INFRA_READY) để cho phép cấu hình hạ tầng trong khi chờ duyệt đầy đủ
 - **Thanh toán:** Chỉ hỗ trợ nội địa (VNPay, MoMo, ZaloPay) trong V1
 - **Hủy vé:** V1 không hỗ trợ hủy vé sau khi thanh toán thành công
-- **Offline:** Không có tích hợp POS hoặc máy bán vé tại quầy trong V1
+- **Offline:** Không tích hợp POS phần cứng tại quầy; check-in và in vé qua giao diện web (Staff Web) được hỗ trợ trong V1

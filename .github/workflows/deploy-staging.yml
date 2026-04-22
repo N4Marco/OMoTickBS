@@ -10,9 +10,36 @@ env:
   REGISTRY: ghcr.io
 
 jobs:
+  # --- JOB 0: DETECT CHANGES ---
+  detect-changes:
+    name: 🔎 Detect Changed Modules
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+      infra: ${{ steps.filter.outputs.infra }}
+    steps:
+      - name: 🛒 Checkout Code
+        uses: actions/checkout@v6
+
+      - name: 🛠️ Filter Paths
+        uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            backend:
+              - 'OMoTickBS-Server/**'
+            frontend:
+              - 'OMoTickBS-Client/**'
+            infra:
+              - 'docker-compose.prod.yml'
+              - '.github/workflows/deploy-staging.yml'
+
   # --- JOB 1: VALIDATE ---
   validate:
     name: 🔍 Validate Environment
+    needs: detect-changes
+    if: ${{ needs.detect-changes.outputs.backend == 'true' || needs.detect-changes.outputs.frontend == 'true' || needs.detect-changes.outputs.infra == 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -74,7 +101,8 @@ jobs:
   # --- JOB 2: BUILD BACKEND ---
   build-server:
     name: 📦 Build Backend
-    needs: validate
+    needs: [detect-changes, validate]
+    if: ${{ needs.detect-changes.outputs.backend == 'true' || needs.detect-changes.outputs.infra == 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -98,7 +126,8 @@ jobs:
   # --- JOB 3: BUILD FRONTEND (Chạy song song với Backend) ---
   build-client:
     name: 📦 Build Frontend
-    needs: validate
+    needs: [detect-changes, validate]
+    if: ${{ needs.detect-changes.outputs.frontend == 'true' || needs.detect-changes.outputs.infra == 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -124,7 +153,13 @@ jobs:
   # --- JOB 4: DEPLOY QUA SSH CHO STAGING VPS ---
   deploy:
     name: 🚚 Deploy to VPS
-    needs: [validate, build-server, build-client]
+    needs: [detect-changes, validate, build-server, build-client]
+    if: |
+      always() && 
+      needs.validate.result == 'success' && 
+      (needs.build-server.result == 'success' || needs.build-server.result == 'skipped') &&
+      (needs.build-client.result == 'success' || needs.build-client.result == 'skipped') &&
+      (needs.detect-changes.outputs.backend == 'true' || needs.detect-changes.outputs.frontend == 'true' || needs.detect-changes.outputs.infra == 'true')
     runs-on: ubuntu-latest
     steps:
       - name: 🛒 Checkout

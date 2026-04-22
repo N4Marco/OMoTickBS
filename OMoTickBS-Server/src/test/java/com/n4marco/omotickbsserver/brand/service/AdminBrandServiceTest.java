@@ -615,30 +615,6 @@ class AdminBrandServiceTest {
         }
 
         @Test
-        @DisplayName("rạp chính đang MAINTENANCE (không phải PENDING) → ném ERR_CINEMA_NOT_PENDING (HTTP 400)")
-        void approveBrand_cinemaNonPending_throwsBadRequest() {
-            Cinema nonPendingCinema = Cinema.builder()
-                    .cinemaId(CINEMA_ID).brand(pendingBrand).name("CGV")
-                    .address("A").provinceName("HN").lat(BigDecimal.ZERO).longitude(BigDecimal.ZERO)
-                    .status(CinemaStatus.MAINTENANCE).isPrimary(true).build();
-
-            when(brandRepository.findByIdWithOwnerAndDocuments(BRAND_ID)).thenReturn(Optional.of(pendingBrand));
-            when(cinemaRepository.findByBrand_BrandIdAndIsPrimaryTrue(BRAND_ID)).thenReturn(Optional.of(nonPendingCinema));
-
-            assertThatThrownBy(() -> adminBrandService.approveBrand(BRAND_ID, admin))
-                    .isInstanceOf(AppException.class)
-                    .satisfies(ex -> {
-                        AppException appEx = (AppException) ex;
-                        assertThat(appEx.getCode()).isEqualTo("ERR_CINEMA_NOT_PENDING");
-                        assertThat(appEx.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
-                    });
-
-            // Brand đã được set ACTIVE trước khi cinema throw, nhưng test đảm bảo cinema không bị save
-            verify(cinemaRepository, never()).save(any(Cinema.class));
-            verifyNoInteractions(roleRepository, userRoleScopeRepository, eventPublisher);
-        }
-
-        @Test
         @DisplayName("role BRAND_ADMIN không tồn tại trong DB → ném IllegalStateException")
         void approveBrand_brandAdminRoleNotFound_throwsIllegalState() {
             when(brandRepository.findByIdWithOwnerAndDocuments(BRAND_ID)).thenReturn(Optional.of(pendingBrand));

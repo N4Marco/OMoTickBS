@@ -47,6 +47,9 @@ public class Cinema {
     @Column(name = "long", nullable = false, precision = 11, scale = 8)
     private BigDecimal longitude;
 
+    @Column(name = "hotline", length = 20)
+    private String hotline;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false,
             columnDefinition = "cinema_status_enum")

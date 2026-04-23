@@ -13,6 +13,11 @@ import java.util.UUID;
 
 public interface BrandRepository extends JpaRepository<Brand, UUID> {
 
+    /**
+     * Tìm brand theo tên (không phân biệt hoa thường).
+     */
+    Optional<Brand> findByNameIgnoreCase(String name);
+
     boolean existsByNameIgnoreCase(String name);
 
     boolean existsByNameIgnoreCaseAndBrandIdNot(String name, UUID brandId);

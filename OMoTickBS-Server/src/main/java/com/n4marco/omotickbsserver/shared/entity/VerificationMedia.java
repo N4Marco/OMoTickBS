@@ -4,9 +4,7 @@ import com.n4marco.omotickbsserver.brand.entity.BrandDocument;
 import com.n4marco.omotickbsserver.cinema.entity.CinemaDocument;
 import jakarta.persistence.*;
 import lombok.*;
-import org.hibernate.annotations.CreationTimestamp;
 
-import java.time.OffsetDateTime;
 import java.util.UUID;
 
 /**
@@ -43,8 +41,4 @@ public class VerificationMedia {
     @Column(name = "file_type", nullable = false,
             columnDefinition = "media_type_enum")
     private MediaType fileType;
-
-    @CreationTimestamp
-    @Column(name = "created_at", updatable = false)
-    private OffsetDateTime createdAt;
 }

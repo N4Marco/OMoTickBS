@@ -39,8 +39,8 @@ public class StatusActionLog {
     @Column(name = "next_status", nullable = false, length = 50)
     private String nextStatus;
 
-    @Column(name = "action_reason", columnDefinition = "TEXT")
-    private String actionReason;
+    @Column(name = "action_description", columnDefinition = "TEXT")
+    private String actionDescription;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "action_by")

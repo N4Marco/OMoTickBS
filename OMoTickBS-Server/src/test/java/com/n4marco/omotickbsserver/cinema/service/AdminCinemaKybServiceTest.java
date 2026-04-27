@@ -1,6 +1,5 @@
 package com.n4marco.omotickbsserver.cinema.service;
 
-import com.n4marco.omotickbsserver.brand.dto.CinemaDocumentDto;
 import com.n4marco.omotickbsserver.brand.entity.Brand;
 import com.n4marco.omotickbsserver.brand.entity.BrandStatus;
 import com.n4marco.omotickbsserver.cinema.dto.CinemaKybApproveResponse;
@@ -554,7 +553,7 @@ class AdminCinemaKybServiceTest {
             assertThat(log.getEntityId()).isEqualTo(CINEMA_ID);
             assertThat(log.getPreviousStatus()).isEqualTo("PENDING");
             assertThat(log.getNextStatus()).isEqualTo("PENDING");
-            assertThat(log.getActionReason()).isEqualTo(REJECT_REASON);
+            assertThat(log.getActionDescription()).isEqualTo(REJECT_REASON);
             assertThat(log.getActionBy()).isEqualTo(admin);
         }
 

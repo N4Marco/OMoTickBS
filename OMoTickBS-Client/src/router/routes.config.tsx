@@ -1,12 +1,16 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom'
 import { ProtectedRoute } from './ProtectedRoute'
 import { RoleGuard } from './RoleGuard'
+import { DashboardRedirect } from './DashboardRedirect'
 import { ROUTES } from '@/constants/routes.constants'
 import MainLayout from '@/components/layout/MainLayout'
 import DashboardLayout from '@/components/layout/DashboardLayout'
 import LoginPage from '@/pages/auth/LoginPage'
 import RegisterPage from '@/pages/auth/RegisterPage'
-import DashboardPage from '@/pages/manage/DashboardPage'
+import BrandOnboardingPage from '@/pages/manage/brand-onboarding/BrandOnboardingPage'
+import HomePage from '@/pages/home/HomePage'
+import ArtistDetailPage from '@/pages/artist/ArtistDetailPage'
+import PublicCinemasPage from '@/pages/cinemas/PublicCinemasPage'
 
 // ─── Placeholder pages (replace when implemented) ─────────────────────────
 const Placeholder = ({ name }: { name: string }) => (
@@ -34,7 +38,11 @@ export const router = createBrowserRouter([
       // ─── Public ───────────────────────────────────────────────────────────
       {
         path: ROUTES.HOME,
-        element: <Placeholder name='Home' />
+        element: <HomePage />
+      },
+      {
+        path: ROUTES.ARTIST.DETAIL(),
+        element: <ArtistDetailPage />
       },
       {
         path: ROUTES.MOVIES.LIST,
@@ -44,8 +52,14 @@ export const router = createBrowserRouter([
         path: ROUTES.MOVIES.DETAIL(),
         element: <Placeholder name='Movie Detail' />
       },
-
-      // ─── Protected (requires login) ────────────────────────────────────────
+      {
+        path: ROUTES.CINEMAS.LIST,
+        element: <PublicCinemasPage />
+      },
+      {
+        path: ROUTES.MANAGE.BRAND_ONBOARDING,
+        element: <BrandOnboardingPage />
+      },
       {
         element: <ProtectedRoute />,
         children: [
@@ -66,7 +80,7 @@ export const router = createBrowserRouter([
       // ─── Fallback ─────────────────────────────────────────────────────────
       {
         path: ROUTES.FORBIDDEN,
-        element: <Placeholder name='403 — Forbidden' />
+        element: <Placeholder name='403 - Forbidden' />
       },
       {
         path: '*',
@@ -86,10 +100,30 @@ export const router = createBrowserRouter([
           // Dashboard index
           {
             path: ROUTES.MANAGE.ROOT,
-            element: <DashboardPage />
+            element: <DashboardRedirect />
           },
-
-          // Cinema Manager +
+          {
+            path: ROUTES.MANAGE.BRAND_ONBOARDING_STATUS,
+            element: <Placeholder name='Brand Onboarding Status' />
+          },
+          {
+            element: (
+              <RoleGuard
+                allowedRoles={[
+                  'TICKET_STAFF',
+                  'CINEMA_MANAGER',
+                  'BRAND_ADMIN',
+                  'SUPER_ADMIN'
+                ]}
+              />
+            ),
+            children: [
+              {
+                path: ROUTES.MANAGE.POS,
+                element: <Placeholder name='POS Ticket Sales' />
+              }
+            ]
+          },
           {
             element: (
               <RoleGuard
@@ -112,7 +146,7 @@ export const router = createBrowserRouter([
             ]
           },
 
-          // Brand Admin +
+          // Brand Admin + Super Admin
           {
             element: (
               <RoleGuard allowedRoles={['BRAND_ADMIN', 'SUPER_ADMIN']} />

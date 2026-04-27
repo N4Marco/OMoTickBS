@@ -8,8 +8,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -21,6 +23,18 @@ import java.util.UUID;
 public class PublicCinemaController {
 
     private final CinemaService cinemaService;
+
+    /** GET /api/v1/cinemas?lat={lat}&lng={lng} — Lấy danh sách rạp theo tọa độ (tìm qua mapbox province). */
+    @GetMapping
+    public ResponseEntity<ApiResponse<List<CinemaResponse>>> getCinemas(
+            @RequestParam(required = false) Double lat,
+            @RequestParam(required = false) Double lng) {
+        if (lat == null || lng == null) {
+            return ResponseEntity.ok(ApiResponse.success(List.of()));
+        }
+        List<CinemaResponse> result = cinemaService.getActiveCinemasByCoordinates(lat, lng);
+        return ResponseEntity.ok(ApiResponse.success(result));
+    }
 
     /** GET /api/v1/cinemas/{cinemaId} — Chi tiết cinema (public). */
     @GetMapping("/{cinemaId}")

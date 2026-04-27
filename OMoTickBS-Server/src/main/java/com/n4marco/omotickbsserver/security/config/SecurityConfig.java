@@ -1,5 +1,6 @@
 package com.n4marco.omotickbsserver.security.config;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.n4marco.omotickbsserver.security.filter.JwtAuthFilter;
 import com.n4marco.omotickbsserver.shared.response.ApiResponse;
 import lombok.RequiredArgsConstructor;
@@ -22,7 +23,6 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
-import tools.jackson.databind.ObjectMapper;
 
 import java.util.Arrays;
 import java.util.List;
@@ -34,7 +34,7 @@ import java.util.List;
 public class SecurityConfig {
 
     private final JwtAuthFilter jwtAuthFilter;
-    private final ObjectMapper objectMapper;
+    private final ObjectMapper objectMapper = new  ObjectMapper();
 
     @Value("${app.cors.allowed-origins}")
     private String allowedOrigins;
@@ -64,13 +64,19 @@ public class SecurityConfig {
                         .authenticationEntryPoint((request, response, authException) -> {
                             response.setStatus(401);
                             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-                            ApiResponse<Void> body = ApiResponse.failure("ERR_UNAUTHORIZED", "Yêu cầu xác thực.");
+                            response.setCharacterEncoding("UTF-8");
+                            String message = authException.getMessage() != null ? authException.getMessage() : "Yêu cầu xác thực.";
+                            request.setAttribute("errorMessage", message);
+                            ApiResponse<Void> body = ApiResponse.failure("ERR_UNAUTHORIZED", message);
                             response.getWriter().write(objectMapper.writeValueAsString(body));
                         })
                         .accessDeniedHandler((request, response, accessDeniedException) -> {
                             response.setStatus(403);
                             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-                            ApiResponse<Void> body = ApiResponse.failure("ERR_FORBIDDEN", "Không có quyền truy cập.");
+                            response.setCharacterEncoding("UTF-8");
+                            String message = accessDeniedException.getMessage() != null ? accessDeniedException.getMessage() : "Không có quyền truy cập.";
+                            request.setAttribute("errorMessage", message);
+                            ApiResponse<Void> body = ApiResponse.failure("ERR_FORBIDDEN", message);
                             response.getWriter().write(objectMapper.writeValueAsString(body));
                         })
                 );

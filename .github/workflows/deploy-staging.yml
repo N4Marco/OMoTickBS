@@ -87,6 +87,9 @@ jobs:
             "RESEND_API_KEY|${{ secrets.STAGING_RESEND_API_KEY }}"
             "RESEND_FROM_EMAIL|${{ secrets.STAGING_RESEND_FROM_EMAIL }}"
             "FIREBASE_PROJECT_ID|${{ secrets.STAGING_FIREBASE_PROJECT_ID }}"
+            "CORS_ALLOWED_ORIGINS|${{ vars.STAGING_CORS_ALLOWED_ORIGINS }}"
+            "MAPBOX_TOKEN|${{ secrets.STAGING_MAPBOX_TOKEN }}"
+            "VITE_MAPBOX_TOKEN|${{ vars.STAGING_VITE_MAPBOX_TOKEN }}"
           )
 
           MISSING_COUNT=0
@@ -200,6 +203,8 @@ jobs:
             RESEND_API_KEY=${{ secrets.STAGING_RESEND_API_KEY }}
             RESEND_FROM_EMAIL=${{ secrets.STAGING_RESEND_FROM_EMAIL }}
             FIREBASE_PROJECT_ID=${{ secrets.STAGING_FIREBASE_PROJECT_ID }}
+            CORS_ALLOWED_ORIGINS=${{ vars.STAGING_CORS_ALLOWED_ORIGINS }}
+            MAPBOX_TOKEN=${{ secrets.STAGING_MAPBOX_TOKEN }}
             SERVER_IMAGE=ghcr.io/${{ needs.validate.outputs.owner_lc }}/omotickbs-servers:staging-latest
             CLIENT_IMAGE=ghcr.io/${{ needs.validate.outputs.owner_lc }}/omotickbs-client:staging-latest
         with:

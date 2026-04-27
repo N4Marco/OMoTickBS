@@ -85,10 +85,16 @@ public class CinemaService {
                     "Bạn không có quyền thêm rạp cho brand này.");
         }
 
-        // 3. Rạp đầu tiên của brand → is_primary = true
+        // 3. Kiểm tra trạng thái brand: Không cho phép thêm rạp khi brand đang chờ duyệt hoặc bị khóa
+        if (brand.getStatus() == BrandStatus.PENDING) {
+            throw AppException.badRequest("ERR_BRAND_PENDING_REVIEW",
+                    "Thương hiệu đang trong quá trình chờ duyệt, không thể thêm rạp mới.");
+        }
+
+        // 4. Rạp đầu tiên của brand → is_primary = true
         boolean isPrimary = !cinemaRepository.existsByBrand_BrandId(brandId);
 
-        // 4. Tạo cinema với status DRAFT — sẽ chuyển sang PENDING khi submit form
+        // 5. Tạo cinema với status DRAFT — sẽ chuyển sang PENDING khi submit form
         Cinema cinema = Cinema.builder()
                 .brand(brand)
                 .name(request.name())

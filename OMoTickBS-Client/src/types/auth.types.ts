@@ -1,12 +1,14 @@
 /**
  * Vai trò người dùng trong hệ thống.
  * - MEMBER: Khách hàng thông thường
+ * - TICKET_STAFF: Nhân viên bán vé / POS
  * - CINEMA_MANAGER: Quản lý rạp
  * - BRAND_ADMIN: Quản lý thương hiệu
  * - SUPER_ADMIN: Quản trị hệ thống
  */
 export type UserRole =
   | 'MEMBER'
+  | 'TICKET_STAFF'
   | 'CINEMA_MANAGER'
   | 'BRAND_ADMIN'
   | 'SUPER_ADMIN'

@@ -39,6 +39,8 @@ export const ERROR_CODES = {
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES]
 
+const DEFAULT_ERROR_MESSAGE = 'Đã xảy ra lỗi. Vui lòng thử lại.'
+
 const ERROR_MESSAGES: Record<ErrorCode, string> = {
   [ERROR_CODES.ERR_UNAUTHORIZED]: 'Vui lòng đăng nhập để tiếp tục.',
   [ERROR_CODES.ERR_FORBIDDEN]: 'Bạn không có quyền thực hiện thao tác này.',
@@ -70,6 +72,10 @@ const ERROR_MESSAGES: Record<ErrorCode, string> = {
   [ERROR_CODES.ERR_INTERNAL]: 'Lỗi hệ thống. Vui lòng thử lại sau.'
 }
 
-export const getErrorMessage = (code: string): string => {
-  return ERROR_MESSAGES[code as ErrorCode] ?? 'Đã xảy ra lỗi. Vui lòng thử lại.'
+export const getErrorMessage = (
+  code: string,
+  fallbackMessage?: string
+): string => {
+  const mapped = ERROR_MESSAGES[code as ErrorCode]
+  return mapped ?? fallbackMessage ?? DEFAULT_ERROR_MESSAGE
 }

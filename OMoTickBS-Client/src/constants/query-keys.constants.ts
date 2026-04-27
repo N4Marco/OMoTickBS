@@ -26,20 +26,24 @@ export const QUERY_KEYS = {
     my: () => [...QUERY_KEYS.bookings.all, 'my'] as const
   },
 
-  brands: {
-    all: ['brands'] as const,
-    detail: (id: string) => [...QUERY_KEYS.brands.all, 'detail', id] as const,
-    cinemas: (brandId: string) =>
-      [...QUERY_KEYS.brands.all, brandId, 'cinemas'] as const
-  },
-
   cinemas: {
     all: ['cinemas'] as const,
+    publicList: (lat: number, lng: number) =>
+      [...QUERY_KEYS.cinemas.all, 'public', lat, lng] as const,
     detail: (id: string) => [...QUERY_KEYS.cinemas.all, 'detail', id] as const,
     rooms: (cinemaId: string) =>
       [...QUERY_KEYS.cinemas.all, cinemaId, 'rooms'] as const,
     kyb: (cinemaId: string) =>
       [...QUERY_KEYS.cinemas.all, cinemaId, 'kyb'] as const
+  },
+
+  brands: {
+    all: ['brands'] as const,
+    my: (filters?: Record<string, unknown>) =>
+      [...QUERY_KEYS.brands.all, 'my', filters] as const,
+    detail: (id: string) => [...QUERY_KEYS.brands.all, 'detail', id] as const,
+    cinemas: (brandId: string) =>
+      [...QUERY_KEYS.brands.all, brandId, 'cinemas'] as const
   },
 
   loyalty: {

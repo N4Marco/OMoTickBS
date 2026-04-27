@@ -8,8 +8,10 @@ RUN npm install
 
 # Copy toàn bộ mã nguồn vào container, inject biến môi trường
 COPY . .
-ARG VITE_API_BASE_URL=http://localhost:3000
+ARG VITE_API_BASE_URL
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
+ARG VITE_MAPBOX_TOKEN
+ENV VITE_MAPBOX_TOKEN=$VITE_MAPBOX_TOKEN
 RUN npm run build
 
 # Serve nội dung đã build bằng Nginx

@@ -67,7 +67,7 @@ jobs:
             "STAGING_SSH_HOST|${{ secrets.STAGING_SSH_HOST }}"
             "STAGING_SSH_USER|${{ secrets.STAGING_SSH_USER }}"
             "STAGING_SSH_KEY|${{ secrets.STAGING_SSH_KEY }}"
-            "VITE_API_BASE_URL|${{ secrets.STAGING_VITE_API_BASE_URL }}"
+            "VITE_API_BASE_URL|${{ vars.STAGING_VITE_API_BASE_URL }}"
             "DB_NAME|${{ vars.STAGING_DB_NAME }}"
             "DB_USER|${{ vars.STAGING_DB_USER }}"
             "DB_PASSWORD|${{ secrets.STAGING_DB_PASSWORD }}"
@@ -87,6 +87,9 @@ jobs:
             "RESEND_API_KEY|${{ secrets.STAGING_RESEND_API_KEY }}"
             "RESEND_FROM_EMAIL|${{ secrets.STAGING_RESEND_FROM_EMAIL }}"
             "FIREBASE_PROJECT_ID|${{ secrets.STAGING_FIREBASE_PROJECT_ID }}"
+            "CORS_ALLOWED_ORIGINS|${{ vars.STAGING_CORS_ALLOWED_ORIGINS }}"
+            "MAPBOX_TOKEN|${{ secrets.STAGING_MAPBOX_TOKEN }}"
+            "VITE_MAPBOX_TOKEN|${{ vars.STAGING_VITE_MAPBOX_TOKEN }}"
           )
 
           MISSING_COUNT=0
@@ -148,7 +151,8 @@ jobs:
           push: true
           tags: ghcr.io/${{ needs.validate.outputs.owner_lc }}/omotickbs-client:staging-latest
           build-args: |
-            VITE_API_BASE_URL=${{ secrets.STAGING_VITE_API_BASE_URL }}
+            VITE_API_BASE_URL=${{ vars.STAGING_VITE_API_BASE_URL }}
+            VITE_MAPBOX_TOKEN=${{ vars.STAGING_VITE_MAPBOX_TOKEN }}
 
   # --- JOB 4: DEPLOY QUA SSH CHO STAGING VPS ---
   deploy:
@@ -200,6 +204,8 @@ jobs:
             RESEND_API_KEY=${{ secrets.STAGING_RESEND_API_KEY }}
             RESEND_FROM_EMAIL=${{ secrets.STAGING_RESEND_FROM_EMAIL }}
             FIREBASE_PROJECT_ID=${{ secrets.STAGING_FIREBASE_PROJECT_ID }}
+            CORS_ALLOWED_ORIGINS=${{ vars.STAGING_CORS_ALLOWED_ORIGINS }}
+            MAPBOX_TOKEN=${{ secrets.STAGING_MAPBOX_TOKEN }}
             SERVER_IMAGE=ghcr.io/${{ needs.validate.outputs.owner_lc }}/omotickbs-servers:staging-latest
             CLIENT_IMAGE=ghcr.io/${{ needs.validate.outputs.owner_lc }}/omotickbs-client:staging-latest
         with:

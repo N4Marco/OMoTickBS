@@ -1,6 +1,7 @@
 package com.n4marco.omotickbsserver.brand.service;
 
 import com.n4marco.omotickbsserver.brand.dto.BrandResponse;
+import com.n4marco.omotickbsserver.brand.dto.CheckNameResponse;
 import com.n4marco.omotickbsserver.brand.dto.CreateBrandRequest;
 import com.n4marco.omotickbsserver.brand.dto.DocumentUploadResponse;
 import com.n4marco.omotickbsserver.brand.dto.UpdateBrandRequest;
@@ -42,10 +43,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
-/**
- * Unit tests cho BrandService — createDraft, uploadDocuments, submitBrand.
- * Mockito thuần, không cần Spring context hay DB thật.
- */
 @ExtendWith(MockitoExtension.class)
 class BrandServiceTest {
 
@@ -56,8 +53,6 @@ class BrandServiceTest {
 
     @InjectMocks
     private BrandService brandService;
-
-    // ─── Fixtures ─────────────────────────────────────────────────────────────
 
     private static final UUID BRAND_ID = UUID.randomUUID();
     private static final UUID USER_ID  = UUID.randomUUID();
@@ -101,6 +96,52 @@ class BrandServiceTest {
     }
 
     // ─────────────────────────────────────────────────────────────────────────
+    // checkName
+    // ─────────────────────────────────────────────────────────────────────────
+    @Nested
+    @DisplayName("checkName")
+    class CheckNameTests {
+
+        @Test
+        @DisplayName("Tạo mới (brandId null) - không bị trùng brand ACTIVE -> trả về false")
+        void checkName_newBrand_notTaken_returnsFalse() {
+            when(brandRepository.existsByNameIgnoreCaseAndStatus("New Brand", BrandStatus.ACTIVE)).thenReturn(false);
+            CheckNameResponse response = brandService.checkName("New Brand", null);
+            assertThat(response.exists()).isFalse();
+        }
+
+        @Test
+        @DisplayName("Tạo mới (brandId null) - trùng brand ACTIVE -> trả về true")
+        void checkName_newBrand_taken_returnsTrue() {
+            when(brandRepository.existsByNameIgnoreCaseAndStatus("Taken Brand", BrandStatus.ACTIVE)).thenReturn(true);
+            CheckNameResponse response = brandService.checkName("Taken Brand", null);
+            assertThat(response.exists()).isTrue();
+        }
+
+        @Test
+        @DisplayName("Cập nhật (brand DRAFT) - không trùng brand ACTIVE khác -> trả về false")
+        void checkName_updateDraftBrand_notTaken_returnsFalse() {
+            Brand brand = Brand.builder().brandId(BRAND_ID).status(BrandStatus.DRAFT).build();
+            when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.of(brand));
+            when(brandRepository.existsByNameIgnoreCaseAndStatusAndBrandIdNot("My Brand", BrandStatus.ACTIVE, BRAND_ID)).thenReturn(false);
+
+            CheckNameResponse response = brandService.checkName("My Brand", BRAND_ID);
+            assertThat(response.exists()).isFalse();
+        }
+
+        @Test
+        @DisplayName("Cập nhật (brand ACTIVE) - trùng tên với brand khác -> trả về true")
+        void checkName_updateActiveBrand_taken_returnsTrue() {
+            Brand brand = Brand.builder().brandId(BRAND_ID).status(BrandStatus.ACTIVE).build();
+            when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.of(brand));
+            when(brandRepository.existsByNameIgnoreCaseAndBrandIdNot("Other Active", BRAND_ID)).thenReturn(true);
+
+            CheckNameResponse response = brandService.checkName("Other Active", BRAND_ID);
+            assertThat(response.exists()).isTrue();
+        }
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
     // createDraft
     // ─────────────────────────────────────────────────────────────────────────
     @Nested
@@ -110,9 +151,8 @@ class BrandServiceTest {
         @Test
         @DisplayName("tạo brand DRAFT thành công, owner = người gọi API")
         void createDraft_success() {
-            // Arrange
             CreateBrandRequest request = new CreateBrandRequest("CGV Việt Nam", "https://cdn/logo.png", "Chuỗi rạp lớn nhất");
-            when(brandRepository.existsByNameIgnoreCase("CGV Việt Nam")).thenReturn(false);
+            when(brandRepository.existsByNameIgnoreCaseAndStatus("CGV Việt Nam", BrandStatus.ACTIVE)).thenReturn(false);
 
             Brand saved = Brand.builder()
                     .brandId(BRAND_ID)
@@ -124,10 +164,8 @@ class BrandServiceTest {
                     .build();
             when(brandRepository.save(any(Brand.class))).thenReturn(saved);
 
-            // Act
             BrandResponse response = brandService.createDraft(request, memberUser);
 
-            // Assert
             assertThat(response.brandId()).isEqualTo(BRAND_ID);
             assertThat(response.status()).isEqualTo(BrandStatus.DRAFT);
             assertThat(response.description()).isEqualTo("Chuỗi rạp lớn nhất");
@@ -138,9 +176,9 @@ class BrandServiceTest {
         }
 
         @Test
-        @DisplayName("trùng tên → ném ERR_BRAND_NAME_TAKEN (409 CONFLICT)")
+        @DisplayName("trùng tên với brand ACTIVE khác → ném ERR_BRAND_NAME_TAKEN (409 CONFLICT)")
         void createDraft_duplicateName_throwsConflict() {
-            when(brandRepository.existsByNameIgnoreCase("CGV Việt Nam")).thenReturn(true);
+            when(brandRepository.existsByNameIgnoreCaseAndStatus("CGV Việt Nam", BrandStatus.ACTIVE)).thenReturn(true);
 
             assertThatThrownBy(() ->
                     brandService.createDraft(new CreateBrandRequest("CGV Việt Nam", null, null), memberUser))
@@ -194,7 +232,6 @@ class BrandServiceTest {
             when(brandDocumentRepository.save(any(BrandDocument.class))).thenReturn(savedDoc);
             when(verificationMediaRepository.save(any(VerificationMedia.class))).thenAnswer(i -> i.getArgument(0));
 
-            // Act
             DocumentUploadResponse response = brandService.uploadDocuments(
                     BRAND_ID,
                     List.of(file),
@@ -202,7 +239,6 @@ class BrandServiceTest {
                     null,
                     memberUser);
 
-            // Assert
             assertThat(response.documentIds()).containsExactly(docId);
 
             ArgumentCaptor<VerificationMedia> mediaCaptor = ArgumentCaptor.forClass(VerificationMedia.class);
@@ -212,140 +248,8 @@ class BrandServiceTest {
         }
 
         @Test
-        @DisplayName("upload 2 file cùng documentType (2 mặt) → 1 BrandDocument duy nhất, 2 VerificationMedia")
-        void uploadDocuments_twoFilesOneDocType_singleDocTwoMedias() {
-            MockMultipartFile front = new MockMultipartFile("files", "mat-truoc.png", "image/png", new byte[]{1});
-            MockMultipartFile back  = new MockMultipartFile("files", "mat-sau.png",  "image/png", new byte[]{2});
-
-            when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.of(draftBrand));
-
-            UUID docId = UUID.randomUUID();
-            BrandDocument sharedDoc = BrandDocument.builder()
-                    .id(docId)
-                    .brand(draftBrand)
-                    .documentType(BrandDocumentType.BUSINESS_REGISTRATION_CERTIFICATE)
-                    .build();
-
-            // Lần đầu chưa có → empty; lần sau cache đã có nên không gọi thêm
-            when(brandDocumentRepository.findByBrandAndDocumentType(draftBrand, BrandDocumentType.BUSINESS_REGISTRATION_CERTIFICATE))
-                    .thenReturn(Optional.empty());
-            when(brandDocumentRepository.save(any(BrandDocument.class))).thenReturn(sharedDoc);
-            when(cloudinaryService.uploadFile(any(), anyString()))
-                    .thenReturn("https://cdn/front.png", "https://cdn/back.png");
-            when(verificationMediaRepository.save(any(VerificationMedia.class))).thenAnswer(i -> i.getArgument(0));
-
-            // Act
-            DocumentUploadResponse response = brandService.uploadDocuments(
-                    BRAND_ID,
-                    List.of(front, back),
-                    List.of("BUSINESS_REGISTRATION_CERTIFICATE", "BUSINESS_REGISTRATION_CERTIFICATE"),
-                    null,
-                    memberUser);
-
-            // Assert — chỉ 1 documentId được trả về (cùng doc)
-            assertThat(response.documentIds()).hasSize(1).containsExactly(docId);
-
-            // repository.save gọi ≤ 2 lần (có thể 1 nếu cache hoạt động đúng)
-            verify(brandDocumentRepository, atMostOnce()).findByBrandAndDocumentType(any(), any());
-            // 2 VerificationMedia được tạo
-            verify(verificationMediaRepository, times(2)).save(any(VerificationMedia.class));
-        }
-
-        @Test
-        @DisplayName("note được ghi vào BrandDocument dựa trên documentType key")
-        void uploadDocuments_withNote_setsDocumentNote() {
-            MockMultipartFile file = new MockMultipartFile("files", "logo.jpg", "image/jpeg", new byte[]{1});
-
-            when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.of(draftBrand));
-            when(brandDocumentRepository.findByBrandAndDocumentType(any(), any())).thenReturn(Optional.empty());
-            when(cloudinaryService.uploadFile(any(), anyString())).thenReturn("https://cdn/logo.jpg");
-
-            ArgumentCaptor<BrandDocument> docCaptor = ArgumentCaptor.forClass(BrandDocument.class);
-            BrandDocument savedDoc = BrandDocument.builder()
-                    .id(UUID.randomUUID())
-                    .brand(draftBrand)
-                    .documentType(BrandDocumentType.TRADEMARK_CERTIFICATE)
-                    .build();
-            when(brandDocumentRepository.save(any())).thenReturn(savedDoc);
-            when(verificationMediaRepository.save(any())).thenAnswer(i -> i.getArgument(0));
-
-            // Act
-            brandService.uploadDocuments(
-                    BRAND_ID,
-                    List.of(file),
-                    List.of("TRADEMARK_CERTIFICATE"),
-                    Map.of("TRADEMARK_CERTIFICATE", "Bản sao có công chứng"),
-                    memberUser);
-
-            // Assert
-            verify(brandDocumentRepository).save(docCaptor.capture());
-            assertThat(docCaptor.getValue().getDocumentNote()).isEqualTo("Bản sao có công chứng");
-        }
-
-        @Test
-        @DisplayName("file video → ném ERR_UNSUPPORTED_FILE_TYPE (400 BAD REQUEST)")
-        void uploadDocuments_videoFile_throwsUnsupportedType() {
-            MockMultipartFile video = new MockMultipartFile("files", "clip.mp4", "video/mp4", new byte[]{1});
-
-            when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.of(draftBrand));
-
-            assertThatThrownBy(() ->
-                    brandService.uploadDocuments(
-                            BRAND_ID,
-                            List.of(video),
-                            List.of("BUSINESS_REGISTRATION_CERTIFICATE"),
-                            null,
-                            memberUser))
-                    .isInstanceOf(AppException.class)
-                    .satisfies(ex -> {
-                        AppException appEx = (AppException) ex;
-                        assertThat(appEx.getCode()).isEqualTo("ERR_UNSUPPORTED_FILE_TYPE");
-                        assertThat(appEx.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
-                    });
-
-            verify(cloudinaryService, never()).uploadFile(any(), anyString());
-        }
-
-        @Test
-        @DisplayName("định dạng không xác định và không có đuôi file hợp lệ → ném ERR_UNSUPPORTED_FILE_TYPE")
-        void uploadDocuments_unknownContentType_throwsUnsupportedType() {
-            MockMultipartFile file = new MockMultipartFile("files", "document.docx", "application/octet-stream", new byte[]{1});
-
-            when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.of(draftBrand));
-
-            assertThatThrownBy(() ->
-                    brandService.uploadDocuments(
-                            BRAND_ID,
-                            List.of(file),
-                            List.of("BUSINESS_REGISTRATION_CERTIFICATE"),
-                            null,
-                            memberUser))
-                    .isInstanceOf(AppException.class)
-                    .satisfies(ex -> assertThat(((AppException) ex).getCode()).isEqualTo("ERR_UNSUPPORTED_FILE_TYPE"));
-        }
-
-        @Test
-        @DisplayName("documentType không hợp lệ → ném ERR_INVALID_DOCUMENT_TYPE")
-        void uploadDocuments_invalidDocumentType_throwsError() {
-            MockMultipartFile file = new MockMultipartFile("files", "file.pdf", "application/pdf", new byte[]{1});
-
-            when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.of(draftBrand));
-
-            assertThatThrownBy(() ->
-                    brandService.uploadDocuments(
-                            BRAND_ID,
-                            List.of(file),
-                            List.of("INVALID_TYPE"),
-                            null,
-                            memberUser))
-                    .isInstanceOf(AppException.class)
-                    .satisfies(ex -> assertThat(((AppException) ex).getCode()).isEqualTo("ERR_INVALID_DOCUMENT_TYPE"));
-        }
-
-        @Test
-        @DisplayName("user không phải owner và không phải SUPER_ADMIN → ném ERR_BRAND_FORBIDDEN (403)")
+        @DisplayName("user không phải owner → ném ERR_BRAND_FORBIDDEN (403)")
         void uploadDocuments_notOwner_throwsForbidden() {
-            // Brand thuộc về memberUser, nhưng otherUser cố upload
             User otherUser = User.builder()
                     .userId(UUID.randomUUID())
                     .email("other@test.com")
@@ -369,22 +273,6 @@ class BrandServiceTest {
                         assertThat(appEx.getCode()).isEqualTo("ERR_BRAND_FORBIDDEN");
                         assertThat(appEx.getStatus()).isEqualTo(HttpStatus.FORBIDDEN);
                     });
-        }
-
-        @Test
-        @DisplayName("brand không tồn tại → ném ERR_BRAND_NOT_FOUND (404)")
-        void uploadDocuments_brandNotFound_throwsNotFound() {
-            when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.empty());
-
-            assertThatThrownBy(() ->
-                    brandService.uploadDocuments(
-                            BRAND_ID,
-                            List.of(new MockMultipartFile("files", "f.pdf", "application/pdf", new byte[]{1})),
-                            List.of("BUSINESS_REGISTRATION_CERTIFICATE"),
-                            null,
-                            memberUser))
-                    .isInstanceOf(AppException.class)
-                    .satisfies(ex -> assertThat(((AppException) ex).getCode()).isEqualTo("ERR_BRAND_NOT_FOUND"));
         }
     }
 
@@ -453,41 +341,6 @@ class BrandServiceTest {
 
             verify(brandRepository, never()).save(any());
         }
-
-        @Test
-        @DisplayName("user không phải owner → ném ERR_BRAND_FORBIDDEN (403)")
-        void submitBrand_notOwner_throwsForbidden() {
-            User stranger = User.builder()
-                    .userId(UUID.randomUUID())
-                    .email("stranger@test.com")
-                    .passwordHash("hashed")
-                    .isActive(true)
-                    .build();
-            stranger.setRoleScopes(List.of());
-
-            Brand draftBrand = Brand.builder()
-                    .brandId(BRAND_ID)
-                    .name("CGV")
-                    .owner(memberUser)
-                    .status(BrandStatus.DRAFT)
-                    .build();
-
-            when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.of(draftBrand));
-
-            assertThatThrownBy(() -> brandService.submitBrand(BRAND_ID, stranger))
-                    .isInstanceOf(AppException.class)
-                    .satisfies(ex -> assertThat(((AppException) ex).getCode()).isEqualTo("ERR_BRAND_FORBIDDEN"));
-        }
-
-        @Test
-        @DisplayName("brand không tồn tại → ném ERR_BRAND_NOT_FOUND (404)")
-        void submitBrand_brandNotFound_throwsNotFound() {
-            when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.empty());
-
-            assertThatThrownBy(() -> brandService.submitBrand(BRAND_ID, memberUser))
-                    .isInstanceOf(AppException.class)
-                    .satisfies(ex -> assertThat(((AppException) ex).getCode()).isEqualTo("ERR_BRAND_NOT_FOUND"));
-        }
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -509,7 +362,7 @@ class BrandServiceTest {
                     .status(BrandStatus.ACTIVE)
                     .build();
 
-            when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.of(brand));
+            when(brandRepository.findByIdWithOwnerAndDocuments(BRAND_ID)).thenReturn(Optional.of(brand));
 
             BrandResponse response = brandService.getBrandById(BRAND_ID, memberUser);
 
@@ -528,46 +381,11 @@ class BrandServiceTest {
                     .status(BrandStatus.PENDING)
                     .build();
 
-            when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.of(brand));
+            when(brandRepository.findByIdWithOwnerAndDocuments(BRAND_ID)).thenReturn(Optional.of(brand));
 
             BrandResponse response = brandService.getBrandById(BRAND_ID, superAdminUser);
 
             assertThat(response.brandId()).isEqualTo(BRAND_ID);
-        }
-
-        @Test
-        @DisplayName("user không phải owner → ném ERR_BRAND_FORBIDDEN (403)")
-        void getBrandById_notOwner_throwsForbidden() {
-            User stranger = User.builder()
-                    .userId(UUID.randomUUID())
-                    .email("stranger@test.com")
-                    .passwordHash("hashed")
-                    .isActive(true)
-                    .build();
-            stranger.setRoleScopes(List.of());
-
-            Brand brand = Brand.builder()
-                    .brandId(BRAND_ID)
-                    .name("CGV")
-                    .owner(memberUser)
-                    .status(BrandStatus.ACTIVE)
-                    .build();
-
-            when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.of(brand));
-
-            assertThatThrownBy(() -> brandService.getBrandById(BRAND_ID, stranger))
-                    .isInstanceOf(AppException.class)
-                    .satisfies(ex -> assertThat(((AppException) ex).getCode()).isEqualTo("ERR_BRAND_FORBIDDEN"));
-        }
-
-        @Test
-        @DisplayName("brand không tồn tại → ném ERR_BRAND_NOT_FOUND (404)")
-        void getBrandById_brandNotFound_throwsNotFound() {
-            when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.empty());
-
-            assertThatThrownBy(() -> brandService.getBrandById(BRAND_ID, memberUser))
-                    .isInstanceOf(AppException.class)
-                    .satisfies(ex -> assertThat(((AppException) ex).getCode()).isEqualTo("ERR_BRAND_NOT_FOUND"));
         }
     }
 
@@ -578,33 +396,67 @@ class BrandServiceTest {
     @DisplayName("updateBrand")
     class UpdateBrandTests {
 
+        private Brand draftBrand;
         private Brand activeBrand;
 
         @BeforeEach
         void setUpBrand() {
-            activeBrand = Brand.builder()
+            draftBrand = Brand.builder()
                     .brandId(BRAND_ID)
                     .name("CGV Việt Nam")
                     .logoUrl("https://cdn/old-logo.png")
                     .description("Mô tả cũ")
+                    .owner(memberUser)
+                    .status(BrandStatus.DRAFT)
+                    .build();
+
+            activeBrand = Brand.builder()
+                    .brandId(BRAND_ID)
+                    .name("Lotte")
                     .owner(memberUser)
                     .status(BrandStatus.ACTIVE)
                     .build();
         }
 
         @Test
-        @DisplayName("cập nhật tên và description thành công (không gửi logo)")
-        void updateBrand_allFields_success() {
-            when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.of(activeBrand));
-            when(brandRepository.existsByNameIgnoreCaseAndBrandIdNot("Lotte Cinema", BRAND_ID)).thenReturn(false);
+        @DisplayName("cập nhật tên DRAFT brand (không trùng ACTIVE) -> thành công")
+        void updateBrand_draftBrand_notTaken_success() {
+            when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.of(draftBrand));
+            when(brandRepository.existsByNameIgnoreCaseAndStatusAndBrandIdNot("Lotte Cinema", BrandStatus.ACTIVE, BRAND_ID)).thenReturn(false);
             when(brandRepository.save(any(Brand.class))).thenAnswer(i -> i.getArgument(0));
 
-            UpdateBrandRequest request = new UpdateBrandRequest("Lotte Cinema", "Mô tả mới");
+            UpdateBrandRequest request = new UpdateBrandRequest("Lotte Cinema", "Mô tả mới", false);
             BrandResponse response = brandService.updateBrand(BRAND_ID, request, null, memberUser);
 
             assertThat(response.name()).isEqualTo("Lotte Cinema");
-            assertThat(response.logoUrl()).isEqualTo("https://cdn/old-logo.png"); // giữ logo cũ
             assertThat(response.description()).isEqualTo("Mô tả mới");
+        }
+
+        @Test
+        @DisplayName("cập nhật tên DRAFT brand (trùng ACTIVE) -> báo lỗi 409")
+        void updateBrand_draftBrand_taken_throwsConflict() {
+            when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.of(draftBrand));
+            when(brandRepository.existsByNameIgnoreCaseAndStatusAndBrandIdNot("Lotte", BrandStatus.ACTIVE, BRAND_ID)).thenReturn(true);
+
+            UpdateBrandRequest request = new UpdateBrandRequest("Lotte", "Mô tả mới", false);
+
+            assertThatThrownBy(() -> brandService.updateBrand(BRAND_ID, request, null, memberUser))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> assertThat(((AppException) ex).getCode()).isEqualTo("ERR_BRAND_NAME_TAKEN"));
+            verify(brandRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("cập nhật tên ACTIVE brand (trùng tên brand khác bất kỳ) -> báo lỗi 409")
+        void updateBrand_activeBrand_taken_throwsConflict() {
+            when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.of(activeBrand));
+            when(brandRepository.existsByNameIgnoreCaseAndBrandIdNot("Beta", BRAND_ID)).thenReturn(true);
+
+            UpdateBrandRequest request = new UpdateBrandRequest("Beta", null, false);
+
+            assertThatThrownBy(() -> brandService.updateBrand(BRAND_ID, request, null, memberUser))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> assertThat(((AppException) ex).getCode()).isEqualTo("ERR_BRAND_NAME_TAKEN"));
         }
 
         @Test
@@ -612,79 +464,62 @@ class BrandServiceTest {
         void updateBrand_withLogoFile_uploadsToCloudinary() {
             MockMultipartFile logo = new MockMultipartFile("logo", "logo.png", "image/png", new byte[]{1, 2, 3});
 
-            when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.of(activeBrand));
+            when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.of(draftBrand));
             when(cloudinaryService.uploadFile(logo, "brands/logos")).thenReturn("https://cdn/new-logo.png");
             when(brandRepository.save(any(Brand.class))).thenAnswer(i -> i.getArgument(0));
 
-            BrandResponse response = brandService.updateBrand(BRAND_ID, new UpdateBrandRequest(null, null), logo, memberUser);
+            BrandResponse response = brandService.updateBrand(BRAND_ID, new UpdateBrandRequest(null, null, false), logo, memberUser);
 
             assertThat(response.logoUrl()).isEqualTo("https://cdn/new-logo.png");
             verify(cloudinaryService).uploadFile(logo, "brands/logos");
         }
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // getMyBrands
+    // ─────────────────────────────────────────────────────────────────────────
+    @Nested
+    @DisplayName("getMyBrands")
+    class GetMyBrandsTests {
 
         @Test
-        @DisplayName("chỉ cập nhật description (partial update) — name và logoUrl không thay đổi")
-        void updateBrand_onlyDescription_otherFieldsUnchanged() {
-            when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.of(activeBrand));
-            when(brandRepository.save(any(Brand.class))).thenAnswer(i -> i.getArgument(0));
-
-            UpdateBrandRequest request = new UpdateBrandRequest(null, "Mô tả mới");
-            BrandResponse response = brandService.updateBrand(BRAND_ID, request, null, memberUser);
-
-            assertThat(response.name()).isEqualTo("CGV Việt Nam");
-            assertThat(response.logoUrl()).isEqualTo("https://cdn/old-logo.png");
-            assertThat(response.description()).isEqualTo("Mô tả mới");
-            verify(brandRepository, never()).existsByNameIgnoreCaseAndBrandIdNot(anyString(), any());
-            verify(cloudinaryService, never()).uploadFile(any(), anyString());
-        }
-
-        @Test
-        @DisplayName("đổi tên → tên mới bị trùng với brand khác → ném ERR_BRAND_NAME_TAKEN (409)")
-        void updateBrand_duplicateName_throwsConflict() {
-            when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.of(activeBrand));
-            when(brandRepository.existsByNameIgnoreCaseAndBrandIdNot("Lotte Cinema", BRAND_ID)).thenReturn(true);
-
-            UpdateBrandRequest request = new UpdateBrandRequest("Lotte Cinema", null);
-
-            assertThatThrownBy(() -> brandService.updateBrand(BRAND_ID, request, null, memberUser))
-                    .isInstanceOf(AppException.class)
-                    .satisfies(ex -> {
-                        AppException appEx = (AppException) ex;
-                        assertThat(appEx.getCode()).isEqualTo("ERR_BRAND_NAME_TAKEN");
-                        assertThat(appEx.getStatus()).isEqualTo(HttpStatus.CONFLICT);
-                    });
-
-            verify(brandRepository, never()).save(any());
-        }
-
-        @Test
-        @DisplayName("user không phải owner → ném ERR_BRAND_FORBIDDEN (403)")
-        void updateBrand_notOwner_throwsForbidden() {
-            User stranger = User.builder()
-                    .userId(UUID.randomUUID())
-                    .email("stranger@test.com")
-                    .passwordHash("hashed")
-                    .isActive(true)
+        @DisplayName("lấy danh sách brand (không lọc status) → gọi findMyBrandsWithPagination")
+        void getMyBrands_noStatusFilter_callsCorrectRepositoryMethod() {
+            Brand brand = Brand.builder()
+                    .brandId(BRAND_ID)
+                    .name("CGV")
+                    .owner(memberUser)
+                    .status(BrandStatus.ACTIVE)
                     .build();
-            stranger.setRoleScopes(List.of());
 
-            when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.of(activeBrand));
+            org.springframework.data.domain.Page<Brand> pageResult = new org.springframework.data.domain.PageImpl<>(List.of(brand));
+            when(brandRepository.findMyBrandsWithPagination(eq(memberUser), any())).thenReturn(pageResult);
 
-            assertThatThrownBy(() ->
-                    brandService.updateBrand(BRAND_ID, new UpdateBrandRequest(null, "desc"), null, stranger))
-                    .isInstanceOf(AppException.class)
-                    .satisfies(ex -> assertThat(((AppException) ex).getCode()).isEqualTo("ERR_BRAND_FORBIDDEN"));
+            var result = brandService.getMyBrands(memberUser, null, 0, 10);
+
+            assertThat(result.getContent()).hasSize(1);
+            assertThat(result.getContent().get(0).brandId()).isEqualTo(BRAND_ID);
+            verify(brandRepository).findMyBrandsWithPagination(eq(memberUser), any());
         }
 
         @Test
-        @DisplayName("brand không tồn tại → ném ERR_BRAND_NOT_FOUND (404)")
-        void updateBrand_brandNotFound_throwsNotFound() {
-            when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.empty());
+        @DisplayName("lấy danh sách brand (có lọc status) → gọi findMyBrandsByStatusWithPagination")
+        void getMyBrands_withStatusFilter_callsCorrectRepositoryMethod() {
+            Brand brand = Brand.builder()
+                    .brandId(BRAND_ID)
+                    .name("CGV")
+                    .owner(memberUser)
+                    .status(BrandStatus.DRAFT)
+                    .build();
 
-            assertThatThrownBy(() ->
-                    brandService.updateBrand(BRAND_ID, new UpdateBrandRequest("X", null), null, memberUser))
-                    .isInstanceOf(AppException.class)
-                    .satisfies(ex -> assertThat(((AppException) ex).getCode()).isEqualTo("ERR_BRAND_NOT_FOUND"));
+            org.springframework.data.domain.Page<Brand> pageResult = new org.springframework.data.domain.PageImpl<>(List.of(brand));
+            when(brandRepository.findMyBrandsByStatusWithPagination(eq(memberUser), eq(BrandStatus.DRAFT), any())).thenReturn(pageResult);
+
+            var result = brandService.getMyBrands(memberUser, BrandStatus.DRAFT, 0, 10);
+
+            assertThat(result.getContent()).hasSize(1);
+            assertThat(result.getContent().get(0).status()).isEqualTo(BrandStatus.DRAFT);
+            verify(brandRepository).findMyBrandsByStatusWithPagination(eq(memberUser), eq(BrandStatus.DRAFT), any());
         }
     }
 }

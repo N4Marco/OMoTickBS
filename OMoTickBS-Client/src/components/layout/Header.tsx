@@ -9,6 +9,7 @@ import {
 import { logout as logoutApi } from '@/api/auth.api'
 import { ROUTES } from '@/constants/routes.constants'
 import type { UserRole } from '@/types/auth.types'
+import { LocationSelector } from '@/components/shared/LocationSelector/LocationSelector'
 
 /**
  * Header điều hướng toàn cục. Hiển thị các liên kết theo vai trò và nút đăng xuất.
@@ -30,32 +31,40 @@ export default function Header() {
   }
 
   return (
-    <header className='sticky top-0 z-50 flex h-14 items-center justify-between border-b border-gray-200 bg-white px-6 shadow-sm'>
-      {/* Logo */}
-      <Link
-        to={ROUTES.HOME}
-        className='text-lg font-bold text-blue-600 no-underline'
-      >
-        OMoTickBS
-      </Link>
+    <header className='sticky top-0 z-50 flex h-16 items-center justify-between border-b border-gray-200 bg-white px-6 py-2 shadow-sm'>
+      <div className='flex items-center gap-6'>
+        <Link
+          to={ROUTES.HOME}
+          className='text-lg font-bold text-blue-600 no-underline'
+        >
+          OMoTickBS
+        </Link>
+        <div className='h-8 w-px bg-gray-200' />
+        <LocationSelector />
+      </div>
 
       {/* Nav links */}
       <nav className='flex items-center gap-4 text-sm text-gray-700'>
         <Link to={ROUTES.MOVIES.LIST}>Phim</Link>
+        <Link to={ROUTES.CINEMAS.LIST}>Rạp phim</Link>
 
         {isAuthenticated && (
           <>
             <Link to={ROUTES.PROFILE}>Tài khoản</Link>
             <Link to={ROUTES.TICKETS}>Vé của tôi</Link>
             <Link to={ROUTES.LOYALTY}>Điểm thưởng</Link>
+            {role === 'BRAND_ADMIN' && (
+              <Link to={ROUTES.MANAGE.BRAND_ONBOARDING}>Hồ sơ Brand</Link>
+            )}
           </>
         )}
 
-        {hasManageAccess(role) && <Link to={ROUTES.MANAGE.ROOT}>Quản lý</Link>}
-
-        {hasBrandAccess(role) && <Link to={ROUTES.MANAGE.ROOT}>Chuỗi rạp</Link>}
-
-        {role === 'SUPER_ADMIN' && <Link to={ROUTES.ADMIN.KYB}>Admin</Link>}
+        <Link
+          to={resolveManagementRoute(role)}
+          className='font-medium text-blue-600'
+        >
+          {resolveManagementLabel(role)}
+        </Link>
       </nav>
 
       {/* Auth actions */}
@@ -84,16 +93,44 @@ export default function Header() {
   )
 }
 
-// ─── Role helpers ────────────────────────────────────────────────────────────
+// ─── Route helpers ────────────────────────────────────────────────────────────
+function resolveManagementRoute(role: UserRole | undefined): string {
+  if (role === 'TICKET_STAFF') {
+    return ROUTES.MANAGE.POS
+  }
 
-function hasManageAccess(role: UserRole | undefined): boolean {
-  return (
-    role === 'CINEMA_MANAGER' ||
-    role === 'BRAND_ADMIN' ||
-    role === 'SUPER_ADMIN'
-  )
+  if (role === 'CINEMA_MANAGER') {
+    return ROUTES.MANAGE.SCREENINGS
+  }
+
+  if (role === 'BRAND_ADMIN') {
+    return ROUTES.MANAGE.CINEMAS
+  }
+
+  if (role === 'SUPER_ADMIN') {
+    return ROUTES.ADMIN.BRANDS
+  }
+
+  return ROUTES.MANAGE.BRAND_ONBOARDING
 }
 
-function hasBrandAccess(role: UserRole | undefined): boolean {
-  return role === 'BRAND_ADMIN' || role === 'SUPER_ADMIN'
+// ─── Role helpers ────────────────────────────────────────────────────────────
+function resolveManagementLabel(role: UserRole | undefined): string {
+  if (role === 'TICKET_STAFF') {
+    return 'POS bán vé'
+  }
+
+  if (role === 'CINEMA_MANAGER') {
+    return 'Quản lý cinema'
+  }
+
+  if (role === 'BRAND_ADMIN') {
+    return 'Quản lý brand'
+  }
+
+  if (role === 'SUPER_ADMIN') {
+    return 'Quản lý hệ thống'
+  }
+
+  return 'Đăng ký brand'
 }

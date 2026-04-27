@@ -11,3 +11,5 @@ export {
   selectUser,
   selectUserRole
 } from './auth.store'
+
+export { useLocationStore } from './location.store'

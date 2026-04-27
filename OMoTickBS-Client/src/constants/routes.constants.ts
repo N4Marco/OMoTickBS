@@ -11,6 +11,14 @@ export const ROUTES = {
     DETAIL: (id: string = ':id') => `/movies/${id}`
   },
 
+  CINEMAS: {
+    LIST: '/cinemas'
+  },
+
+  ARTIST: {
+    DETAIL: (id: string = ':id') => `/artist/${id}`
+  },
+
   BOOKING: {
     NEW: (screeningId: string = ':screeningId') =>
       `/booking/new/${screeningId}`,
@@ -24,12 +32,15 @@ export const ROUTES = {
 
   MANAGE: {
     ROOT: '/manage',
+    POS: '/manage/pos',
     SCREENINGS: '/manage/screenings',
     ROOMS: '/manage/rooms',
     EVENTS: '/manage/events',
     CINEMAS: '/manage/cinemas',
     MOVIES: '/manage/movies',
-    KYB: '/manage/kyb'
+    KYB: '/manage/kyb',
+    BRAND_ONBOARDING: '/manage/brand/register',
+    BRAND_ONBOARDING_STATUS: '/manage/brand/status'
   },
 
   ADMIN: {

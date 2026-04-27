@@ -1,6 +1,5 @@
 package com.n4marco.omotickbsserver.cinema.dto;
 
-import com.n4marco.omotickbsserver.brand.dto.CinemaDocumentDto;
 import com.n4marco.omotickbsserver.cinema.entity.Cinema;
 import com.n4marco.omotickbsserver.cinema.entity.CinemaStatus;
 

@@ -13,6 +13,7 @@ import com.n4marco.omotickbsserver.cinema.entity.CinemaDocumentType;
 import com.n4marco.omotickbsserver.cinema.entity.CinemaStatus;
 import com.n4marco.omotickbsserver.cinema.repository.CinemaDocumentRepository;
 import com.n4marco.omotickbsserver.cinema.repository.CinemaRepository;
+import com.n4marco.omotickbsserver.mapping.service.MapboxService;
 import com.n4marco.omotickbsserver.shared.entity.MediaType;
 import com.n4marco.omotickbsserver.shared.entity.VerificationMedia;
 import com.n4marco.omotickbsserver.shared.exception.AppException;
@@ -43,14 +44,14 @@ public class CinemaService {
     private final UserRoleScopeRepository userRoleScopeRepository;
     private final CloudinaryService cloudinaryService;
     private final BrandRepository brandRepository;
+    private final MapboxService mapboxService;
 
     /**
-     * Tạo chi nhánh rạp mới cho brand, kèm tài liệu KYB (nếu có).
+     * Tạo chi nhánh rạp mới cho brand.
      *
      * <p>Luồng hoạt động:
      * <ol>
      *   <li>Tải brand, kiểm tra tồn tại.</li>
-     *   <li>Từ chối nếu brand đang PENDING (đang chờ duyệt).</li>
      *   <li>Xác thực quyền: chủ brand (onboarding DRAFT) hoặc BRAND_ADMIN có scope.</li>
      *   <li>Xác định is_primary: true nếu chưa có rạp nào cho brand này.</li>
      *   <li>Lưu Cinema với status = DRAFT.</li>
@@ -72,13 +73,7 @@ public class CinemaService {
                 .orElseThrow(() -> AppException.notFound("ERR_BRAND_NOT_FOUND",
                         "Không tìm thấy brand với ID: " + brandId));
 
-        // 2. Brand PENDING → không được phép thêm rạp trong thời gian chờ duyệt
-        if (brand.getStatus() == BrandStatus.PENDING) {
-            throw AppException.badRequest("ERR_BRAND_PENDING_REVIEW",
-                    "Brand đang trong quá trình duyệt (PENDING). Không thể thêm rạp trong thời gian này.");
-        }
-
-        // 3. Kiểm tra quyền: chủ brand (flow onboarding DRAFT) hoặc BRAND_ADMIN scoped
+        // 2. Kiểm tra quyền: chủ brand (flow onboarding DRAFT) hoặc BRAND_ADMIN scoped
         boolean isOwner = brand.getOwner() != null
                 && brand.getOwner().getUserId().equals(currentUser.getUserId());
         boolean isBrandAdmin = userRoleScopeRepository
@@ -88,6 +83,12 @@ public class CinemaService {
         if (!isOwner && !isBrandAdmin) {
             throw AppException.forbidden("ERR_FORBIDDEN",
                     "Bạn không có quyền thêm rạp cho brand này.");
+        }
+
+        // 3. Kiểm tra trạng thái brand: Không cho phép thêm rạp khi brand đang chờ duyệt hoặc bị khóa
+        if (brand.getStatus() == BrandStatus.PENDING) {
+            throw AppException.badRequest("ERR_BRAND_PENDING_REVIEW",
+                    "Thương hiệu đang trong quá trình chờ duyệt, không thể thêm rạp mới.");
         }
 
         // 4. Rạp đầu tiên của brand → is_primary = true
@@ -246,6 +247,20 @@ public class CinemaService {
         }
 
         return CinemaResponse.from(cinema);
+    }
+
+    /**
+     * Lấy danh sách rạp public theo tọa độ (lat, lng).
+     * Gọi Mapbox API để lấy tên tỉnh, sau đó lọc rạp theo tỉnh đó.
+     */
+    @Transactional(readOnly = true)
+    public List<CinemaResponse> getActiveCinemasByCoordinates(Double lat, Double lng) {
+        if (lat == null || lng == null) {
+            return List.of();
+        }
+        String provinceName = mapboxService.getProvinceNameFromCoordinates(lat, lng);
+        List<Cinema> cinemas = cinemaRepository.findAllByProvinceNameAndStatusWithBrand(provinceName, CinemaStatus.ACTIVE);
+        return cinemas.stream().map(CinemaResponse::from).toList();
     }
 
     // ─── Submit Cinema reg ─────────────────────────────────────

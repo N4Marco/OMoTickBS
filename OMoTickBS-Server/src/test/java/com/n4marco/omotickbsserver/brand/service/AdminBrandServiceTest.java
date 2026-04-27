@@ -48,7 +48,6 @@ import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 
 import java.math.BigDecimal;
-import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -759,7 +758,7 @@ class AdminBrandServiceTest {
             assertThat(log.getEntityId()).isEqualTo(BRAND_ID);
             assertThat(log.getPreviousStatus()).isEqualTo(BrandStatus.PENDING.name());
             assertThat(log.getNextStatus()).isEqualTo(BrandStatus.PENDING.name());
-            assertThat(log.getActionReason()).isEqualTo(REJECT_REASON);
+            assertThat(log.getActionDescription()).isEqualTo(REJECT_REASON);
             assertThat(log.getActionBy()).isEqualTo(admin);
         }
 

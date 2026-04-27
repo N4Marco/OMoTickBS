@@ -1,6 +1,6 @@
 package com.n4marco.omotickbsserver.cinema.service;
 
-import com.n4marco.omotickbsserver.brand.dto.CinemaDocumentDto;
+import com.n4marco.omotickbsserver.cinema.dto.CinemaDocumentDto;
 import com.n4marco.omotickbsserver.cinema.dto.CinemaKybApproveResponse;
 import com.n4marco.omotickbsserver.cinema.dto.CinemaKybDetailResponse;
 import com.n4marco.omotickbsserver.cinema.dto.CinemaKybRejectResponse;
@@ -202,7 +202,7 @@ public class AdminCinemaKybService {
                 .entityId(cinemaId)
                 .previousStatus(CinemaStatus.PENDING.name())
                 .nextStatus(CinemaStatus.PENDING.name())
-                .actionReason(reason)
+                .actionDescription(reason)
                 .actionBy(currentUser)
                 .build());
 

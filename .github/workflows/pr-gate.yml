@@ -45,7 +45,7 @@ jobs:
   check-env:
     name: Validate Environment Variables
     needs: detect-changes
-    if: ${{ needs.detect-changes.outputs.backend == 'true' }}
+    if: ${{ needs.detect-changes.outputs.backend == 'true' || needs.detect-changes.outputs.frontend == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - name: Check required secrets & vars
@@ -53,8 +53,6 @@ jobs:
         run: |
           MISSING_COUNT=0
           
-          # Định nghĩa danh sách kiểm tra dưới dạng: "Tên_Biến|Giá_Trị"
-          # Cách này giúp chúng ta in được cái tên biến nào đang bị thiếu
           ENV_LIST=(
             "CI_DB_NAME|${{ vars.CI_DB_NAME }}"
             "CI_DB_USER|${{ vars.CI_DB_USER }}"
@@ -75,6 +73,9 @@ jobs:
             "CI_RESEND_API_KEY|${{ secrets.CI_RESEND_API_KEY }}"
             "CI_RESEND_FROM_EMAIL|${{ secrets.CI_RESEND_FROM_EMAIL }}"
             "CI_FIREBASE_PROJECT_ID|${{ secrets.CI_FIREBASE_PROJECT_ID }}"
+            "CI_CORS_ALLOWED_ORIGINS|${{ vars.CI_CORS_ALLOWED_ORIGINS }}"
+            "CI_MAPBOX_TOKEN|${{ secrets.CI_MAPBOX_TOKEN }}"
+            "CI_VITE_MAPBOX_TOKEN|${{ vars.CI_VITE_MAPBOX_TOKEN }}"
           )
 
           echo "🔍 Checking environment variables..."
@@ -191,6 +192,8 @@ jobs:
           RESEND_API_KEY: ${{ secrets.CI_RESEND_API_KEY }}
           RESEND_FROM_EMAIL: ${{ secrets.CI_RESEND_FROM_EMAIL }}
           FIREBASE_PROJECT_ID: ${{ secrets.CI_FIREBASE_PROJECT_ID }}
+          CORS_ALLOWED_ORIGINS: ${{ vars.CI_CORS_ALLOWED_ORIGINS }}
+          MAPBOX_TOKEN: ${{ secrets.CI_MAPBOX_TOKEN }}
 
       - name: Upload test reports
         uses: actions/upload-artifact@v4
@@ -234,4 +237,5 @@ jobs:
       - name: Build
         run: npm run build
         env:
-          VITE_API_BASE_URL: http://localhost:8080/api/v1
+          VITE_API_BASE_URL: ${{ vars.CI_VITE_API_BASE_URL }}
+          VITE_MAPBOX_TOKEN: ${{ vars.CI_VITE_MAPBOX_TOKEN }}

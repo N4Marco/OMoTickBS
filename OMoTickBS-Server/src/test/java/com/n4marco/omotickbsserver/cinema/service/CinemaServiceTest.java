@@ -13,6 +13,7 @@ import com.n4marco.omotickbsserver.cinema.entity.CinemaDocumentType;
 import com.n4marco.omotickbsserver.cinema.entity.CinemaStatus;
 import com.n4marco.omotickbsserver.cinema.repository.CinemaDocumentRepository;
 import com.n4marco.omotickbsserver.cinema.repository.CinemaRepository;
+import com.n4marco.omotickbsserver.mapping.service.MapboxService;
 import com.n4marco.omotickbsserver.shared.entity.MediaType;
 import com.n4marco.omotickbsserver.shared.entity.VerificationMedia;
 import com.n4marco.omotickbsserver.shared.exception.AppException;
@@ -61,6 +62,7 @@ class CinemaServiceTest {
     @Mock private VerificationMediaRepository verificationMediaRepository;
     @Mock private UserRoleScopeRepository userRoleScopeRepository;
     @Mock private CloudinaryService cloudinaryService;
+    @Mock private MapboxService mapboxService;
 
     @InjectMocks
     private CinemaService cinemaService;
@@ -260,7 +262,7 @@ class CinemaServiceTest {
         }
 
         @Test
-        @DisplayName("Brand đang PENDING → ERR_BRAND_PENDING_REVIEW (400)")
+        @DisplayName("Brand đang PENDING → ném ERR_BRAND_PENDING_REVIEW (400)")
         void createDraft_brandPending_throwsBrandPendingReview() {
             when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.of(pendingBrand));
 
@@ -909,6 +911,50 @@ class CinemaServiceTest {
                         assertThat(((AppException) ex).getCode()).isEqualTo("ERR_CINEMA_NOT_FOUND");
                         assertThat(((AppException) ex).getStatus()).isEqualTo(HttpStatus.NOT_FOUND);
                     });
+        }
+    }
+
+    @Nested
+    @DisplayName("getActiveCinemasByCoordinates")
+    class GetActiveCinemasByCoordinatesTests {
+
+        @Test
+        @DisplayName("lat hoặc lng null → trả về mảng rỗng")
+        void getActiveCinemasByCoordinates_nullCoordinates_returnsEmpty() {
+            List<CinemaResponse> result1 = cinemaService.getActiveCinemasByCoordinates(null, 105.0);
+            List<CinemaResponse> result2 = cinemaService.getActiveCinemasByCoordinates(21.0, null);
+            List<CinemaResponse> result3 = cinemaService.getActiveCinemasByCoordinates(null, null);
+
+            assertThat(result1).isEmpty();
+            assertThat(result2).isEmpty();
+            assertThat(result3).isEmpty();
+
+            verifyNoInteractions(mapboxService, cinemaRepository);
+        }
+
+        @Test
+        @DisplayName("lat, lng hợp lệ → lấy tên tỉnh từ mapbox và lọc rạp ACTIVE")
+        void getActiveCinemasByCoordinates_validCoordinates_returnsActiveCinemasInProvince() {
+            double lat = 21.0285;
+            double lng = 105.8542;
+            String province = "Hà Nội";
+
+            Cinema cinema = Cinema.builder()
+                    .cinemaId(CINEMA_ID).brand(activeBrand).name("CGV HN")
+                    .address("HN").provinceName(province)
+                    .lat(BigDecimal.valueOf(lat)).longitude(BigDecimal.valueOf(lng))
+                    .status(CinemaStatus.ACTIVE).isPrimary(true).build();
+
+            when(mapboxService.getProvinceNameFromCoordinates(lat, lng)).thenReturn(province);
+            when(cinemaRepository.findAllByProvinceNameAndStatusWithBrand(province, CinemaStatus.ACTIVE))
+                    .thenReturn(List.of(cinema));
+
+            List<CinemaResponse> result = cinemaService.getActiveCinemasByCoordinates(lat, lng);
+
+            assertThat(result).hasSize(1);
+            assertThat(result.get(0).cinemaId()).isEqualTo(CINEMA_ID);
+            verify(mapboxService).getProvinceNameFromCoordinates(lat, lng);
+            verify(cinemaRepository).findAllByProvinceNameAndStatusWithBrand(province, CinemaStatus.ACTIVE);
         }
     }
 }

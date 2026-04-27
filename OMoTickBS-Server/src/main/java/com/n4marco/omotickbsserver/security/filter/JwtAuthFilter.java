@@ -1,13 +1,13 @@
 package com.n4marco.omotickbsserver.security.filter;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.n4marco.omotickbsserver.security.jwt.JwtUtil;
 import com.n4marco.omotickbsserver.shared.response.ApiResponse;
 import com.n4marco.omotickbsserver.user.entity.User;
 import com.n4marco.omotickbsserver.user.repository.UserRepository;
 import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.ExpiredJwtException;
-import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -19,7 +19,6 @@ import org.springframework.security.web.authentication.WebAuthenticationDetailsS
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
-import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.util.UUID;
@@ -38,12 +37,12 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     private final JwtUtil jwtUtil;
     private final UserRepository userRepository;
     private final StringRedisTemplate redisTemplate;
-    private final ObjectMapper objectMapper;
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
-                                    FilterChain filterChain) throws IOException {
+                                    FilterChain filterChain) throws ServletException, IOException {
         try {
             String token = extractBearerToken(request);
 
@@ -73,15 +72,12 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                     }
                 }
             }
-
-            filterChain.doFilter(request, response);
-        } catch (ExpiredJwtException e) {
-            writeErrorResponse(response, "TOKEN_EXPIRED", "Access token đã hết hạn.");
-        } catch (JwtException e) {
-            writeErrorResponse(response, "TOKEN_INVALID", "Access token không hợp lệ.");
-        } catch (Exception e) {
-            writeErrorResponse(response, "AUTH_ERROR", "Lỗi xác thực, vui lòng thử lại.");
+        } catch (Exception ignored) {
+            // Bỏ qua lỗi token (hết hạn, sai chữ ký, v.v.), tiếp tục với vai trò guest (chưa đăng nhập)
+            SecurityContextHolder.clearContext();
         }
+
+        filterChain.doFilter(request, response);
     }
 
     // ─── Helper/Hàm tiện ích ─────────────────────────────────────────────────

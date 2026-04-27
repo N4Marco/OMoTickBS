@@ -1,13 +1,18 @@
 package com.n4marco.omotickbsserver.brand.entity;
 
+import com.n4marco.omotickbsserver.shared.entity.VerificationMedia;
 import com.n4marco.omotickbsserver.shared.entity.VerificationStatus;
 import com.n4marco.omotickbsserver.user.entity.User;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.Fetch;
+import org.hibernate.annotations.FetchMode;
 
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 @Entity
@@ -68,4 +73,9 @@ public class BrandDocument {
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private OffsetDateTime createdAt;
+
+    @OneToMany(mappedBy = "brandDocument", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Fetch(FetchMode.SUBSELECT)
+    @Builder.Default
+    private List<VerificationMedia> mediaList = new ArrayList<>();
 }

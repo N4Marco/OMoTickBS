@@ -5,8 +5,8 @@ import com.n4marco.omotickbsserver.brand.dto.BrandDocumentDto;
 import com.n4marco.omotickbsserver.brand.dto.BrandRejectResponse;
 import com.n4marco.omotickbsserver.brand.dto.BrandReviewDetailResponse;
 import com.n4marco.omotickbsserver.brand.dto.BrandReviewSummaryResponse;
-import com.n4marco.omotickbsserver.brand.dto.CinemaDocumentDto;
-import com.n4marco.omotickbsserver.brand.dto.CinemaDto;
+import com.n4marco.omotickbsserver.cinema.dto.CinemaDocumentDto;
+import com.n4marco.omotickbsserver.cinema.dto.CinemaDto;
 import com.n4marco.omotickbsserver.brand.entity.Brand;
 import com.n4marco.omotickbsserver.brand.entity.BrandDocument;
 import com.n4marco.omotickbsserver.brand.entity.BrandStatus;
@@ -103,20 +103,7 @@ public class AdminBrandService {
             cinemaDocDtos = mapCinemaDocuments(cinemaDocs);
         }
 
-        return new BrandReviewDetailResponse(
-                brand.getBrandId(),
-                brand.getName(),
-                brand.getLogoUrl(),
-                brand.getDescription(),
-                brand.getStatus(),
-                brand.getOwner() != null ? brand.getOwner().getEmail() : null,
-                brand.getOwner() != null ? brand.getOwner().getFullName() : null,
-                brand.getCreatedAt(),
-                brand.getSubmittedAt(),
-                brandDocDtos,
-                cinemaDto,
-                cinemaDocDtos
-        );
+        return BrandReviewDetailResponse.from(brand, brandDocDtos, cinemaDto, cinemaDocDtos);
     }
 
     // ─── Duyệt Brand (UC-035 nhánh Approve) ──────────────────────────────────
@@ -297,7 +284,7 @@ public class AdminBrandService {
                 .entityId(brandId)
                 .previousStatus(BrandStatus.PENDING.name())
                 .nextStatus(BrandStatus.PENDING.name())
-                .actionReason(reason)
+                .actionDescription(reason)
                 .actionBy(currentUser)
                 .build());
 
@@ -322,12 +309,7 @@ public class AdminBrandService {
                         Collectors.mapping(VerificationMedia::getFileUrl, Collectors.toList())));
 
         return docs.stream()
-                .map(doc -> new BrandDocumentDto(
-                        doc.getId(),
-                        doc.getDocumentType(),
-                        doc.getDocumentNote(),
-                        doc.getVerificationStatus(),
-                        mediaByDocId.getOrDefault(doc.getId(), List.of())))
+                .map(doc -> BrandDocumentDto.from(doc, mediaByDocId.getOrDefault(doc.getId(), List.of())))
                 .toList();
     }
 
@@ -343,12 +325,7 @@ public class AdminBrandService {
                         Collectors.mapping(VerificationMedia::getFileUrl, Collectors.toList())));
 
         return docs.stream()
-                .map(doc -> new CinemaDocumentDto(
-                        doc.getId(),
-                        doc.getDocumentType(),
-                        doc.getDocumentNote(),
-                        doc.getVerificationStatus(),
-                        mediaByDocId.getOrDefault(doc.getId(), List.of())))
+                .map(doc -> CinemaDocumentDto.from(doc, mediaByDocId.getOrDefault(doc.getId(), List.of())))
                 .toList();
     }
 }

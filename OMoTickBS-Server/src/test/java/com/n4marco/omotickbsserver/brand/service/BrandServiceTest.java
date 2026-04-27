@@ -101,6 +101,34 @@ class BrandServiceTest {
     }
 
     // ─────────────────────────────────────────────────────────────────────────
+    // checkName
+    // ─────────────────────────────────────────────────────────────────────────
+    @Nested
+    @DisplayName("checkName")
+    class CheckNameTests {
+
+        @Test
+        @DisplayName("tên chưa tồn tại (hoặc chỉ tồn tại của mình) → trả về exists=false")
+        void checkName_notTaken_returnsFalse() {
+            when(brandRepository.existsByNameIgnoreCaseAndOwner_UserIdNot("New Brand", USER_ID)).thenReturn(false);
+
+            var response = brandService.checkName("New Brand", memberUser);
+
+            assertThat(response.exists()).isFalse();
+        }
+
+        @Test
+        @DisplayName("tên đã bị người khác dùng → trả về exists=true")
+        void checkName_takenByOther_returnsTrue() {
+            when(brandRepository.existsByNameIgnoreCaseAndOwner_UserIdNot("Taken Brand", USER_ID)).thenReturn(true);
+
+            var response = brandService.checkName("Taken Brand", memberUser);
+
+            assertThat(response.exists()).isTrue();
+        }
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
     // createDraft
     // ─────────────────────────────────────────────────────────────────────────
     @Nested
@@ -112,7 +140,7 @@ class BrandServiceTest {
         void createDraft_success() {
             // Arrange
             CreateBrandRequest request = new CreateBrandRequest("CGV Việt Nam", "https://cdn/logo.png", "Chuỗi rạp lớn nhất");
-            when(brandRepository.existsByNameIgnoreCase("CGV Việt Nam")).thenReturn(false);
+            when(brandRepository.existsByNameIgnoreCaseAndOwner_UserIdNot("CGV Việt Nam", USER_ID)).thenReturn(false);
 
             Brand saved = Brand.builder()
                     .brandId(BRAND_ID)
@@ -138,9 +166,9 @@ class BrandServiceTest {
         }
 
         @Test
-        @DisplayName("trùng tên → ném ERR_BRAND_NAME_TAKEN (409 CONFLICT)")
+        @DisplayName("trùng tên với brand của người khác → ném ERR_BRAND_NAME_TAKEN (409 CONFLICT)")
         void createDraft_duplicateName_throwsConflict() {
-            when(brandRepository.existsByNameIgnoreCase("CGV Việt Nam")).thenReturn(true);
+            when(brandRepository.existsByNameIgnoreCaseAndOwner_UserIdNot("CGV Việt Nam", USER_ID)).thenReturn(true);
 
             assertThatThrownBy(() ->
                     brandService.createDraft(new CreateBrandRequest("CGV Việt Nam", null, null), memberUser))

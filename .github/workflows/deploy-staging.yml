@@ -23,7 +23,7 @@ jobs:
         uses: actions/checkout@v6
 
       - name: 🛠️ Filter Paths
-        uses: dorny/paths-filter@v3
+        uses: dorny/paths-filter@v4
         id: filter
         with:
           filters: |
@@ -124,7 +124,7 @@ jobs:
         with:
           context: ./OMoTickBS-Server
           push: true
-          tags: ghcr.io/${{ needs.validate.outputs.owner_lc }}/omotickbs-servers:staging-latest
+          tags: ghcr.io/${{ needs.validate.outputs.owner_lc }}/omotickbs-server:staging-latest
 
   # --- JOB 3: BUILD FRONTEND (Chạy song song với Backend) ---
   build-client:
@@ -206,7 +206,7 @@ jobs:
             FIREBASE_PROJECT_ID=${{ secrets.STAGING_FIREBASE_PROJECT_ID }}
             CORS_ALLOWED_ORIGINS=${{ vars.STAGING_CORS_ALLOWED_ORIGINS }}
             MAPBOX_TOKEN=${{ secrets.STAGING_MAPBOX_TOKEN }}
-            SERVER_IMAGE=ghcr.io/${{ needs.validate.outputs.owner_lc }}/omotickbs-servers:staging-latest
+            SERVER_IMAGE=ghcr.io/${{ needs.validate.outputs.owner_lc }}/omotickbs-server:staging-latest
             CLIENT_IMAGE=ghcr.io/${{ needs.validate.outputs.owner_lc }}/omotickbs-client:staging-latest
         with:
           host: ${{ secrets.STAGING_SSH_HOST }}

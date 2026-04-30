@@ -7,18 +7,13 @@ import {
 } from 'react-map-gl/mapbox'
 import { Navigation, Loader2 } from 'lucide-react'
 import { usePublicCinemas } from './hooks/use-public-cinemas'
+import { defaultCinemaAvatar } from '@/assets'
+import 'mapbox-gl/dist/mapbox-gl.css'
 
-/**
- * Token truy cập Mapbox mặc định.
- * Ưu tiên lấy từ biến môi trường VITE_MAPBOX_TOKEN.
- */
-const MAPBOX_TOKEN =
-  import.meta.env.VITE_MAPBOX_TOKEN ||
-  'pk.eyJ1IjoibWFwYm94IiwiYSI6ImNpejY4M29iazA2Z2gycXA4N2pmbDZmangifQ.-g_vE53SD2WrJ6tFX7QHmA'
+const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN
 
 /**
  * Component hiển thị danh sách rạp chiếu phim công khai kèm bản đồ tương tác.
- * Cho phép người dùng xem rạp gần mình và định vị trên Mapbox.
  */
 export function PublicCinemasView() {
   // Sử dụng custom hook để lấy dữ liệu rạp và trạng thái điều khiển bản đồ
@@ -35,11 +30,7 @@ export function PublicCinemasView() {
     handleSelectCinema
   } = usePublicCinemas()
 
-  // Ref điều khiển instance bản đồ Mapbox
   const mapRef = useRef<MapRef>(null)
-
-  const defaultLogo =
-    'https://ui-avatars.com/api/?name=C+N&background=random&color=fff'
 
   return (
     <div className='flex h-[calc(100vh-64px)] w-full overflow-hidden bg-gray-50'>
@@ -80,7 +71,7 @@ export function PublicCinemasView() {
                 onClick={() => handleSelectCinema(cinema)}
               >
                 <img
-                  src={cinema.logo || defaultLogo}
+                  src={cinema.logo || defaultCinemaAvatar}
                   alt={cinema.name}
                   className='h-16 w-16 rounded-full border-2 border-white object-cover shadow-sm'
                 />
@@ -112,7 +103,7 @@ export function PublicCinemasView() {
           ref={mapRef}
           {...viewState}
           onMove={(evt: ViewStateChangeEvent) => setViewState(evt.viewState)}
-          mapStyle='mapbox://styles/mapbox/light-v11'
+          mapStyle='mapbox://styles/mapbox/standard'
           mapboxAccessToken={MAPBOX_TOKEN}
         >
           {/* Marker vị trí của người dùng */}
@@ -154,7 +145,7 @@ export function PublicCinemasView() {
                     }`}
                   >
                     <img
-                      src={cinema.logo || defaultLogo}
+                      src={cinema.logo || defaultCinemaAvatar}
                       alt={cinema.name}
                       className={`h-8 w-8 rounded-full object-cover ${
                         isSelected ? 'opacity-90' : ''
@@ -163,7 +154,7 @@ export function PublicCinemasView() {
                   </div>
                   {/* Pin tail */}
                   <div
-                    className={`mx-auto mt-0.5 h-0 w-0 border-l-[6px] border-r-[6px] border-t-[8px] border-l-transparent border-r-transparent ${
+                    className={`mx-auto mt-0.5 h-0 w-0 border-l-[6px] border-r-[6px] border-t-8 border-l-transparent border-r-transparent ${
                       isSelected ? 'border-t-blue-600' : 'border-t-white'
                     }`}
                   ></div>
@@ -178,17 +169,6 @@ export function PublicCinemasView() {
           Bản đồ rạp chiếu phim OMoTick
         </div>
       </div>
-
-      <style
-        dangerouslySetInnerHTML={{
-          __html: `
-        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
-        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
-        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
-        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
-      `
-        }}
-      />
     </div>
   )
 }

@@ -8,16 +8,21 @@ import {
 } from 'lucide-react'
 import StepBasicInfo from './steps/StepBasicInfo'
 import StepAllDocuments from './steps/StepAllDocuments'
+import StepReview from './steps/StepReview'
 import { useBrandOnboarding } from './hooks/use-brand-onboarding'
 import { useInfiniteScroll } from '@/hooks/use-infinite-scroll'
 import type { BrandSummaryResponse, BrandStatus } from '@/types/brand.types'
+import { useAuthStore, selectIsAuthenticated } from '@/store'
+import { Link } from 'react-router-dom'
+import { ROUTES } from '@/constants/routes.constants'
 
 /**
  * Danh sách các nhãn cho từng bước trong quy trình đăng ký.
  */
 const STEP_LABELS = [
   { title: 'Thông tin & Logo' },
-  { title: 'Tài liệu pháp lý' }
+  { title: 'Tài liệu pháp lý' },
+  { title: 'Kiểm tra' }
 ]
 
 /**
@@ -35,6 +40,7 @@ const STATUS_COLORS: Record<string, string> = {
  * Hiển thị danh sách hồ sơ bên trái và nội dung form chi tiết bên phải.
  */
 export default function BrandOnboardingContainer() {
+  const isAuthenticated = useAuthStore(selectIsAuthenticated)
   const {
     myBrands,
     currentStep,
@@ -50,7 +56,9 @@ export default function BrandOnboardingContainer() {
     handleSelectBrand,
     handleCreateNew,
     handleBasicInfoNext,
-    handleDocumentsSubmit,
+    handleDocumentSave,
+    handleDocumentsNext,
+    handleFinalSubmit,
     handleBack
   } = useBrandOnboarding()
 
@@ -59,6 +67,37 @@ export default function BrandOnboardingContainer() {
     hasMore,
     isLoading: isFetchingMore
   })
+
+  if (!isAuthenticated) {
+    return (
+      <div className='flex h-[calc(100vh-64px)] flex-col items-center justify-center bg-gray-50 px-4 text-center'>
+        <div className='max-w-md rounded-2xl bg-white p-8 shadow-xl shadow-gray-200/50'>
+          <div className='mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-full bg-blue-50'>
+            <AlertCircleIcon className='h-8 w-8 text-blue-500' />
+          </div>
+          <h2 className='mb-2 text-2xl font-bold text-gray-900'>
+            Yêu cầu đăng nhập
+          </h2>
+          <p className='mb-8 text-gray-500'>
+            Bạn cần đăng nhập bằng tài khoản đối tác để có thể đăng ký và quản
+            lý thương hiệu rạp chiếu phim trên hệ thống OMoTick.
+          </p>
+          <div className='flex flex-col gap-3'>
+            <Link to={ROUTES.AUTH.LOGIN}>
+              <Button type='primary' size='large' className='w-full'>
+                Đăng nhập ngay
+              </Button>
+            </Link>
+            <Link to={ROUTES.AUTH.REGISTER}>
+              <Button size='large' className='w-full'>
+                Tạo tài khoản mới
+              </Button>
+            </Link>
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   /**
    * Tính toán thông điệp trạng thái dựa trên dữ liệu hồ sơ.
@@ -233,7 +272,7 @@ export default function BrandOnboardingContainer() {
             size='medium'
           />
 
-          <section className='rounded-3xl border border-gray-100 bg-white p-8 shadow-xl shadow-gray-200/50'>
+          <section className='rounded-3xl border border-gray-100 bg-white py-8 px-10 shadow-xl shadow-gray-200/50'>
             {currentStep === 0 && (
               <StepBasicInfo
                 key={brandId || 'new'}
@@ -248,8 +287,18 @@ export default function BrandOnboardingContainer() {
               <StepAllDocuments
                 key={brandId}
                 defaultValues={formData.documents}
-                onSubmit={handleDocumentsSubmit}
+                onSaveDocument={handleDocumentSave}
+                onNext={handleDocumentsNext}
                 onBack={handleBack}
+              />
+            )}
+
+            {currentStep === 2 && (
+              <StepReview
+                key={brandId}
+                formData={formData}
+                onBack={handleBack}
+                onSubmit={handleFinalSubmit}
               />
             )}
           </section>

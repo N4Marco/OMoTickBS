@@ -18,7 +18,6 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -56,16 +55,18 @@ public class BrandController {
     }
 
     /**
-     * Tải lên các tài liệu xác thực cho hồ sơ Brand.
+     * Tải lên các tài liệu xác thực cho hồ sơ Brand theo từng loại.
      */
-    @PostMapping(value = "/{brandId}/documents", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<ApiResponse<DocumentUploadResponse>> uploadDocuments(
+    @PostMapping(value = "/{brandId}/documents/{documentType}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ApiResponse<DocumentUploadResponse>> uploadDocument(
             @PathVariable UUID brandId,
-            @RequestPart("files") List<MultipartFile> files,
-            @RequestParam("documentTypes") List<String> documentTypes,
-            @RequestParam(required = false) Map<String, String> notes,
+            @PathVariable String documentType,
+            @RequestPart(value = "files", required = false) List<MultipartFile> files,
+            @RequestParam(value = "existingFileUrls", required = false) List<String> existingFileUrls,
+            @RequestParam(value = "note", required = false) String note,
             @AuthenticationPrincipal User currentUser) {
-        DocumentUploadResponse result = brandService.uploadDocuments(brandId, files, documentTypes, notes, currentUser);
+        DocumentUploadResponse result = brandService.uploadDocument(
+                brandId, documentType, files, existingFileUrls, note, currentUser);
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(result));
     }
 

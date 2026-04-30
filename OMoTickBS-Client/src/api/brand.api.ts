@@ -91,27 +91,32 @@ export async function updateBrandWithLogo(
 }
 
 /**
- * Tải lên các tài liệu pháp lý cho thương hiệu (Bước 2).
- * @param {string} brandId - ID của thương hiệu.
- * @param {Array} items - Danh sách các tài liệu (file, loại tài liệu, ghi chú).
- * @returns {Promise<DocumentUploadResponse>} Kết quả upload tài liệu.
+ * Cập nhật tài liệu pháp lý cho đúng một loại document bằng multipart/form-data.
+ * Payload đại diện cho trạng thái cuối của document type đó.
  */
-export async function uploadBrandDocuments(
+export async function uploadBrandDocument(
   brandId: string,
-  items: Array<{ file: File; documentType: BrandDocumentType; note?: string }>
+  documentType: BrandDocumentType,
+  payload: {
+    files?: File[]
+    existingFileUrls?: string[]
+    note?: string
+  }
 ): Promise<DocumentUploadResponse> {
   const formData = new FormData()
 
-  items.forEach(({ file, documentType, note }) => {
+  payload.files?.forEach((file) => {
     formData.append('files', file)
-    formData.append('documentTypes', documentType)
-    if (note) {
-      formData.append(`notes[${documentType}]`, note)
-    }
   })
 
+  payload.existingFileUrls?.forEach((url) => {
+    formData.append('existingFileUrls', url)
+  })
+
+  formData.append('note', payload.note ?? '')
+
   const res = await apiClient.post<ApiResponse<DocumentUploadResponse>>(
-    `/brands/${brandId}/documents`,
+    `/brands/${brandId}/documents/${documentType}`,
     formData
   )
   return res.data.data!

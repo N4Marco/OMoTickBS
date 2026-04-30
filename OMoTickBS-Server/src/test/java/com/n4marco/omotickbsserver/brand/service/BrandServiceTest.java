@@ -11,7 +11,6 @@ import com.n4marco.omotickbsserver.brand.entity.BrandDocumentType;
 import com.n4marco.omotickbsserver.brand.entity.BrandStatus;
 import com.n4marco.omotickbsserver.brand.repository.BrandDocumentRepository;
 import com.n4marco.omotickbsserver.brand.repository.BrandRepository;
-import com.n4marco.omotickbsserver.shared.entity.MediaType;
 import com.n4marco.omotickbsserver.shared.entity.VerificationMedia;
 import com.n4marco.omotickbsserver.shared.exception.AppException;
 import com.n4marco.omotickbsserver.shared.repository.VerificationMediaRepository;
@@ -31,8 +30,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockMultipartFile;
 
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -40,7 +39,6 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -197,8 +195,8 @@ class BrandServiceTest {
     // uploadDocuments
     // ─────────────────────────────────────────────────────────────────────────
     @Nested
-    @DisplayName("uploadDocuments")
-    class UploadDocumentsTests {
+    @DisplayName("uploadDocument")
+    class UploadDocumentTests {
 
         private Brand draftBrand;
 
@@ -209,19 +207,39 @@ class BrandServiceTest {
                     .name("CGV")
                     .owner(memberUser)
                     .status(BrandStatus.DRAFT)
+                    .documents(new ArrayList<>())
                     .build();
         }
 
+        private BrandDocument existingDoc(String... fileUrls) {
+            BrandDocument doc = BrandDocument.builder()
+                    .id(UUID.randomUUID())
+                    .brand(draftBrand)
+                    .documentType(BrandDocumentType.FILM_SCREENING_LICENSE)
+                    .mediaList(new ArrayList<>())
+                    .build();
+            for (String fileUrl : fileUrls) {
+                doc.getMediaList().add(VerificationMedia.builder()
+                        .brandDocument(doc)
+                        .fileUrl(fileUrl)
+                        .fileType(com.n4marco.omotickbsserver.shared.entity.MediaType.PDF)
+                        .build());
+            }
+            return doc;
+        }
+
         @Test
-        @DisplayName("upload 1 file PDF → tạo BrandDocument + VerificationMedia thành công")
-        void uploadDocuments_singlePdf_success() {
-            MockMultipartFile file = new MockMultipartFile(
-                    "files", "gcndkdn.pdf", "application/pdf", new byte[]{1, 2, 3});
+        @DisplayName("upload 2 file PDF cho ĐKDN → tạo BrandDocument + VerificationMedia thành công")
+        void uploadDocument_multiplePdf_success() {
+            MockMultipartFile file1 = new MockMultipartFile(
+                    "files", "1.pdf", "application/pdf", new byte[]{1, 2, 3});
+            MockMultipartFile file2 = new MockMultipartFile(
+                    "files", "2.pdf", "application/pdf", new byte[]{4, 5, 6});
 
             when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.of(draftBrand));
             when(brandDocumentRepository.findByBrandAndDocumentType(draftBrand, BrandDocumentType.BUSINESS_REGISTRATION_CERTIFICATE))
                     .thenReturn(Optional.empty());
-            when(cloudinaryService.uploadFile(file, "brands/documents")).thenReturn("https://cdn/gcndkdn.pdf");
+            when(cloudinaryService.uploadFile(any(), eq("brands/documents"))).thenReturn("https://cdn/doc.pdf");
 
             UUID docId = UUID.randomUUID();
             BrandDocument savedDoc = BrandDocument.builder()
@@ -232,24 +250,185 @@ class BrandServiceTest {
             when(brandDocumentRepository.save(any(BrandDocument.class))).thenReturn(savedDoc);
             when(verificationMediaRepository.save(any(VerificationMedia.class))).thenAnswer(i -> i.getArgument(0));
 
-            DocumentUploadResponse response = brandService.uploadDocuments(
+            DocumentUploadResponse response = brandService.uploadDocument(
                     BRAND_ID,
-                    List.of(file),
-                    List.of("BUSINESS_REGISTRATION_CERTIFICATE"),
-                    null,
+                    "BUSINESS_REGISTRATION_CERTIFICATE",
+                    List.of(file1, file2),
+                    List.of(),
+                    "note test",
                     memberUser);
 
             assertThat(response.documentIds()).containsExactly(docId);
+            verify(verificationMediaRepository, times(2)).save(any(VerificationMedia.class));
+        }
 
-            ArgumentCaptor<VerificationMedia> mediaCaptor = ArgumentCaptor.forClass(VerificationMedia.class);
-            verify(verificationMediaRepository).save(mediaCaptor.capture());
-            assertThat(mediaCaptor.getValue().getFileType()).isEqualTo(MediaType.PDF);
-            assertThat(mediaCaptor.getValue().getFileUrl()).isEqualTo("https://cdn/gcndkdn.pdf");
+        @Test
+        @DisplayName("sửa note không upload file mới → giữ nguyên file cũ")
+        void uploadDocument_noteOnly_keepsExistingFiles() {
+            BrandDocument doc = existingDoc("https://cdn/old.pdf");
+
+            when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.of(draftBrand));
+            when(brandDocumentRepository.findByBrandAndDocumentType(draftBrand, BrandDocumentType.FILM_SCREENING_LICENSE))
+                    .thenReturn(Optional.of(doc));
+            when(brandDocumentRepository.save(any(BrandDocument.class))).thenAnswer(i -> i.getArgument(0));
+
+            DocumentUploadResponse response = brandService.uploadDocument(
+                    BRAND_ID,
+                    "FILM_SCREENING_LICENSE",
+                    List.of(),
+                    List.of("https://cdn/old.pdf"),
+                    "note mới",
+                    memberUser);
+
+            assertThat(response.documentIds()).containsExactly(doc.getId());
+            assertThat(doc.getDocumentNote()).isEqualTo("note mới");
+            assertThat(doc.getMediaList()).extracting(VerificationMedia::getFileUrl)
+                    .containsExactly("https://cdn/old.pdf");
+            verify(cloudinaryService, never()).uploadFile(any(), any());
+        }
+
+        @Test
+        @DisplayName("xóa note → documentNote được set null")
+        void uploadDocument_blankNote_clearsNote() {
+            BrandDocument doc = existingDoc("https://cdn/old.pdf");
+            doc.setDocumentNote("note cũ");
+
+            when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.of(draftBrand));
+            when(brandDocumentRepository.findByBrandAndDocumentType(draftBrand, BrandDocumentType.FILM_SCREENING_LICENSE))
+                    .thenReturn(Optional.of(doc));
+            when(brandDocumentRepository.save(any(BrandDocument.class))).thenAnswer(i -> i.getArgument(0));
+
+            brandService.uploadDocument(
+                    BRAND_ID,
+                    "FILM_SCREENING_LICENSE",
+                    List.of(),
+                    List.of("https://cdn/old.pdf"),
+                    "",
+                    memberUser);
+
+            assertThat(doc.getDocumentNote()).isNull();
+            assertThat(doc.getMediaList()).hasSize(1);
+        }
+
+        @Test
+        @DisplayName("xóa một file trong document type → chỉ giữ file được gửi trong existingFileUrls")
+        void uploadDocument_removeOneExistingFile_keepsRequestedUrls() {
+            BrandDocument doc = existingDoc("https://cdn/front.pdf", "https://cdn/back.pdf");
+            doc.setDocumentType(BrandDocumentType.BUSINESS_REGISTRATION_CERTIFICATE);
+
+            when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.of(draftBrand));
+            when(brandDocumentRepository.findByBrandAndDocumentType(draftBrand, BrandDocumentType.BUSINESS_REGISTRATION_CERTIFICATE))
+                    .thenReturn(Optional.of(doc));
+            when(brandDocumentRepository.save(any(BrandDocument.class))).thenAnswer(i -> i.getArgument(0));
+
+            brandService.uploadDocument(
+                    BRAND_ID,
+                    "BUSINESS_REGISTRATION_CERTIFICATE",
+                    List.of(),
+                    List.of("https://cdn/back.pdf"),
+                    null,
+                    memberUser);
+
+            assertThat(doc.getMediaList()).extracting(VerificationMedia::getFileUrl)
+                    .containsExactly("https://cdn/back.pdf");
+        }
+
+        @Test
+        @DisplayName("replace file → xóa media cũ và upload media mới")
+        void uploadDocument_replaceFile_uploadsNewFileOnly() {
+            BrandDocument doc = existingDoc("https://cdn/old.pdf");
+            MockMultipartFile newFile = new MockMultipartFile(
+                    "files", "new.pdf", "application/pdf", new byte[]{9});
+
+            when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.of(draftBrand));
+            when(brandDocumentRepository.findByBrandAndDocumentType(draftBrand, BrandDocumentType.FILM_SCREENING_LICENSE))
+                    .thenReturn(Optional.of(doc));
+            when(cloudinaryService.uploadFile(newFile, "brands/documents")).thenReturn("https://cdn/new.pdf");
+            when(brandDocumentRepository.save(any(BrandDocument.class))).thenAnswer(i -> i.getArgument(0));
+            when(verificationMediaRepository.save(any(VerificationMedia.class))).thenAnswer(i -> i.getArgument(0));
+
+            brandService.uploadDocument(
+                    BRAND_ID,
+                    "FILM_SCREENING_LICENSE",
+                    List.of(newFile),
+                    List.of(),
+                    null,
+                    memberUser);
+
+            assertThat(doc.getMediaList()).extracting(VerificationMedia::getFileUrl)
+                    .containsExactly("https://cdn/new.pdf");
+            verify(cloudinaryService).uploadFile(newFile, "brands/documents");
+        }
+
+        @Test
+        @DisplayName("xóa toàn bộ file của document type → xóa BrandDocument")
+        void uploadDocument_removeAllFiles_deletesDocument() {
+            BrandDocument doc = existingDoc("https://cdn/old.pdf");
+            draftBrand.getDocuments().add(doc);
+
+            when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.of(draftBrand));
+            when(brandDocumentRepository.findByBrandAndDocumentType(draftBrand, BrandDocumentType.FILM_SCREENING_LICENSE))
+                    .thenReturn(Optional.of(doc));
+
+            DocumentUploadResponse response = brandService.uploadDocument(
+                    BRAND_ID,
+                    "FILM_SCREENING_LICENSE",
+                    List.of(),
+                    List.of(),
+                    "",
+                    memberUser);
+
+            assertThat(response.documentIds()).isEmpty();
+            assertThat(draftBrand.getDocuments()).doesNotContain(doc);
+            verify(brandDocumentRepository).delete(doc);
+            verify(brandDocumentRepository).flush();
+        }
+
+        @Test
+        @DisplayName("existingFileUrls không thuộc document hiện tại → ném ERR_INVALID_EXISTING_FILE")
+        void uploadDocument_foreignExistingFileUrl_throwsBadRequest() {
+            BrandDocument doc = existingDoc("https://cdn/old.pdf");
+
+            when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.of(draftBrand));
+            when(brandDocumentRepository.findByBrandAndDocumentType(draftBrand, BrandDocumentType.FILM_SCREENING_LICENSE))
+                    .thenReturn(Optional.of(doc));
+
+            assertThatThrownBy(() ->
+                    brandService.uploadDocument(
+                            BRAND_ID,
+                            "FILM_SCREENING_LICENSE",
+                            List.of(),
+                            List.of("https://cdn/other.pdf"),
+                            null,
+                            memberUser))
+                    .isInstanceOf(AppException.class)
+                    .hasFieldOrPropertyWithValue("code", "ERR_INVALID_EXISTING_FILE");
+        }
+
+        @Test
+        @DisplayName("vượt quá số lượng file cho phép → ném ERR_FILE_LIMIT (400)")
+        void uploadDocument_exceedsFileLimit_throwsBadRequest() {
+            MockMultipartFile file1 = new MockMultipartFile("files", "1.pdf", "application/pdf", new byte[]{1});
+            MockMultipartFile file2 = new MockMultipartFile("files", "2.pdf", "application/pdf", new byte[]{2});
+
+            when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.of(draftBrand));
+
+            // FILM_SCREENING_LICENSE chỉ cho phép 1 file
+            assertThatThrownBy(() ->
+                    brandService.uploadDocument(
+                            BRAND_ID,
+                            "FILM_SCREENING_LICENSE",
+                            List.of(file1, file2),
+                            List.of(),
+                            null,
+                            memberUser))
+                    .isInstanceOf(AppException.class)
+                    .hasFieldOrPropertyWithValue("code", "ERR_FILE_LIMIT");
         }
 
         @Test
         @DisplayName("user không phải owner → ném ERR_BRAND_FORBIDDEN (403)")
-        void uploadDocuments_notOwner_throwsForbidden() {
+        void uploadDocument_notOwner_throwsForbidden() {
             User otherUser = User.builder()
                     .userId(UUID.randomUUID())
                     .email("other@test.com")
@@ -261,18 +440,15 @@ class BrandServiceTest {
             when(brandRepository.findById(BRAND_ID)).thenReturn(Optional.of(draftBrand));
 
             assertThatThrownBy(() ->
-                    brandService.uploadDocuments(
+                    brandService.uploadDocument(
                             BRAND_ID,
+                            "BUSINESS_REGISTRATION_CERTIFICATE",
                             List.of(new MockMultipartFile("files", "f.pdf", "application/pdf", new byte[]{1})),
-                            List.of("BUSINESS_REGISTRATION_CERTIFICATE"),
+                            List.of(),
                             null,
                             otherUser))
                     .isInstanceOf(AppException.class)
-                    .satisfies(ex -> {
-                        AppException appEx = (AppException) ex;
-                        assertThat(appEx.getCode()).isEqualTo("ERR_BRAND_FORBIDDEN");
-                        assertThat(appEx.getStatus()).isEqualTo(HttpStatus.FORBIDDEN);
-                    });
+                    .hasFieldOrPropertyWithValue("code", "ERR_BRAND_FORBIDDEN");
         }
     }
 

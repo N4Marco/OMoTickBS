@@ -2,44 +2,39 @@ import { useState } from 'react'
 import { Modal, Button, Input } from 'antd'
 import { MapPin, Navigation, Search, CheckCircle2 } from 'lucide-react'
 import { useLocationStore } from '@/store'
+import { hanoiPict, danangPict, huePict, tphcmPict } from '@/assets'
 
-// Mock Data for Famous Locations
 const FAMOUS_LOCATIONS = [
   {
     id: 'hanoi',
     name: 'Hà Nội',
-    image:
-      'https://images.unsplash.com/photo-1599707367072-cd6ada2bc375?q=80&w=200&auto=format&fit=crop',
+    image: hanoiPict,
     lat: 21.028511,
     lng: 105.804817
   },
   {
     id: 'hcm',
     name: 'TP. Hồ Chí Minh',
-    image:
-      'https://images.unsplash.com/photo-1583417319070-4a69db38a482?q=80&w=200&auto=format&fit=crop',
+    image: tphcmPict,
     lat: 10.762622,
     lng: 106.660172
   },
   {
     id: 'danang',
     name: 'Đà Nẵng',
-    image:
-      'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?q=80&w=200&auto=format&fit=crop',
+    image: danangPict,
     lat: 16.054407,
     lng: 108.202167
   },
   {
-    id: 'nhatrang',
-    name: 'Khánh Hòa',
-    image:
-      'https://images.unsplash.com/photo-1582291585172-e6186b5deaf5?q=80&w=200&auto=format&fit=crop',
+    id: 'hue',
+    name: 'Huế',
+    image: huePict,
     lat: 12.238791,
     lng: 109.196749
   }
 ]
 
-// Mock Alphabet Data
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')
 
 const PROVINCES = [

@@ -65,9 +65,12 @@ export interface BrandLogoValues {
 }
 
 export interface DocumentUploadItem {
-  file: File | null
-  previewUrl: string
+  files: File[]
+  previewUrls: string[]
+  existingFileUrls: string[]
   note: string
+  isSaved?: boolean
+  hasPersistedDocument?: boolean
 }
 
 export interface AllDocumentsFormValues {

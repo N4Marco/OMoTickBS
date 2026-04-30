@@ -2,17 +2,26 @@ import { useState, useEffect } from 'react'
 import { Alert, Button, Divider } from 'antd'
 import DocumentUploader from './DocumentUploader'
 import type { ApiError } from '@/lib/axios'
-import type { AllDocumentsFormValues } from '@/types/brand.types'
+import type {
+  AllDocumentsFormValues,
+  DocumentUploadItem,
+  BrandDocumentType
+} from '@/types/brand.types'
 
 interface Props {
   defaultValues: AllDocumentsFormValues
-  onSubmit: (values: AllDocumentsFormValues) => Promise<void>
+  onSaveDocument: (
+    type: BrandDocumentType,
+    item: DocumentUploadItem
+  ) => Promise<DocumentUploadItem | null>
+  onNext: () => void
   onBack: () => void
 }
 
 export default function StepAllDocuments({
   defaultValues,
-  onSubmit,
+  onSaveDocument,
+  onNext,
   onBack
 }: Props) {
   const [businessLicense, setBusinessLicense] = useState(
@@ -29,47 +38,35 @@ export default function StepAllDocuments({
     setTrademarkCertificate(defaultValues.trademarkCertificate)
   }, [defaultValues])
 
-  const [validationError, setValidationError] = useState<string | null>(null)
   const [serverError, setServerError] = useState<string | null>(null)
-  const [isSubmitting, setIsSubmitting] = useState(false)
 
-  const handleSubmit = async () => {
-    if (!businessLicense) {
-      setValidationError(
-        'Vui lòng tải lên Giấy chứng nhận đăng ký doanh nghiệp.'
-      )
-      return
-    }
-    if (!filmLicense) {
-      setValidationError('Vui lòng tải lên Giấy phép phổ biến phim.')
-      return
-    }
-    if (!trademarkCertificate) {
-      setValidationError('Vui lòng tải lên Giấy chứng nhận nhãn hiệu.')
-      return
-    }
-    setValidationError(null)
+  const handleSaveWrapper = async (
+    type: BrandDocumentType,
+    item: DocumentUploadItem
+  ): Promise<DocumentUploadItem | null> => {
     setServerError(null)
-    setIsSubmitting(true)
     try {
-      await onSubmit({ businessLicense, filmLicense, trademarkCertificate })
+      return await onSaveDocument(type, item)
     } catch (err) {
       const apiErr = err as ApiError
-      setServerError(apiErr.userMessage ?? 'Có lỗi xảy ra. Vui lòng thử lại.')
-    } finally {
-      setIsSubmitting(false)
+      setServerError(
+        apiErr.userMessage ??
+          'Có lỗi xảy ra khi lưu tài liệu. Vui lòng thử lại.'
+      )
+      throw err // Rethrow to let DocumentUploader know it failed
     }
   }
 
-  return (
-    <div className='mx-auto max-w-lg'>
-      <h2 className='mb-1 text-xl font-semibold text-gray-900'>
-        Tài liệu pháp lý
-      </h2>
-      <p className='mb-6 text-sm text-gray-500'>
-        Tải lên đầy đủ 3 loại giấy tờ bắt buộc để nộp hồ sơ đăng ký thương hiệu.
-      </p>
+  const isDocumentSaved = (item: DocumentUploadItem | null) =>
+    Boolean(item?.isSaved && item.previewUrls.length > 0)
 
+  const allSaved =
+    isDocumentSaved(businessLicense) &&
+    isDocumentSaved(filmLicense) &&
+    isDocumentSaved(trademarkCertificate)
+
+  return (
+    <div className='mx-auto'>
       {serverError && (
         <Alert className='mb-4' type='error' message={serverError} showIcon />
       )}
@@ -80,6 +77,10 @@ export default function StepAllDocuments({
           hint='Do cơ quan nhà nước cấp — JPEG, PNG, WebP hoặc PDF, tối đa 10MB'
           value={businessLicense}
           onChange={setBusinessLicense}
+          maxFiles={2}
+          onSave={(item) =>
+            handleSaveWrapper('BUSINESS_REGISTRATION_CERTIFICATE', item)
+          }
         />
 
         <Divider />
@@ -89,6 +90,8 @@ export default function StepAllDocuments({
           hint='Do Cục Điện ảnh cấp — JPEG, PNG, WebP hoặc PDF, tối đa 10MB'
           value={filmLicense}
           onChange={setFilmLicense}
+          maxFiles={1}
+          onSave={(item) => handleSaveWrapper('FILM_SCREENING_LICENSE', item)}
         />
 
         <Divider />
@@ -98,12 +101,10 @@ export default function StepAllDocuments({
           hint='Do Cục Sở hữu trí tuệ cấp — JPEG, PNG, WebP hoặc PDF, tối đa 10MB'
           value={trademarkCertificate}
           onChange={setTrademarkCertificate}
+          maxFiles={1}
+          onSave={(item) => handleSaveWrapper('TRADEMARK_CERTIFICATE', item)}
         />
       </div>
-
-      {validationError && (
-        <p className='mt-4 text-sm text-red-500'>{validationError}</p>
-      )}
 
       <div className='mt-8 flex justify-between'>
         <Button size='large' onClick={onBack}>
@@ -112,10 +113,10 @@ export default function StepAllDocuments({
         <Button
           type='primary'
           size='large'
-          loading={isSubmitting}
-          onClick={handleSubmit}
+          disabled={!allSaved}
+          onClick={onNext}
         >
-          Nộp hồ sơ
+          Tiếp theo
         </Button>
       </div>
     </div>

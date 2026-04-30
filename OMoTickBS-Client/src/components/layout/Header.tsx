@@ -1,5 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom'
-import { Button } from 'antd'
+import { Button, Dropdown } from 'antd'
 import {
   useAuthStore,
   selectUser,
@@ -10,6 +10,7 @@ import { logout as logoutApi } from '@/api/auth.api'
 import { ROUTES } from '@/constants/routes.constants'
 import type { UserRole } from '@/types/auth.types'
 import { LocationSelector } from '@/components/shared/LocationSelector/LocationSelector'
+import { faviconTrans } from '@/assets'
 
 /**
  * Header điều hướng toàn cục. Hiển thị các liên kết theo vai trò và nút đăng xuất.
@@ -35,46 +36,79 @@ export default function Header() {
       <div className='flex items-center gap-6'>
         <Link
           to={ROUTES.HOME}
-          className='text-lg font-bold text-blue-600 no-underline'
+          className='flex items-center gap-2 text-lg font-bold text-[#1f324d] no-underline'
         >
+          <img
+            src={faviconTrans}
+            alt='OMoTickBS'
+            className='h-12 w-12 object-contain'
+          />
           OMoTickBS
         </Link>
         <div className='h-8 w-px bg-gray-200' />
+
         <LocationSelector />
+
+        {/* Nav links */}
+        <nav className='flex items-center gap-4 text-sm text-gray-700'>
+          <Link to={ROUTES.MOVIES.LIST}>Phim</Link>
+          <Link to={ROUTES.CINEMAS.LIST}>Rạp phim</Link>
+
+          {isAuthenticated && (
+            <>
+              <Link to={ROUTES.TICKETS}>Vé của tôi</Link>
+              <Link to={ROUTES.LOYALTY}>Điểm thưởng</Link>
+              {role === 'BRAND_ADMIN' && (
+                <Link to={ROUTES.MANAGE.BRAND_ONBOARDING}>Hồ sơ Brand</Link>
+              )}
+            </>
+          )}
+
+          <Link
+            to={resolveManagementRoute(role)}
+            className='font-medium text-blue-600'
+          >
+            {resolveManagementLabel(role)}
+          </Link>
+        </nav>
       </div>
-
-      {/* Nav links */}
-      <nav className='flex items-center gap-4 text-sm text-gray-700'>
-        <Link to={ROUTES.MOVIES.LIST}>Phim</Link>
-        <Link to={ROUTES.CINEMAS.LIST}>Rạp phim</Link>
-
-        {isAuthenticated && (
-          <>
-            <Link to={ROUTES.PROFILE}>Tài khoản</Link>
-            <Link to={ROUTES.TICKETS}>Vé của tôi</Link>
-            <Link to={ROUTES.LOYALTY}>Điểm thưởng</Link>
-            {role === 'BRAND_ADMIN' && (
-              <Link to={ROUTES.MANAGE.BRAND_ONBOARDING}>Hồ sơ Brand</Link>
-            )}
-          </>
-        )}
-
-        <Link
-          to={resolveManagementRoute(role)}
-          className='font-medium text-blue-600'
-        >
-          {resolveManagementLabel(role)}
-        </Link>
-      </nav>
 
       {/* Auth actions */}
       <div className='flex items-center gap-2'>
         {isAuthenticated ? (
           <>
             <span className='text-sm text-gray-500'>{user?.fullName}</span>
-            <Button size='small' onClick={handleLogout}>
-              Đăng xuất
-            </Button>
+            <Dropdown
+              menu={{
+                items: [
+                  {
+                    key: 'profile',
+                    label: <Link to={ROUTES.PROFILE}>Tài khoản</Link>
+                  },
+                  {
+                    key: 'logout',
+                    danger: true,
+                    label: 'Đăng xuất',
+                    onClick: handleLogout
+                  }
+                ]
+              }}
+              placement='bottomRight'
+              trigger={['click']}
+            >
+              <div className='cursor-pointer rounded-full border-2 border-transparent transition-all hover:border-blue-500'>
+                <img
+                  src={
+                    user?.avatarUrl ||
+                    `https://ui-avatars.com/api/?name=${encodeURIComponent(
+                      user?.fullName || 'User'
+                    )}&background=1f324d&color=fff`
+                  }
+                  alt={user?.fullName || 'Avatar'}
+                  className='h-9 w-9 rounded-full object-cover shadow-sm'
+                />
+              </div>
+            </Dropdown>
           </>
         ) : (
           <>

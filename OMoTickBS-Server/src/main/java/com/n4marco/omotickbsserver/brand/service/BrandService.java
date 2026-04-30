@@ -116,61 +116,120 @@ public class BrandService {
     }
 
     /**
-     * Upload tài liệu pháp lý.
+     * Cập nhật tài liệu pháp lý cho một loại tài liệu cụ thể.
+     * Request là trạng thái cuối của document type đó:
+     * existingFileUrls là các file cũ còn giữ, files là các file mới thêm.
      */
     @Transactional
-    public DocumentUploadResponse uploadDocuments(
+    public DocumentUploadResponse uploadDocument(
             UUID brandId,
+            String documentType,
             List<MultipartFile> files,
-            List<String> documentTypes,
-            Map<String, String> notes,
+            List<String> existingFileUrls,
+            String note,
             User currentUser) {
 
         Brand brand = findBrandAndVerifyOwner(brandId, currentUser);
+        BrandDocumentType docType = parseBrandDocumentType(documentType);
+        Optional<BrandDocument> currentDoc = brandDocumentRepository.findByBrandAndDocumentType(brand, docType);
+        List<MultipartFile> newFiles = normalizeFiles(files);
+        List<String> keptFileUrls = normalizeExistingFileUrls(existingFileUrls);
+        validateKeptFileUrls(currentDoc.orElse(null), keptFileUrls);
 
-        // Cache BrandDocument đã lưu trong transaction này để tránh tạo trùng
-        Map<BrandDocumentType, BrandDocument> docCache = new HashMap<>();
-        List<UUID> savedDocumentIds = new ArrayList<>();
+        // Kiểm tra số lượng file giới hạn cho từng loại
+        int maxFiles = switch (docType) {
+            case BUSINESS_REGISTRATION_CERTIFICATE -> 2;
+            case FILM_SCREENING_LICENSE, TRADEMARK_CERTIFICATE -> 1;
+        };
 
-        for (int i = 0; i < files.size(); i++) {
-            MultipartFile file = files.get(i);
-            BrandDocumentType docType = parseBrandDocumentType(documentTypes.get(i));
+        int finalFileCount = keptFileUrls.size() + newFiles.size();
+        if (finalFileCount > maxFiles) {
+            throw AppException.badRequest("ERR_FILE_LIMIT",
+                    "Loại tài liệu " + docType + " chỉ cho phép tối đa " + maxFiles + " file.");
+        }
+
+        if (finalFileCount == 0) {
+            currentDoc.ifPresent(oldDoc -> {
+                brand.getDocuments().remove(oldDoc);
+                brandDocumentRepository.delete(oldDoc);
+                brandDocumentRepository.flush();
+            });
+            return new DocumentUploadResponse(List.of());
+        }
+
+        BrandDocument doc = currentDoc.orElseGet(() -> BrandDocument.builder()
+                .brand(brand)
+                .documentType(docType)
+                .build());
+
+        if (note != null) {
+            doc.setDocumentNote(note.isBlank() ? null : note);
+        }
+
+        if (doc.getId() == null) {
+            doc = brandDocumentRepository.save(doc);
+            brand.getDocuments().add(doc);
+        }
+
+        doc.getMediaList().removeIf(media -> !keptFileUrls.contains(media.getFileUrl()));
+
+        for (MultipartFile file : newFiles) {
             MediaType fileType = MediaUtil.resolveMediaType(file.getOriginalFilename(), file.getContentType());
             String fileUrl = cloudinaryService.uploadFile(file, BRAND_DOCS_FOLDER);
 
-            // Tìm hoặc tạo BrandDocument cho (brand, documentType)
-            BrandDocument doc = docCache.computeIfAbsent(docType, type ->
-                    brandDocumentRepository
-                            .findByBrandAndDocumentType(brand, type)
-                            .orElseGet(() -> BrandDocument.builder()
-                                    .brand(brand)
-                                    .documentType(type)
-                                    .build()));
-
-            // Ghi note một lần per documentType (từ map notes)
-            if (notes != null) {
-                String note = notes.get(docType.name());
-                if (note != null && !note.isBlank()) {
-                    doc.setDocumentNote(note);
-                }
-            }
-            doc = brandDocumentRepository.save(doc);
-            docCache.put(docType, doc); // cập nhật cache với entity đã persist
-
-            // Lưu VerificationMedia
             VerificationMedia media = VerificationMedia.builder()
                     .brandDocument(doc)
                     .fileUrl(fileUrl)
                     .fileType(fileType)
                     .build();
+            doc.getMediaList().add(media);
             verificationMediaRepository.save(media);
-
-            if (!savedDocumentIds.contains(doc.getId())) {
-                savedDocumentIds.add(doc.getId());
-            }
         }
 
-        return new DocumentUploadResponse(savedDocumentIds);
+        doc = brandDocumentRepository.save(doc);
+        return new DocumentUploadResponse(List.of(doc.getId()));
+    }
+
+    private List<MultipartFile> normalizeFiles(List<MultipartFile> files) {
+        if (files == null) {
+            return List.of();
+        }
+        return files.stream()
+                .filter(file -> file != null && !file.isEmpty())
+                .toList();
+    }
+
+    private List<String> normalizeExistingFileUrls(List<String> existingFileUrls) {
+        if (existingFileUrls == null) {
+            return List.of();
+        }
+        return existingFileUrls.stream()
+                .filter(Objects::nonNull)
+                .map(String::trim)
+                .filter(url -> !url.isBlank())
+                .collect(java.util.stream.Collectors.collectingAndThen(
+                        java.util.stream.Collectors.toCollection(LinkedHashSet::new),
+                        ArrayList::new));
+    }
+
+    private void validateKeptFileUrls(BrandDocument currentDoc, List<String> keptFileUrls) {
+        if (keptFileUrls.isEmpty()) {
+            return;
+        }
+        if (currentDoc == null) {
+            throw AppException.badRequest("ERR_INVALID_EXISTING_FILE",
+                    "existingFileUrls chứa file không thuộc document hiện tại.");
+        }
+
+        Set<String> currentUrls = currentDoc.getMediaList().stream()
+                .map(VerificationMedia::getFileUrl)
+                .collect(java.util.stream.Collectors.toSet());
+
+        boolean hasForeignUrl = keptFileUrls.stream().anyMatch(url -> !currentUrls.contains(url));
+        if (hasForeignUrl) {
+            throw AppException.badRequest("ERR_INVALID_EXISTING_FILE",
+                    "existingFileUrls chứa file không thuộc document hiện tại.");
+        }
     }
 
     // ─── Submit Brand reg ─────────────────────────────────────

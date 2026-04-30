@@ -13,7 +13,7 @@ import {
   getBrandById,
   submitBrand,
   updateBrandWithLogo,
-  uploadBrandDocuments
+  uploadBrandDocument
 } from '@/api/brand.api'
 import { ROUTES } from '@/constants/routes.constants'
 import { QUERY_KEYS } from '@/constants/query-keys.constants'
@@ -31,7 +31,7 @@ import type {
 /**
  * Interface đại diện cho dữ liệu form thu thập qua các bước onboarding.
  */
-interface OnboardingFormData {
+export interface OnboardingFormData {
   basicInfo: BrandBasicInfoValues
   logo: BrandLogoValues
   documents: AllDocumentsFormValues
@@ -57,10 +57,30 @@ const mapDocToItem = (
   const doc = docs.find((d) => d.documentType === type)
   if (!doc) return null
   return {
-    file: null,
-    previewUrl: doc.fileUrls[0] || '',
-    note: doc.documentNote || ''
+    files: [],
+    previewUrls: doc.fileUrls || [],
+    existingFileUrls: doc.fileUrls || [],
+    note: doc.documentNote || '',
+    isSaved: true,
+    hasPersistedDocument: true
   }
+}
+
+const mapDocsToFormValues = (
+  docs: BrandDocumentDto[]
+): AllDocumentsFormValues => ({
+  businessLicense: mapDocToItem(docs, 'BUSINESS_REGISTRATION_CERTIFICATE'),
+  filmLicense: mapDocToItem(docs, 'FILM_SCREENING_LICENSE'),
+  trademarkCertificate: mapDocToItem(docs, 'TRADEMARK_CERTIFICATE')
+})
+
+const documentTypeToFormKey: Record<
+  BrandDocumentType,
+  keyof AllDocumentsFormValues
+> = {
+  BUSINESS_REGISTRATION_CERTIFICATE: 'businessLicense',
+  FILM_SCREENING_LICENSE: 'filmLicense',
+  TRADEMARK_CERTIFICATE: 'trademarkCertificate'
 }
 
 /**
@@ -115,9 +135,7 @@ export function useBrandOnboarding() {
       const brand = await getBrandById(brandId)
 
       const docs = brand.documents || []
-      const biz = mapDocToItem(docs, 'BUSINESS_REGISTRATION_CERTIFICATE')
-      const film = mapDocToItem(docs, 'FILM_SCREENING_LICENSE')
-      const tm = mapDocToItem(docs, 'TRADEMARK_CERTIFICATE')
+      const documents = mapDocsToFormValues(docs)
 
       setFormData({
         basicInfo: {
@@ -128,11 +146,7 @@ export function useBrandOnboarding() {
           logoFile: null,
           logoPreviewUrl: brand.logoUrl ?? null
         },
-        documents: {
-          businessLicense: biz,
-          filmLicense: film,
-          trademarkCertificate: tm
-        }
+        documents
       })
 
       // Tự động nhảy bước 2 (Tài liệu pháp lý) vì bước 1 (Thông tin cơ bản) đã được lưu thành công trước đó
@@ -160,7 +174,6 @@ export function useBrandOnboarding() {
   const [hasAutoSelected, setHasAutoSelected] = useState(false)
   useEffect(() => {
     if (myBrands.length > 0 && !brandId && !isLoadingList && !hasAutoSelected) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setBrandId(myBrands[myBrands.length - 1].brandId)
       setHasAutoSelected(true)
     }
@@ -238,46 +251,48 @@ export function useBrandOnboarding() {
     ]
   )
 
-  const handleDocumentsSubmit = useCallback(
-    async (values: AllDocumentsFormValues) => {
+  const handleDocumentSave = useCallback(
+    async (type: BrandDocumentType, item: DocumentUploadItem) => {
       if (!brandId) throw new Error('brandId không tồn tại.')
 
-      const uploadItems: Array<{
-        file: File
-        documentType: BrandDocumentType
-        note?: string
-      }> = []
+      await uploadBrandDocument(brandId, type, {
+        files: item.files,
+        existingFileUrls: item.existingFileUrls,
+        note: item.note
+      })
 
-      const processItem = (
-        item: DocumentUploadItem | null,
-        type: BrandDocumentType
-      ) => {
-        if (item?.file) {
-          uploadItems.push({
-            file: item.file,
-            documentType: type,
-            note: item.note || undefined
-          })
-        }
-      }
+      const updatedBrand = await getBrandById(brandId)
+      const documents = mapDocsToFormValues(updatedBrand.documents || [])
 
-      processItem(values.businessLicense, 'BUSINESS_REGISTRATION_CERTIFICATE')
-      processItem(values.filmLicense, 'FILM_SCREENING_LICENSE')
-      processItem(values.trademarkCertificate, 'TRADEMARK_CERTIFICATE')
+      setFormData((prev) => ({
+        ...prev,
+        documents
+      }))
+      queryClient.setQueryData(QUERY_KEYS.brands.detail(brandId), updatedBrand)
+      queryClient.invalidateQueries({
+        queryKey: QUERY_KEYS.brands.detail(brandId)
+      })
 
-      if (uploadItems.length > 0) {
-        await uploadBrandDocuments(brandId, uploadItems)
-      }
-
-      await submitBrand(brandId)
-      // Clear cache và chuyển trang
-      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.brands.all })
-      navigate(ROUTES.MANAGE.BRAND_ONBOARDING_STATUS)
+      return documents[documentTypeToFormKey[type]]
     },
-    [brandId, navigate, queryClient]
+    [brandId, queryClient]
   )
 
-  const handleBack = useCallback(() => setCurrentStep(0), [])
+  const handleDocumentsNext = useCallback(() => {
+    setCurrentStep(2) // Chuyển sang bước 3: Review
+  }, [])
+
+  const handleFinalSubmit = useCallback(async () => {
+    if (!brandId) return
+    await submitBrand(brandId)
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.brands.all })
+    navigate(ROUTES.MANAGE.BRAND_ONBOARDING_STATUS)
+  }, [brandId, navigate, queryClient])
+
+  const handleBack = useCallback(
+    () => setCurrentStep((prev) => Math.max(0, prev - 1)),
+    []
+  )
 
   const handleDiscardDraft = useCallback(() => {
     setBrandId(null)
@@ -301,7 +316,9 @@ export function useBrandOnboarding() {
     handleSelectBrand,
     handleCreateNew,
     handleBasicInfoNext,
-    handleDocumentsSubmit,
+    handleDocumentSave,
+    handleDocumentsNext,
+    handleFinalSubmit,
     handleBack,
     handleDiscardDraft
   }

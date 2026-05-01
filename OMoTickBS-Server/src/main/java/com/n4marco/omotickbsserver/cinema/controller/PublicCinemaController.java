@@ -24,7 +24,7 @@ public class PublicCinemaController {
 
     private final CinemaService cinemaService;
 
-    /** GET /api/v1/cinemas?lat={lat}&lng={lng} — Lấy danh sách rạp theo tọa độ (tìm qua mapbox province). */
+    /** GET /api/v1/cinemas?lat={lat}&lng={lng} — Lấy danh sách rạp và sắp theo khoảng cách từ vị trí người dùng. */
     @GetMapping
     public ResponseEntity<ApiResponse<List<CinemaResponse>>> getCinemas(
             @RequestParam(required = false) Double lat,

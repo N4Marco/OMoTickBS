@@ -1,5 +1,8 @@
 package com.n4marco.omotickbsserver.cinema.service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.n4marco.omotickbsserver.brand.dto.DocumentUploadResponse;
 import com.n4marco.omotickbsserver.brand.entity.Brand;
 import com.n4marco.omotickbsserver.brand.entity.BrandStatus;
@@ -13,38 +16,47 @@ import com.n4marco.omotickbsserver.cinema.entity.CinemaDocumentType;
 import com.n4marco.omotickbsserver.cinema.entity.CinemaStatus;
 import com.n4marco.omotickbsserver.cinema.repository.CinemaDocumentRepository;
 import com.n4marco.omotickbsserver.cinema.repository.CinemaRepository;
-import com.n4marco.omotickbsserver.mapping.service.MapboxService;
 import com.n4marco.omotickbsserver.shared.entity.MediaType;
 import com.n4marco.omotickbsserver.shared.entity.VerificationMedia;
 import com.n4marco.omotickbsserver.shared.exception.AppException;
 import com.n4marco.omotickbsserver.shared.repository.VerificationMediaRepository;
 import com.n4marco.omotickbsserver.upload.service.CloudinaryService;
+import com.n4marco.omotickbsserver.mapping.service.MapboxService;
 import com.n4marco.omotickbsserver.user.entity.User;
 import com.n4marco.omotickbsserver.user.repository.UserRoleScopeRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.time.OffsetDateTime;
 import java.util.*;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Xử lý nghiệp vụ tạo chi nhánh rạp kèm hồ sơ KYB (UC-023).
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class CinemaService {
 
     private static final String CINEMA_DOCS_FOLDER   = "cinemas/documents";
+    private static final String PUBLIC_CINEMAS_CACHE_KEY = "public_cinemas:all";
+    private static final long PUBLIC_CINEMAS_CACHE_TTL_MINUTES = 5L;
+    private static final double EARTH_RADIUS_KM = 6371.0d;
 
     private final CinemaRepository cinemaRepository;
     private final CinemaDocumentRepository cinemaDocumentRepository;
     private final VerificationMediaRepository verificationMediaRepository;
     private final UserRoleScopeRepository userRoleScopeRepository;
     private final CloudinaryService cloudinaryService;
-    private final BrandRepository brandRepository;
     private final MapboxService mapboxService;
+    private final BrandRepository brandRepository;
+    private final StringRedisTemplate redisTemplate;
+    private final ObjectMapper objectMapper;
 
     /**
      * Tạo chi nhánh rạp mới cho brand.
@@ -251,16 +263,28 @@ public class CinemaService {
 
     /**
      * Lấy danh sách rạp public theo tọa độ (lat, lng).
-     * Gọi Mapbox API để lấy tên tỉnh, sau đó lọc rạp theo tỉnh đó.
+     * Dùng 1 key Redis chứa snapshot toàn bộ rạp ACTIVE, sau đó tính khoảng cách
+     * bằng Haversine theo lat/lng người dùng và sắp xếp gần -> xa.
      */
     @Transactional(readOnly = true)
     public List<CinemaResponse> getActiveCinemasByCoordinates(Double lat, Double lng) {
         if (lat == null || lng == null) {
             return List.of();
         }
-        String provinceName = mapboxService.getProvinceNameFromCoordinates(lat, lng);
-        List<Cinema> cinemas = cinemaRepository.findAllByProvinceNameAndStatusWithBrand(provinceName, CinemaStatus.ACTIVE);
-        return cinemas.stream().map(CinemaResponse::from).toList();
+
+        String province = mapboxService.getProvinceNameFromCoordinates(lat, lng);
+        if (province == null || province.isBlank()) {
+            return List.of();
+        }
+
+        List<CinemaResponse> snapshot = getCachedPublicCinemasSnapshot();
+        return snapshot.stream()
+                .filter(c -> province.equals(c.provinceName()))
+                .map(c -> Map.entry(c,
+                        haversineKm(lat, lng, c.lat().doubleValue(), c.longitude().doubleValue())))
+                .sorted(Comparator.comparingDouble(Map.Entry::getValue))
+                .map(Map.Entry::getKey)
+                .toList();
     }
 
     // ─── Submit Cinema reg ─────────────────────────────────────
@@ -335,5 +359,48 @@ public class CinemaService {
         }
         throw AppException.badRequest("ERR_UNSUPPORTED_FILE_TYPE",
                 "Định dạng file không được hỗ trợ. Chỉ chấp nhận ảnh (JPG, PNG, ...) và PDF.");
+    }
+
+    private List<CinemaResponse> getCachedPublicCinemasSnapshot() {
+        String cachedValue = redisTemplate.opsForValue().get(PUBLIC_CINEMAS_CACHE_KEY);
+        if (cachedValue != null) {
+            try {
+                return objectMapper.readValue(
+                        cachedValue,
+                        new TypeReference<>() {}
+                );
+            } catch (JsonProcessingException e) {
+                log.warn("Lỗi khi lấy cache danh sách rạp public, key={}", PUBLIC_CINEMAS_CACHE_KEY, e);
+            }
+        }
+
+        List<CinemaResponse> snapshot = cinemaRepository.findAllByStatusWithBrand(CinemaStatus.ACTIVE)
+                .stream()
+                .map(CinemaResponse::from)
+                .toList();
+
+        try {
+            redisTemplate.opsForValue().set(
+                    PUBLIC_CINEMAS_CACHE_KEY,
+                    objectMapper.writeValueAsString(snapshot),
+                    PUBLIC_CINEMAS_CACHE_TTL_MINUTES,
+                    TimeUnit.MINUTES
+            );
+        } catch (JsonProcessingException e) {
+            log.warn("Lỗi khi lấy cache danh sách rạp public, key={}", PUBLIC_CINEMAS_CACHE_KEY, e);
+        }
+
+        return snapshot;
+    }
+
+    private double haversineKm(double lat1, double lng1, double lat2, double lng2) {
+        double dLat = Math.toRadians(lat2 - lat1);
+        double dLng = Math.toRadians(lng2 - lng1);
+        double a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+                + Math.cos(Math.toRadians(lat1))
+                * Math.cos(Math.toRadians(lat2))
+                * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+        double c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        return EARTH_RADIUS_KM * c;
     }
 }

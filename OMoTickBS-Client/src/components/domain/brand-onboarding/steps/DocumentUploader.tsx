@@ -54,7 +54,9 @@ export default function DocumentUploader({
     const currentPreviewCount = value?.previewUrls.length ?? 0
 
     if (maxFiles > 1 && currentPreviewCount + nextFiles.length > maxFiles) {
-      setFileError(`Chỉ được lưu tối đa ${maxFiles} file cho loại tài liệu này.`)
+      setFileError(
+        `Chỉ được lưu tối đa ${maxFiles} file cho loại tài liệu này.`
+      )
       return
     }
 
@@ -70,7 +72,7 @@ export default function DocumentUploader({
     onChange({
       files: newFiles,
       previewUrls: newPreviewUrls,
-      existingFileUrls: shouldReplace ? [] : value?.existingFileUrls ?? [],
+      existingFileUrls: shouldReplace ? [] : (value?.existingFileUrls ?? []),
       note: value?.note ?? '',
       isSaved: false,
       hasPersistedDocument: value?.hasPersistedDocument ?? false
@@ -93,7 +95,9 @@ export default function DocumentUploader({
     const newFiles = isExistingFile
       ? value.files
       : value.files.filter((_, i) => i !== fileIndexToRemove)
-    const newPreviewUrls = value.previewUrls.filter((_, i) => i !== indexToRemove)
+    const newPreviewUrls = value.previewUrls.filter(
+      (_, i) => i !== indexToRemove
+    )
 
     if (!isExistingFile && removedPreviewUrl?.startsWith('blob:')) {
       URL.revokeObjectURL(removedPreviewUrl)

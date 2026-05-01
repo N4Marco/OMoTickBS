@@ -50,3 +50,26 @@ export interface RegisterRequest {
   fullName: string
   phoneNumber?: string
 }
+
+/**
+ * Dữ liệu trả về sau khi đăng ký thành công.
+ */
+export interface RegisterResponseData {
+  userId: string
+  email: string
+}
+
+/**
+ * Dữ liệu trả về sau khi đăng nhập thành công.
+ */
+export interface LoginResponseData {
+  accessToken: string
+  user: User
+}
+
+/**
+ * Dữ liệu trả về khi làm mới access token.
+ */
+export interface RefreshResponseData {
+  accessToken: string
+}

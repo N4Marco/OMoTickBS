@@ -6,7 +6,9 @@ import type {
   CheckNameResponse,
   CreateBrandDraftRequest,
   DocumentUploadResponse,
-  BrandStatus
+  BrandStatus,
+  UpdateBrandDraftRequest,
+  UploadBrandDocumentRequest
 } from '@/types/brand.types'
 import type { BrandDocumentType } from '@/types/brand.types'
 
@@ -45,12 +47,12 @@ export async function createBrandDraft(
 /**
  * Cập nhật thông tin cơ bản của bản nháp thương hiệu.
  * @param {string} brandId - ID của thương hiệu cần cập nhật.
- * @param {object} data - Dữ liệu cập nhật bao gồm tên và mô tả.
+ * @param {UpdateBrandDraftRequest} data - Dữ liệu cập nhật bao gồm tên và mô tả.
  * @returns {Promise<BrandResponse>} Thông tin thương hiệu sau khi cập nhật.
  */
 export async function updateBrandDraft(
   brandId: string,
-  data: { name: string; description?: string | null }
+  data: UpdateBrandDraftRequest
 ): Promise<BrandResponse> {
   const formData = new FormData()
   formData.append('name', data.name)
@@ -93,15 +95,15 @@ export async function updateBrandWithLogo(
 /**
  * Cập nhật tài liệu pháp lý cho đúng một loại document bằng multipart/form-data.
  * Payload đại diện cho trạng thái cuối của document type đó.
+ * @param {string} brandId - ID của thương hiệu.
+ * @param {BrandDocumentType} documentType - Loại tài liệu cần cập nhật.
+ * @param {UploadBrandDocumentRequest} payload - Dữ liệu tài liệu gửi lên.
+ * @returns {Promise<DocumentUploadResponse>} Danh sách ID tài liệu sau khi lưu.
  */
 export async function uploadBrandDocument(
   brandId: string,
   documentType: BrandDocumentType,
-  payload: {
-    files?: File[]
-    existingFileUrls?: string[]
-    note?: string
-  }
+  payload: UploadBrandDocumentRequest
 ): Promise<DocumentUploadResponse> {
   const formData = new FormData()
 

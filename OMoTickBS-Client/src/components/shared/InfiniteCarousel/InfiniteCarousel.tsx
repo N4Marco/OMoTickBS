@@ -2,11 +2,8 @@ import React from 'react'
 import { useInfiniteCarousel } from './hooks/use-infinite-carousel'
 
 interface InfiniteCarouselProps {
-  /** Danh sách các React Node sẽ được render trong Carousel */
   items: React.ReactNode[]
-  /** Chiều rộng cố định của mỗi phần tử (pixel) */
   itemWidth: number
-  /** Khoảng cách giữa các phần tử (pixel) */
   gap: number
 }
 

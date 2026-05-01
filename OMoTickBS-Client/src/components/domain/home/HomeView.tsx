@@ -1,6 +1,7 @@
 import { InfiniteCarousel } from '@/components/shared/InfiniteCarousel/InfiniteCarousel'
 import { useNavigate } from 'react-router-dom'
 import { ROUTES } from '@/constants/routes.constants'
+import { useLocationStore } from '@/store'
 
 const FEATURED_MOVIES = Array.from({ length: 6 }).map((_, i) => (
   <div
@@ -43,6 +44,7 @@ const ARTISTS = Array.from({ length: 10 }).map((_, i) => ({
 
 export function HomeView() {
   const navigate = useNavigate()
+  const { province, subDivision } = useLocationStore()
 
   return (
     <div className='grid grid-cols-[1fr_min(100%,64rem)_1fr] gap-y-12 px-4 py-8 *:col-start-2'>
@@ -57,7 +59,8 @@ export function HomeView() {
         <div className='flex justify-between items-end mb-4'>
           <h2 className='text-2xl font-bold text-gray-800'>Top Phim Gần Bạn</h2>
           <span className='text-sm text-blue-500 font-medium flex items-center cursor-pointer hover:underline'>
-            Vị trí hiện tại: <strong className='ml-1'>Hà Nội</strong>
+            Vị trí hiện tại:
+            <strong className='ml-1'>{`${subDivision}, ${province}`}</strong>
           </span>
         </div>
         <div className='grid grid-cols-2 md:grid-cols-4 gap-4'>
@@ -75,7 +78,7 @@ export function HomeView() {
 
       {/* 4. Banner Cài App */}
       <section>
-        <div className='w-full h-40 md:h-64 bg-gradient-to-r from-purple-500 to-indigo-600 rounded-2xl flex items-center justify-center text-white shadow-lg p-6 relative overflow-hidden'>
+        <div className='w-full h-40 md:h-64 bg-linear-to-r from-purple-500 to-indigo-600 rounded-2xl flex items-center justify-center text-white shadow-lg p-6 relative overflow-hidden'>
           <div className='absolute -right-10 -top-10 w-48 h-48 bg-white/10 rounded-full blur-2xl'></div>
           <div className='absolute -left-10 -bottom-10 w-48 h-48 bg-white/10 rounded-full blur-2xl'></div>
           <div className='text-center z-10'>

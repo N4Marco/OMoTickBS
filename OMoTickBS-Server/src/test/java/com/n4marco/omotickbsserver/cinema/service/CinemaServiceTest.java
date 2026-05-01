@@ -96,8 +96,8 @@ class CinemaServiceTest {
     @BeforeEach
     void setUp() {
         // Redis template stubs
-        when(redisTemplate.opsForValue()).thenReturn(valueOps);
-        when(valueOps.get(anyString())).thenReturn(null);
+        lenient().when(redisTemplate.opsForValue()).thenReturn(valueOps);
+        lenient().when(valueOps.get(anyString())).thenReturn(null);
 
         // owner — chủ brand (không có SUPER_ADMIN)
         Role memberRole = new Role();

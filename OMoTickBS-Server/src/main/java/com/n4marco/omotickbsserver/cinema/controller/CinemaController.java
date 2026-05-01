@@ -1,6 +1,5 @@
 package com.n4marco.omotickbsserver.cinema.controller;
 
-import com.n4marco.omotickbsserver.brand.dto.BrandResponse;
 import com.n4marco.omotickbsserver.brand.dto.DocumentUploadResponse;
 import com.n4marco.omotickbsserver.cinema.dto.CinemaResponse;
 import com.n4marco.omotickbsserver.cinema.dto.CreateCinemaRequest;

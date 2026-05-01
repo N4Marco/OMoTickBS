@@ -5,6 +5,10 @@ import { getPublicCinemas } from '@/api/cinema.api'
 import { QUERY_KEYS } from '@/constants/query-keys.constants'
 import type { PublicCinemaResponse } from '@/types/cinema.types'
 
+const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN
+
+type RouteCoordinate = [number, number]
+
 /**
  * Tính toán khoảng cách giữa hai điểm tọa độ (Haversine Formula).
  * @returns Khoảng cách theo đơn vị km.
@@ -42,6 +46,10 @@ export interface CinemaWithDistance extends PublicCinemaResponse {
 export function usePublicCinemas() {
   const { province, lat, lng } = useLocationStore()
   const [selectedCinemaId, setSelectedCinemaId] = useState<string | null>(null)
+  const [routeCoordinates, setRouteCoordinates] = useState<
+    RouteCoordinate[] | null
+  >(null)
+  const [isRouting, setIsRouting] = useState(false)
 
   /**
    * Sử dụng useQuery để fetch dữ liệu rạp từ backend.
@@ -53,7 +61,7 @@ export function usePublicCinemas() {
     error
   } = useQuery({
     queryKey: QUERY_KEYS.cinemas.publicList(lat, lng),
-    queryFn: () => getPublicCinemas(lat, lng).then((res) => res.data),
+    queryFn: () => getPublicCinemas({ lat, lng }),
     staleTime: 1000 * 60 * 5 // Cache trong 5 phút
   })
 
@@ -77,6 +85,7 @@ export function usePublicCinemas() {
       zoom: 12
     })
     setSelectedCinemaId(null)
+    setRouteCoordinates(null)
   }
 
   /**
@@ -106,6 +115,49 @@ export function usePublicCinemas() {
     }))
   }
 
+  /**
+   * Vẽ tuyến đường từ vị trí hiện tại đến rạp được chọn trên bản đồ.
+   */
+  const handleDrawRoute = async (
+    cinema: CinemaWithDistance | PublicCinemaResponse
+  ) => {
+    setSelectedCinemaId(cinema.cinemaId)
+    setIsRouting(true)
+
+    const fallbackRoute: RouteCoordinate[] = [
+      [lng, lat],
+      [cinema.longitude, cinema.lat]
+    ]
+
+    try {
+      const url = `https://api.mapbox.com/directions/v5/mapbox/driving/${lng},${lat};${cinema.longitude},${cinema.lat}?alternatives=false&geometries=geojson&overview=full&access_token=${MAPBOX_TOKEN}`
+      const response = await fetch(url)
+
+      if (!response.ok) {
+        throw new Error('Failed to get route from Mapbox Directions API')
+      }
+
+      const data = (await response.json()) as {
+        routes?: Array<{ geometry?: { coordinates?: RouteCoordinate[] } }>
+      }
+
+      const coordinates = data.routes?.[0]?.geometry?.coordinates
+      setRouteCoordinates(
+        coordinates && coordinates.length > 1 ? coordinates : fallbackRoute
+      )
+    } catch {
+      setRouteCoordinates(fallbackRoute)
+    } finally {
+      setViewState((prev) => ({
+        ...prev,
+        latitude: (lat + cinema.lat) / 2,
+        longitude: (lng + cinema.longitude) / 2,
+        zoom: 10
+      }))
+      setIsRouting(false)
+    }
+  }
+
   return {
     province,
     lat,
@@ -114,8 +166,11 @@ export function usePublicCinemas() {
     isLoading,
     error: error ? (error as Error).message : null,
     selectedCinemaId,
+    routeCoordinates,
+    isRouting,
     viewState,
     setViewState,
-    handleSelectCinema
+    handleSelectCinema,
+    handleDrawRoute
   }
 }

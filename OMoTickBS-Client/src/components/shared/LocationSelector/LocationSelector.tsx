@@ -3,11 +3,14 @@ import { Modal, Button, Input } from 'antd'
 import { MapPin, Navigation, Search, CheckCircle2 } from 'lucide-react'
 import { useLocationStore } from '@/store'
 import { hanoiPict, danangPict, huePict, tphcmPict } from '@/assets'
+import { PROVINCES } from '@/constants/provinces.constants'
+import { useReverseGeocode } from './hooks/use-reverse-geocode'
 
 const FAMOUS_LOCATIONS = [
   {
     id: 'hanoi',
     name: 'Hà Nội',
+    subDivision: 'Quận Hoàn Kiếm',
     image: hanoiPict,
     lat: 21.028511,
     lng: 105.804817
@@ -15,6 +18,7 @@ const FAMOUS_LOCATIONS = [
   {
     id: 'hcm',
     name: 'TP. Hồ Chí Minh',
+    subDivision: 'Quận 1',
     image: tphcmPict,
     lat: 10.762622,
     lng: 106.660172
@@ -22,82 +26,47 @@ const FAMOUS_LOCATIONS = [
   {
     id: 'danang',
     name: 'Đà Nẵng',
+    subDivision: 'Quận Hải Châu',
     image: danangPict,
     lat: 16.054407,
     lng: 108.202167
   },
   {
     id: 'hue',
-    name: 'Huế',
+    name: 'Thừa Thiên Huế',
+    subDivision: 'Phường Vĩnh Ninh',
+    displayName: 'Huế',
     image: huePict,
-    lat: 12.238791,
-    lng: 109.196749
+    lat: 16.4637,
+    lng: 107.5909
   }
 ]
 
-const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')
-
-const PROVINCES = [
-  { name: 'An Giang', letter: 'A', lat: 10.3711, lng: 105.4326 },
-  { name: 'Bà Rịa - Vũng Tàu', letter: 'B', lat: 10.4952, lng: 107.1685 },
-  { name: 'Bắc Giang', letter: 'B', lat: 21.2726, lng: 106.1953 },
-  { name: 'Cà Mau', letter: 'C', lat: 9.1769, lng: 105.1524 },
-  { name: 'Cần Thơ', letter: 'C', lat: 10.0452, lng: 105.7469 },
-  { name: 'Đà Nẵng', letter: 'Đ', lat: 16.0544, lng: 108.2022 },
-  { name: 'Đắk Lắk', letter: 'Đ', lat: 12.6667, lng: 108.0382 },
-  { name: 'Hà Nội', letter: 'H', lat: 21.0285, lng: 105.8048 },
-  { name: 'Hải Phòng', letter: 'H', lat: 20.8449, lng: 106.6881 },
-  { name: 'TP. Hồ Chí Minh', letter: 'H', lat: 10.7626, lng: 106.6602 },
-  { name: 'Khánh Hòa', letter: 'K', lat: 12.2388, lng: 109.1967 },
-  { name: 'Lâm Đồng', letter: 'L', lat: 11.95, lng: 108.4333 },
-  { name: 'Nghệ An', letter: 'N', lat: 19.3409, lng: 104.8569 },
-  { name: 'Quảng Ninh', letter: 'Q', lat: 20.9505, lng: 107.0733 },
-  { name: 'Thanh Hóa', letter: 'T', lat: 19.8067, lng: 105.7764 }
-]
+const ALPHABET = [...new Set(PROVINCES.map((p) => p.letter))].sort((a, b) =>
+  a.localeCompare(b, 'vi')
+)
 
 export function LocationSelector() {
   const [isOpen, setIsOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [activeLetter, setActiveLetter] = useState<string | null>(null)
-
   const { province, subDivision, setLocation } = useLocationStore()
+  const { isLoadingLocation, handleUseCurrentLocation } = useReverseGeocode({
+    setLocation,
+    onCompleted: () => setIsOpen(false)
+  })
 
   const handleOpen = () => setIsOpen(true)
   const handleClose = () => setIsOpen(false)
 
-  const handleSelectLocation = (name: string, lat: number, lng: number) => {
-    // Trong thực tế, subDivision sẽ được xác định bằng API theo lat/lng
-    // Ở đây ta mock tạm tên xã/huyện.
-    const mockWard =
-      name === 'Hà Nội'
-        ? 'Quận Hoàn Kiếm'
-        : name === 'TP. Hồ Chí Minh'
-          ? 'Quận 1'
-          : 'Trung tâm'
-    setLocation(name, mockWard, lat, lng)
+  const handleSelectLocation = (
+    name: string,
+    subDivision: string,
+    lat: number,
+    lng: number
+  ) => {
+    setLocation(name, subDivision, lat, lng)
     handleClose()
-  }
-
-  const handleUseCurrentLocation = () => {
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          const lat = position.coords.latitude
-          const lng = position.coords.longitude
-          // Mock Reverse Geocoding
-          setLocation('Vị trí hiện tại', 'Đang cập nhật...', lat, lng)
-          handleClose()
-        },
-        () => {
-          // Lỗi -> fallback về Hà Nội
-          setLocation('Hà Nội', 'Quận Hoàn Kiếm', 21.028511, 105.804817)
-          handleClose()
-        }
-      )
-    } else {
-      setLocation('Hà Nội', 'Quận Hoàn Kiếm', 21.028511, 105.804817)
-      handleClose()
-    }
   }
 
   const filteredProvinces = PROVINCES.filter((p) => {
@@ -143,10 +112,13 @@ export function LocationSelector() {
             block
             size='large'
             icon={<Navigation size={18} />}
+            loading={isLoadingLocation}
             className='flex items-center justify-center font-semibold text-blue-600 border-blue-200 bg-blue-50 hover:bg-blue-100 hover:border-blue-300 h-12'
             onClick={handleUseCurrentLocation}
           >
-            Sử dụng vị trí hiện tại của tôi
+            {isLoadingLocation
+              ? 'Đang tìm vị trí...'
+              : 'Sử dụng vị trí hiện tại của tôi'}
           </Button>
 
           {/* Các địa điểm nổi bật */}
@@ -164,7 +136,12 @@ export function LocationSelector() {
                       : 'border-transparent hover:shadow-md'
                   }`}
                   onClick={() =>
-                    handleSelectLocation(loc.name, loc.lat, loc.lng)
+                    handleSelectLocation(
+                      loc.name,
+                      loc.subDivision,
+                      loc.lat,
+                      loc.lng
+                    )
                   }
                 >
                   <img
@@ -172,9 +149,9 @@ export function LocationSelector() {
                     alt={loc.name}
                     className='w-full aspect-square object-cover group-hover:scale-105 transition-transform duration-500'
                   />
-                  <div className='absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex items-end p-3'>
+                  <div className='absolute inset-0 bg-linear-to-t from-black/80 via-black/20 to-transparent flex items-end p-3'>
                     <span className='text-white font-bold text-sm z-10'>
-                      {loc.name}
+                      {loc.displayName ?? loc.name}
                     </span>
                   </div>
                   {province === loc.name && (
@@ -204,39 +181,37 @@ export function LocationSelector() {
             </div>
 
             {/* Filter Alphabet */}
-            {!search && (
-              <div className='flex flex-wrap gap-1 mb-4 p-2 bg-gray-50 rounded-lg'>
-                <div
-                  className={`cursor-pointer px-2 py-1 text-xs font-semibold rounded transition-colors ${
-                    activeLetter === null
-                      ? 'bg-blue-100 text-blue-600'
-                      : 'text-gray-600 hover:bg-gray-200'
-                  }`}
-                  onClick={() => setActiveLetter(null)}
-                >
-                  TẤT CẢ
-                </div>
-                {ALPHABET.map((letter) => {
-                  const hasItems = PROVINCES.some((p) => p.letter === letter)
-                  if (!hasItems) return null
-                  return (
-                    <div
-                      key={letter}
-                      className={`cursor-pointer px-2 py-1 text-xs font-semibold rounded transition-colors ${
-                        activeLetter === letter
-                          ? 'bg-blue-100 text-blue-600'
-                          : 'text-gray-600 hover:bg-gray-200'
-                      }`}
-                      onClick={() =>
-                        setActiveLetter(activeLetter === letter ? null : letter)
-                      }
-                    >
-                      {letter}
-                    </div>
-                  )
-                })}
+            <div className='flex flex-wrap gap-1 mb-4 p-2 bg-gray-50 rounded-lg'>
+              <div
+                className={`cursor-pointer px-2 py-1 text-xs font-semibold rounded transition-colors ${
+                  activeLetter === null
+                    ? 'bg-blue-100 text-blue-600'
+                    : 'text-gray-600 hover:bg-gray-200'
+                }`}
+                onClick={() => setActiveLetter(null)}
+              >
+                TẤT CẢ
               </div>
-            )}
+              {ALPHABET.map((letter) => {
+                const hasItems = PROVINCES.some((p) => p.letter === letter)
+                if (!hasItems) return null
+                return (
+                  <div
+                    key={letter}
+                    className={`cursor-pointer px-2 py-1 text-xs font-semibold rounded transition-colors ${
+                      activeLetter === letter
+                        ? 'bg-blue-100 text-blue-600'
+                        : 'text-gray-600 hover:bg-gray-200'
+                    }`}
+                    onClick={() =>
+                      setActiveLetter(activeLetter === letter ? null : letter)
+                    }
+                  >
+                    {letter}
+                  </div>
+                )
+              })}
+            </div>
 
             {/* List */}
             <div className='grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-64 overflow-y-auto pr-2 custom-scrollbar'>
@@ -249,7 +224,9 @@ export function LocationSelector() {
                         ? 'bg-blue-50 text-blue-600 font-bold'
                         : 'text-gray-700 hover:bg-gray-100'
                     }`}
-                    onClick={() => handleSelectLocation(p.name, p.lat, p.lng)}
+                    onClick={() =>
+                      handleSelectLocation(p.name, p.subDivision, p.lat, p.lng)
+                    }
                   >
                     {p.name}
                   </div>

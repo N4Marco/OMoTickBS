@@ -23,6 +23,7 @@ import com.n4marco.omotickbsserver.user.entity.Role;
 import com.n4marco.omotickbsserver.user.entity.User;
 import com.n4marco.omotickbsserver.user.entity.UserRoleScope;
 import com.n4marco.omotickbsserver.user.repository.UserRoleScopeRepository;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -32,6 +33,8 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockMultipartFile;
 
@@ -63,6 +66,9 @@ class CinemaServiceTest {
     @Mock private UserRoleScopeRepository userRoleScopeRepository;
     @Mock private CloudinaryService cloudinaryService;
     @Mock private MapboxService mapboxService;
+    @Mock private StringRedisTemplate redisTemplate;
+    @Mock private ObjectMapper objectMapper;
+    @Mock private org.springframework.data.redis.core.ValueOperations<String, String> valueOps;
 
     @InjectMocks
     private CinemaService cinemaService;
@@ -89,6 +95,10 @@ class CinemaServiceTest {
 
     @BeforeEach
     void setUp() {
+        // Redis template stubs
+        lenient().when(redisTemplate.opsForValue()).thenReturn(valueOps);
+        lenient().when(valueOps.get(anyString())).thenReturn(null);
+
         // owner — chủ brand (không có SUPER_ADMIN)
         Role memberRole = new Role();
         memberRole.setRoleName("MEMBER");
@@ -933,7 +943,7 @@ class CinemaServiceTest {
         }
 
         @Test
-        @DisplayName("lat, lng hợp lệ → lấy tên tỉnh từ mapbox và lọc rạp ACTIVE")
+        @DisplayName("lat, lng hợp lệ → lấy tên tỉnh từ mapbox và lọc rạp ACTIVE từ cache")
         void getActiveCinemasByCoordinates_validCoordinates_returnsActiveCinemasInProvince() {
             double lat = 21.0285;
             double lng = 105.8542;
@@ -946,7 +956,7 @@ class CinemaServiceTest {
                     .status(CinemaStatus.ACTIVE).isPrimary(true).build();
 
             when(mapboxService.getProvinceNameFromCoordinates(lat, lng)).thenReturn(province);
-            when(cinemaRepository.findAllByProvinceNameAndStatusWithBrand(province, CinemaStatus.ACTIVE))
+            when(cinemaRepository.findAllByStatusWithBrand(CinemaStatus.ACTIVE))
                     .thenReturn(List.of(cinema));
 
             List<CinemaResponse> result = cinemaService.getActiveCinemasByCoordinates(lat, lng);
@@ -954,7 +964,7 @@ class CinemaServiceTest {
             assertThat(result).hasSize(1);
             assertThat(result.get(0).cinemaId()).isEqualTo(CINEMA_ID);
             verify(mapboxService).getProvinceNameFromCoordinates(lat, lng);
-            verify(cinemaRepository).findAllByProvinceNameAndStatusWithBrand(province, CinemaStatus.ACTIVE);
+            verify(cinemaRepository).findAllByStatusWithBrand(CinemaStatus.ACTIVE);
         }
     }
 }

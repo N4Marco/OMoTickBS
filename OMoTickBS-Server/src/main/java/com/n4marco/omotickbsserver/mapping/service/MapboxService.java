@@ -19,7 +19,7 @@ public class MapboxService {
     private String mapboxToken;
 
     private final RestTemplate restTemplate = new RestTemplate();
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ObjectMapper objectMapper;
 
     /**
      * Lấy tên Tỉnh/Thành phố dựa vào vĩ độ (lat) và kinh độ (lng) sử dụng Mapbox Reverse Geocoding API.

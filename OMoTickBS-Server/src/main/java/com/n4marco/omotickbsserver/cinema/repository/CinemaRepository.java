@@ -64,4 +64,10 @@ public interface CinemaRepository extends JpaRepository<Cinema, UUID> {
      */
     @Query("SELECT c FROM Cinema c LEFT JOIN FETCH c.brand WHERE c.provinceName = :provinceName AND c.status = :status")
     List<Cinema> findAllByProvinceNameAndStatusWithBrand(@Param("provinceName") String provinceName, @Param("status") CinemaStatus status);
+
+    /**
+     * Lấy toàn bộ rạp theo trạng thái kèm brand để map logo cho public API.
+     */
+    @Query("SELECT c FROM Cinema c LEFT JOIN FETCH c.brand WHERE c.status = :status")
+    List<Cinema> findAllByStatusWithBrand(@Param("status") CinemaStatus status);
 }

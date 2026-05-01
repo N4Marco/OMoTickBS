@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, useMemo } from 'react'
+import { useCallback, useState, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   useInfiniteQuery,
@@ -94,7 +94,9 @@ export function useBrandOnboarding() {
 
   // Local state cho UI và Form
   const [currentStep, setCurrentStep] = useState(0)
-  const [brandId, setBrandId] = useState<string | null>(null)
+  const [selectedBrandId, setSelectedBrandId] = useState<
+    string | null | undefined
+  >(undefined)
   const [formData, setFormData] = useState<OnboardingFormData>(defaultFormData)
   const [statusFilter, setStatusFilter] = useState<BrandStatus | undefined>(
     undefined
@@ -125,37 +127,48 @@ export function useBrandOnboarding() {
     return brandsData?.pages.flatMap((page) => page?.content ?? []) ?? []
   }, [brandsData])
 
+  // Tính toán brandId ngay trong quá trình render
+  const brandId =
+    selectedBrandId === undefined
+      ? myBrands.length > 0
+        ? myBrands[myBrands.length - 1].brandId
+        : null
+      : selectedBrandId
+
   /**
    * 2. Query lấy chi tiết thương hiệu để điền vào Form
    */
-  const { isFetching: isFetchingDetail } = useQuery({
+  const { data: brandDetail, isFetching: isFetchingDetail } = useQuery({
     queryKey: QUERY_KEYS.brands.detail(brandId || ''),
     queryFn: async () => {
       if (!brandId) return null
-      const brand = await getBrandById(brandId)
-
-      const docs = brand.documents || []
-      const documents = mapDocsToFormValues(docs)
-
-      setFormData({
-        basicInfo: {
-          name: brand.name,
-          description: brand.description ?? ''
-        },
-        logo: {
-          logoFile: null,
-          logoPreviewUrl: brand.logoUrl ?? null
-        },
-        documents
-      })
-
-      // Tự động nhảy bước 2 (Tài liệu pháp lý) vì bước 1 (Thông tin cơ bản) đã được lưu thành công trước đó
-      setCurrentStep(1)
-      return brand
+      return await getBrandById(brandId)
     },
     enabled: !!brandId,
-    staleTime: 0 // Luôn lấy mới khi chọn brand khác
+    staleTime: 0
   })
+
+  // State để đánh dấu brand nào đã được đồng bộ vào form
+  const [syncedBrandId, setSyncedBrandId] = useState<string | null>(null)
+
+  // ĐỒNG BỘ TRONG RENDER PHASE
+  if (brandDetail && brandId && syncedBrandId !== brandId) {
+    setSyncedBrandId(brandId)
+
+    const docs = brandDetail.documents || []
+    setFormData({
+      basicInfo: {
+        name: brandDetail.name,
+        description: brandDetail.description ?? ''
+      },
+      logo: {
+        logoFile: null,
+        logoPreviewUrl: brandDetail.logoUrl ?? null
+      },
+      documents: mapDocsToFormValues(docs)
+    })
+    setCurrentStep(1)
+  }
 
   /**
    * 3. Các Mutations xử lý cập nhật dữ liệu
@@ -168,25 +181,15 @@ export function useBrandOnboarding() {
     }
   })
 
-  /**
-   * Tự động chọn thương hiệu đầu tiên (nếu có) khi lần đầu tải trang.
-   */
-  const [hasAutoSelected, setHasAutoSelected] = useState(false)
-  useEffect(() => {
-    if (myBrands.length > 0 && !brandId && !isLoadingList && !hasAutoSelected) {
-      setBrandId(myBrands[myBrands.length - 1].brandId)
-      setHasAutoSelected(true)
-    }
-  }, [myBrands, brandId, isLoadingList, hasAutoSelected])
-
   // --- Event Handlers ---
 
   const handleSelectBrand = useCallback((selectedBrandId: string) => {
-    setBrandId(selectedBrandId)
+    setSelectedBrandId(selectedBrandId)
   }, [])
 
   const handleCreateNew = useCallback(() => {
-    setBrandId(null)
+    setSelectedBrandId(null)
+    setSyncedBrandId(null)
     setFormData(defaultFormData)
     setCurrentStep(0)
   }, [])
@@ -221,7 +224,7 @@ export function useBrandOnboarding() {
           description: basicInfoValues.description || null
         })
         activeBrandId = brand.brandId
-        setBrandId(brand.brandId)
+        setSelectedBrandId(brand.brandId)
       }
 
       if (activeBrandId && hasLogoChanged) {
@@ -295,10 +298,10 @@ export function useBrandOnboarding() {
   )
 
   const handleDiscardDraft = useCallback(() => {
-    setBrandId(null)
+    setSelectedBrandId(undefined)
+    setSelectedBrandId(null)
     setFormData(defaultFormData)
     setCurrentStep(0)
-    setHasAutoSelected(false)
   }, [])
 
   return {

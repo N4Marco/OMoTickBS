@@ -1,5 +1,5 @@
 /**
- * Interface cho dữ liệu phản hồi của rạp chiếu phim (Public API).
+ * Dữ liệu rạp chiếu phim công khai trả về từ backend.
  */
 export interface PublicCinemaResponse {
   cinemaId: string
@@ -9,4 +9,12 @@ export interface PublicCinemaResponse {
   lat: number
   longitude: number
   logo: string | null
+}
+
+/**
+ * Tham số tọa độ để lấy danh sách rạp gần vị trí hiện tại.
+ */
+export interface GetPublicCinemasParams {
+  lat: number
+  lng: number
 }

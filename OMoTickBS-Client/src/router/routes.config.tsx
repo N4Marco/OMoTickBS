@@ -11,6 +11,8 @@ import BrandOnboardingPage from '@/pages/manage/brand-onboarding/BrandOnboarding
 import HomePage from '@/pages/home/HomePage'
 import ArtistDetailPage from '@/pages/artist/ArtistDetailPage'
 import PublicCinemasPage from '@/pages/cinemas/PublicCinemasPage'
+import BrandOnboardingStatusPage from '@/pages/manage/brand-onboarding/BrandOnboardingStatusPage'
+import AdminBrandsPage from '@/pages/admin/brands/AdminBrandsPage'
 
 // ─── Placeholder pages (replace when implemented) ─────────────────────────
 const Placeholder = ({ name }: { name: string }) => (
@@ -104,7 +106,7 @@ export const router = createBrowserRouter([
           },
           {
             path: ROUTES.MANAGE.BRAND_ONBOARDING_STATUS,
-            element: <Placeholder name='Brand Onboarding Status' />
+            element: <BrandOnboardingStatusPage />
           },
           {
             element: (
@@ -181,7 +183,7 @@ export const router = createBrowserRouter([
               },
               {
                 path: ROUTES.ADMIN.BRANDS,
-                element: <Placeholder name='Admin: Brands' />
+                element: <AdminBrandsPage />
               }
             ]
           }

@@ -1,7 +1,7 @@
 /**
  * Trạng thái xử lý hồ sơ thương hiệu.
  */
-export type BrandStatus = 'DRAFT' | 'PENDING' | 'ACTIVE'
+export type BrandStatus = 'DRAFT' | 'PENDING' | 'ACTIVE' | 'REJECTED'
 
 /**
  * Loại tài liệu pháp lý của thương hiệu.
@@ -127,4 +127,11 @@ export interface AllDocumentsFormValues {
   businessLicense: DocumentUploadItem | null
   filmLicense: DocumentUploadItem | null
   trademarkCertificate: DocumentUploadItem | null
+}
+
+/**
+ * Payload từ chối hồ sơ thương hiệu.
+ */
+export interface RejectBrandRequest {
+  reason: string
 }

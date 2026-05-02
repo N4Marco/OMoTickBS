@@ -54,6 +54,12 @@ export const QUERY_KEYS = {
   admin: {
     kyb: {
       pending: ['admin', 'kyb', 'pending'] as const
+    },
+    brands: {
+      all: ['admin', 'brands'] as const,
+      list: (filters?: Record<string, unknown>) =>
+        ['admin', 'brands', 'list', filters] as const,
+      detail: (id: string) => ['admin', 'brands', 'detail', id] as const
     }
   }
 } as const

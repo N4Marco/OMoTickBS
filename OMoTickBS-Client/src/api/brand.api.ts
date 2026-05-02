@@ -165,3 +165,66 @@ export async function getBrandById(brandId: string): Promise<BrandResponse> {
   )
   return res.data.data!
 }
+
+// ─── ADMIN APIs ─────────────────────────────────────────────────────────────
+
+/**
+ * Super Admin: Lấy danh sách các hồ sơ thương hiệu.
+ * @param {number} page - Trang hiện tại (0-indexed).
+ * @param {number} size - Số lượng phần tử mỗi trang.
+ * @param {BrandStatus} [status] - Lọc theo trạng thái.
+ * @returns {Promise<PaginatedResponse<BrandSummaryResponse>>} Danh sách các hồ sơ.
+ */
+export async function getAdminBrands(
+  page: number = 0,
+  size: number = 10,
+  status?: BrandStatus
+): Promise<PaginatedResponse<BrandSummaryResponse>> {
+  const res = await apiClient.get<
+    ApiResponse<PaginatedResponse<BrandSummaryResponse>>
+  >('/admin/brands', { params: { page, size, status } })
+  return res.data.data!
+}
+
+/**
+ * Super Admin: Lấy chi tiết hồ sơ thương hiệu.
+ * @param {string} brandId - ID của thương hiệu.
+ * @returns {Promise<BrandResponse>} Thông tin chi tiết.
+ */
+export async function getAdminBrandById(
+  brandId: string
+): Promise<BrandResponse> {
+  const res = await apiClient.get<ApiResponse<BrandResponse>>(
+    `/admin/brands/${brandId}`
+  )
+  return res.data.data!
+}
+
+/**
+ * Super Admin: Duyệt hồ sơ thương hiệu.
+ * @param {string} brandId - ID của thương hiệu.
+ * @returns {Promise<BrandResponse>} Thông tin thương hiệu sau khi duyệt.
+ */
+export async function approveBrand(brandId: string): Promise<BrandResponse> {
+  const res = await apiClient.patch<ApiResponse<BrandResponse>>(
+    `/admin/brands/${brandId}/approve`
+  )
+  return res.data.data!
+}
+
+/**
+ * Super Admin: Từ chối hồ sơ thương hiệu.
+ * @param {string} brandId - ID của thương hiệu.
+ * @param {{ reason: string }} data - Lý do từ chối.
+ * @returns {Promise<BrandResponse>} Thông tin thương hiệu sau khi từ chối.
+ */
+export async function rejectBrand(
+  brandId: string,
+  data: { reason: string }
+): Promise<BrandResponse> {
+  const res = await apiClient.patch<ApiResponse<BrandResponse>>(
+    `/admin/brands/${brandId}/reject`,
+    data
+  )
+  return res.data.data!
+}

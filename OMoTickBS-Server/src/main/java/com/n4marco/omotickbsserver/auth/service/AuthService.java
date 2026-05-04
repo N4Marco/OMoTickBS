@@ -1,8 +1,10 @@
 package com.n4marco.omotickbsserver.auth.service;
 
 import com.n4marco.omotickbsserver.auth.dto.*;
-import com.n4marco.omotickbsserver.security.jwt.JwtUtil;
+import com.n4marco.omotickbsserver.shared.util.JwtUtil;
 import com.n4marco.omotickbsserver.shared.exception.AppException;
+import com.n4marco.omotickbsserver.shared.exception.ErrorCode;
+import com.n4marco.omotickbsserver.user.entity.Role;
 import com.n4marco.omotickbsserver.user.entity.User;
 import com.n4marco.omotickbsserver.user.entity.UserRoleScope;
 import com.n4marco.omotickbsserver.user.repository.RoleRepository;
@@ -23,7 +25,6 @@ import org.springframework.web.util.WebUtils;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
@@ -50,11 +51,11 @@ public class AuthService {
     @Transactional
     public RegisterResponse register(RegisterRequest req) {
         if (userRepository.existsByEmail(req.email())) {
-            throw AppException.conflict("ERR_EMAIL_ALREADY_EXISTS", "Email đã được sử dụng.");
+            throw new AppException(ErrorCode.EMAIL_ALREADY_EXISTS);
         }
         if (req.phoneNumber() != null && !req.phoneNumber().isBlank()
                 && userRepository.existsByPhone(req.phoneNumber())) {
-            throw AppException.conflict("ERR_CONFLICT", "Số điện thoại đã được sử dụng.");
+            throw new AppException(ErrorCode.CONFLICT);
         }
 
         User user = User.builder()
@@ -67,16 +68,13 @@ public class AuthService {
 
         user = userRepository.save(user);
 
-        // Gán quyền MEMBER ở phạm vi toàn hệ thống
-        var memberRole = roleRepository.findByRoleName("MEMBER")
-                .orElseThrow(() -> new IllegalStateException("MEMBER role not seeded in DB."));
-
+        Role memberRole = roleRepository.findByRoleName("MEMBER")
+                .orElseThrow(() -> new IllegalStateException("Role 'MEMBER' không tìm thấy. Hãy chắc chắn Flyway V1 đã chạy."));
         UserRoleScope scope = new UserRoleScope();
         scope.setUser(user);
         scope.setRole(memberRole);
         userRoleScopeRepository.save(scope);
 
-        log.info("New member registered: {}", user.getEmail());
         return new RegisterResponse(user.getUserId(), user.getEmail());
     }
 
@@ -85,14 +83,14 @@ public class AuthService {
     @Transactional(readOnly = true)
     public AuthTokenResponse login(LoginRequest req, HttpServletResponse response) {
         User user = userRepository.findByEmailWithRoles(req.email())
-                .orElseThrow(() -> AppException.unauthorized("ERR_INVALID_CREDENTIALS", "Email hoặc mật khẩu không đúng."));
+                .orElseThrow(() -> new AppException(ErrorCode.INVALID_CREDENTIALS));
 
         if (!passwordEncoder.matches(req.password(), user.getPasswordHash())) {
-            throw AppException.unauthorized("ERR_INVALID_CREDENTIALS", "Email hoặc mật khẩu không đúng.");
+            throw new AppException(ErrorCode.INVALID_CREDENTIALS);
         }
 
         if (!user.isActive()) {
-            throw AppException.unauthorized("ERR_UNAUTHORIZED", "Tài khoản đã bị khóa.");
+            throw new AppException(ErrorCode.ACCOUNT_LOCKED);
         }
 
         String accessToken = jwtUtil.generateAccessToken(user);
@@ -130,7 +128,7 @@ public class AuthService {
     public AuthTokenResponse refresh(HttpServletRequest request, HttpServletResponse response) {
         Cookie cookie = WebUtils.getCookie(request, REFRESH_COOKIE_NAME);
         if (cookie == null) {
-            throw AppException.unauthorized("ERR_UNAUTHORIZED", "Refresh token không tồn tại.");
+            throw new AppException(ErrorCode.UNAUTHORIZED);
         }
 
         String rawToken = cookie.getValue();
@@ -144,7 +142,7 @@ public class AuthService {
 
         if (matchingKeys == null || matchingKeys.isEmpty()) {
             clearRefreshCookie(response);
-            throw AppException.unauthorized("ERR_UNAUTHORIZED", "Refresh token không hợp lệ hoặc đã hết hạn.");
+            throw new AppException(ErrorCode.UNAUTHORIZED);
         }
 
         String key = matchingKeys.iterator().next();
@@ -155,8 +153,8 @@ public class AuthService {
         User user = userRepository.findByEmailWithRoles(
                 userRepository.findById(userId)
                         .map(User::getEmail)
-                        .orElseThrow(() -> AppException.unauthorized("ERR_UNAUTHORIZED", "Người dùng không tồn tại."))
-        ).orElseThrow(() -> AppException.unauthorized("ERR_UNAUTHORIZED", "Người dùng không tồn tại."));
+                        .orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED))
+        ).orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED));
 
         // Xoay vòng: xoá refresh token cũ, phát hành refresh token mới
         redisTemplate.delete(key);
@@ -202,7 +200,7 @@ public class AuthService {
             byte[] hash = md.digest(input.getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(hash);
         } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 not available", e);
+            throw new AppException(ErrorCode.INTERNAL, "Hệ thống không hỗ trợ thuật toán SHA-256");
         }
     }
 }

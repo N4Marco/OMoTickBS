@@ -12,6 +12,7 @@ import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 @Entity
 @Table(name = "users")
@@ -63,8 +64,17 @@ public class User implements UserDetails {
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
         if (roleScopes == null) return List.of();
-        return roleScopes.stream()
-                .map(scope -> new SimpleGrantedAuthority("ROLE_" + scope.getRole().getRoleName()))
+
+        // ROLE_* authorities
+        Stream<GrantedAuthority> roleAuthorities = roleScopes.stream()
+                .map(scope -> new SimpleGrantedAuthority("ROLE_" + scope.getRole().getRoleName()));
+
+        // Permission code authorities
+        Stream<GrantedAuthority> permissionAuthorities = roleScopes.stream()
+                .flatMap(scope -> scope.getRole().getPermissions().stream())
+                .map(p -> new SimpleGrantedAuthority(p.getCode()));
+
+        return Stream.concat(roleAuthorities, permissionAuthorities)
                 .distinct()
                 .toList();
     }
@@ -100,8 +110,7 @@ public class User implements UserDetails {
     }
 
     /**
-     * Returns the first (primary) role name of this user, or null.
-     * Sufficient for JWT claim — more granular checks go through UserRoleScope.
+     * Trả về role đầu tiên (hoặc primary) của user, hoặc null.
      */
     public String getPrimaryRole() {
         if (roleScopes == null || roleScopes.isEmpty()) return null;

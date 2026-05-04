@@ -7,6 +7,11 @@ import com.n4marco.omotickbsserver.brand.dto.DocumentUploadResponse;
 import com.n4marco.omotickbsserver.brand.entity.Brand;
 import com.n4marco.omotickbsserver.brand.entity.BrandStatus;
 import com.n4marco.omotickbsserver.brand.repository.BrandRepository;
+import com.n4marco.omotickbsserver.cinema.dto.CinemaDocumentDto;
+import com.n4marco.omotickbsserver.cinema.dto.CinemaKybApproveResponse;
+import com.n4marco.omotickbsserver.cinema.dto.CinemaKybDetailResponse;
+import com.n4marco.omotickbsserver.cinema.dto.CinemaKybRejectResponse;
+import com.n4marco.omotickbsserver.cinema.dto.CinemaKybSummaryResponse;
 import com.n4marco.omotickbsserver.cinema.dto.CinemaResponse;
 import com.n4marco.omotickbsserver.cinema.dto.CreateCinemaRequest;
 import com.n4marco.omotickbsserver.cinema.dto.CreateCinemaResponse;
@@ -14,11 +19,17 @@ import com.n4marco.omotickbsserver.cinema.entity.Cinema;
 import com.n4marco.omotickbsserver.cinema.entity.CinemaDocument;
 import com.n4marco.omotickbsserver.cinema.entity.CinemaDocumentType;
 import com.n4marco.omotickbsserver.cinema.entity.CinemaStatus;
+import com.n4marco.omotickbsserver.cinema.messaging.CinemaKybApprovedEvent;
+import com.n4marco.omotickbsserver.cinema.messaging.CinemaKybRejectedEvent;
 import com.n4marco.omotickbsserver.cinema.repository.CinemaDocumentRepository;
 import com.n4marco.omotickbsserver.cinema.repository.CinemaRepository;
 import com.n4marco.omotickbsserver.shared.entity.MediaType;
+import com.n4marco.omotickbsserver.shared.entity.StatusActionLog;
 import com.n4marco.omotickbsserver.shared.entity.VerificationMedia;
+import com.n4marco.omotickbsserver.shared.entity.VerificationStatus;
 import com.n4marco.omotickbsserver.shared.exception.AppException;
+import com.n4marco.omotickbsserver.shared.exception.ErrorCode;
+import com.n4marco.omotickbsserver.shared.repository.StatusActionLogRepository;
 import com.n4marco.omotickbsserver.shared.repository.VerificationMediaRepository;
 import com.n4marco.omotickbsserver.upload.service.CloudinaryService;
 import com.n4marco.omotickbsserver.mapping.service.MapboxService;
@@ -26,6 +37,11 @@ import com.n4marco.omotickbsserver.user.entity.User;
 import com.n4marco.omotickbsserver.user.repository.UserRoleScopeRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,29 +50,33 @@ import org.springframework.web.multipart.MultipartFile;
 import java.time.OffsetDateTime;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 /**
- * Xử lý nghiệp vụ tạo chi nhánh rạp kèm hồ sơ KYB (UC-023).
+ * Xử lý nghiệp vụ tạo chi nhánh rạp kèm hồ sơ KYB (UC-023)
+ * và duyệt hồ sơ KYB Cinema dành cho Super Admin (UC-032, BE-029).
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class CinemaService {
 
-    private static final String CINEMA_DOCS_FOLDER   = "cinemas/documents";
-    private static final String PUBLIC_CINEMAS_CACHE_KEY = "public_cinemas:all";
-    private static final long PUBLIC_CINEMAS_CACHE_TTL_MINUTES = 5L;
-    private static final double EARTH_RADIUS_KM = 6371.0d;
+    private static final String CINEMA_DOCS_FOLDER              = "cinemas/documents";
+    private static final String PUBLIC_CINEMAS_CACHE_KEY        = "public_cinemas:all";
+    private static final long   PUBLIC_CINEMAS_CACHE_TTL_MINUTES = 5L;
+    private static final double EARTH_RADIUS_KM                = 6371.0d;
 
     private final CinemaRepository cinemaRepository;
     private final CinemaDocumentRepository cinemaDocumentRepository;
     private final VerificationMediaRepository verificationMediaRepository;
+    private final StatusActionLogRepository statusActionLogRepository;
     private final UserRoleScopeRepository userRoleScopeRepository;
     private final CloudinaryService cloudinaryService;
     private final MapboxService mapboxService;
     private final BrandRepository brandRepository;
     private final StringRedisTemplate redisTemplate;
     private final ObjectMapper objectMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
     /**
      * Tạo chi nhánh rạp mới cho brand.
@@ -82,7 +102,7 @@ public class CinemaService {
 
         // 1. Tải brand
         Brand brand = brandRepository.findById(brandId)
-                .orElseThrow(() -> AppException.notFound("ERR_BRAND_NOT_FOUND",
+                .orElseThrow(() -> new AppException(ErrorCode.BRAND_NOT_FOUND,
                         "Không tìm thấy brand với ID: " + brandId));
 
         // 2. Kiểm tra quyền: chủ brand (flow onboarding DRAFT) hoặc BRAND_ADMIN scoped
@@ -93,13 +113,13 @@ public class CinemaService {
                         currentUser.getUserId(), "BRAND_ADMIN", brandId);
 
         if (!isOwner && !isBrandAdmin) {
-            throw AppException.forbidden("ERR_FORBIDDEN",
+            throw new AppException(ErrorCode.FORBIDDEN,
                     "Bạn không có quyền thêm rạp cho brand này.");
         }
 
         // 3. Kiểm tra trạng thái brand: Không cho phép thêm rạp khi brand đang chờ duyệt hoặc bị khóa
         if (brand.getStatus() == BrandStatus.PENDING) {
-            throw AppException.badRequest("ERR_BRAND_PENDING_REVIEW",
+            throw new AppException(ErrorCode.BRAND_PENDING_REVIEW,
                     "Thương hiệu đang trong quá trình chờ duyệt, không thể thêm rạp mới.");
         }
 
@@ -141,11 +161,11 @@ public class CinemaService {
 
         // Validate: files và documentTypes không được null và phải cùng độ dài
         if (files == null || documentTypes == null) {
-            throw AppException.badRequest("ERR_INVALID_UPLOAD_REQUEST",
+            throw new AppException(ErrorCode.INVALID_UPLOAD_REQUEST,
                     "Danh sách files và documentTypes không được null.");
         }
         if (files.size() != documentTypes.size()) {
-            throw AppException.badRequest("ERR_FILES_TYPES_SIZE_MISMATCH",
+            throw new AppException(ErrorCode.FILES_TYPES_SIZE_MISMATCH,
                     "Số lượng files (" + files.size() + ") và documentTypes (" + documentTypes.size() + ") phải bằng nhau.");
         }
 
@@ -215,7 +235,7 @@ public class CinemaService {
             User currentUser) {
 
         Brand brand = brandRepository.findById(brandId)
-                .orElseThrow(() -> AppException.notFound("ERR_BRAND_NOT_FOUND",
+                .orElseThrow(() -> new AppException(ErrorCode.BRAND_NOT_FOUND,
                         "Không tìm thấy brand với ID: " + brandId));
 
         boolean isOwner = brand.getOwner() != null
@@ -227,7 +247,7 @@ public class CinemaService {
                 .anyMatch(a -> a.getAuthority().equals("ROLE_SUPER_ADMIN"));
 
         if (!isOwner && !isBrandAdmin && !isSuperAdmin) {
-            throw AppException.forbidden("ERR_FORBIDDEN",
+            throw new AppException(ErrorCode.FORBIDDEN,
                     "Bạn không có quyền xem danh sách rạp của brand này.");
         }
 
@@ -250,11 +270,11 @@ public class CinemaService {
     @Transactional(readOnly = true)
     public CinemaResponse getCinemaById(UUID cinemaId) {
         Cinema cinema = cinemaRepository.findById(cinemaId)
-                .orElseThrow(() -> AppException.notFound("ERR_CINEMA_NOT_FOUND",
+                .orElseThrow(() -> new AppException(ErrorCode.CINEMA_NOT_FOUND,
                         "Không tìm thấy cinema với id: " + cinemaId));
 
         if (cinema.getStatus() != CinemaStatus.ACTIVE) {
-            throw AppException.notFound("ERR_CINEMA_NOT_FOUND",
+            throw new AppException(ErrorCode.CINEMA_NOT_FOUND,
                     "Không tìm thấy cinema với id: " + cinemaId);
         }
 
@@ -298,7 +318,7 @@ public class CinemaService {
         Cinema cinema = findCinemaAndVerifyOwner(cinemaId, currentUser);
 
         if (cinema.getStatus() != CinemaStatus.DRAFT) {
-            throw AppException.badRequest("ERR_CINEMA_NOT_DRAFT",
+            throw new AppException(ErrorCode.CINEMA_NOT_DRAFT,
                     "Chỉ có thể submit cinema đang ở trạng thái DRAFT.");
         }
 
@@ -315,7 +335,7 @@ public class CinemaService {
 
     private Cinema findCinemaAndVerifyOwner(UUID cinemaId, User currentUser) {
         Cinema cinema = cinemaRepository.findById(cinemaId)
-                .orElseThrow(() -> AppException.notFound("ERR_CINEMA_NOT_FOUND",
+                .orElseThrow(() -> new AppException(ErrorCode.CINEMA_NOT_FOUND,
                         "Không tìm thấy cinema với id: " + cinemaId));
 
         boolean isOwner = cinema.getBrand().getOwner() != null
@@ -324,7 +344,7 @@ public class CinemaService {
                 .anyMatch(a -> a.getAuthority().equals("ROLE_SUPER_ADMIN"));
 
         if (!isOwner && !isSuperAdmin) {
-            throw AppException.forbidden("ERR_CINEMA_FORBIDDEN",
+            throw new AppException(ErrorCode.CINEMA_FORBIDDEN,
                     "Bạn không có quyền thực hiện hành động với cinema này.");
         }
 
@@ -335,7 +355,7 @@ public class CinemaService {
         try {
             return CinemaDocumentType.valueOf(value);
         } catch (IllegalArgumentException e) {
-            throw AppException.badRequest("ERR_INVALID_DOCUMENT_TYPE",
+            throw new AppException(ErrorCode.INVALID_DOCUMENT_TYPE,
                     "documentType không hợp lệ: " + value);
         }
     }
@@ -357,7 +377,7 @@ public class CinemaService {
                     || lower.endsWith(".png") || lower.endsWith(".webp")
                     || lower.endsWith(".gif") || lower.endsWith(".bmp")) return MediaType.IMAGE;
         }
-        throw AppException.badRequest("ERR_UNSUPPORTED_FILE_TYPE",
+        throw new AppException(ErrorCode.UNSUPPORTED_FILE_TYPE,
                 "Định dạng file không được hỗ trợ. Chỉ chấp nhận ảnh (JPG, PNG, ...) và PDF.");
     }
 
@@ -402,5 +422,146 @@ public class CinemaService {
                 * Math.sin(dLng / 2) * Math.sin(dLng / 2);
         double c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
         return EARTH_RADIUS_KM * c;
+    }
+
+    // ─── Admin KYB Review ─────────────────────────────────────────────────────
+
+    /**
+     * Trả về trang danh sách Cinema KYB theo {@code status} (review queue cho Super Admin).
+     * Nếu {@code pageable} không có sort, mặc định sắp xếp FIFO theo {@code submittedAt ASC}.
+     */
+    @Transactional(readOnly = true)
+    public Page<CinemaKybSummaryResponse> getKybQueue(CinemaStatus status, Pageable pageable) {
+        Pageable effective = pageable.getSort().isUnsorted()
+                ? PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
+                        Sort.by("submittedAt").ascending())
+                : pageable;
+        return cinemaRepository.findAllByStatusWithBrand(status, effective)
+                .map(CinemaKybSummaryResponse::from);
+    }
+
+    /**
+     * Trả về toàn bộ thông tin hồ sơ KYB Cinema để Super Admin xem xét.
+     */
+    @Transactional(readOnly = true)
+    public CinemaKybDetailResponse getKybDetail(UUID cinemaId) {
+        Cinema cinema = cinemaRepository.findByIdWithBrandAndDocuments(cinemaId)
+                .orElseThrow(() -> new AppException(ErrorCode.CINEMA_NOT_FOUND, "Không tìm thấy cinema với id: " + cinemaId));
+
+        List<CinemaDocumentDto> documentDtos = mapKybDocuments(cinema.getDocuments());
+        return CinemaKybDetailResponse.from(cinema, documentDtos);
+    }
+
+    /**
+     * Duyệt hồ sơ KYB Cinema (UC-032, nhánh 4A).
+     */
+    @Transactional
+    public CinemaKybApproveResponse approveKyb(UUID cinemaId, User currentUser) {
+        Cinema cinema = cinemaRepository.findByIdWithBrandAndDocuments(cinemaId)
+                .orElseThrow(() -> new AppException(ErrorCode.CINEMA_NOT_FOUND, "Không tìm thấy cinema với id: " + cinemaId));
+
+        if (cinema.getStatus() != CinemaStatus.PENDING) {
+            throw new AppException(ErrorCode.CINEMA_NOT_PENDING,
+                    "Cinema phải ở trạng thái PENDING để có thể duyệt. Trạng thái hiện tại: " + cinema.getStatus());
+        }
+
+        OffsetDateTime now = OffsetDateTime.now();
+
+        List<CinemaDocument> requiredDocs = cinema.getDocuments().stream()
+                .filter(doc -> doc.getDocumentNumber() != null)
+                .toList();
+        requiredDocs.forEach(doc -> {
+            doc.setVerificationStatus(VerificationStatus.VERIFIED);
+            doc.setVerifiedBy(currentUser);
+            doc.setVerifiedAt(now);
+        });
+        cinemaDocumentRepository.saveAll(requiredDocs);
+
+        cinema.setStatus(CinemaStatus.ACTIVE);
+        cinemaRepository.save(cinema);
+
+        statusActionLogRepository.save(StatusActionLog.builder()
+                .entityType("CINEMA")
+                .entityId(cinemaId)
+                .previousStatus(CinemaStatus.PENDING.name())
+                .nextStatus(CinemaStatus.ACTIVE.name())
+                .actionBy(currentUser)
+                .build());
+
+        String ownerEmail = cinema.getBrand() != null && cinema.getBrand().getOwner() != null
+                ? cinema.getBrand().getOwner().getEmail()
+                : null;
+        eventPublisher.publishEvent(new CinemaKybApprovedEvent(cinemaId, cinema.getName(), ownerEmail));
+
+        return new CinemaKybApproveResponse(cinemaId, cinema.getName(), CinemaStatus.ACTIVE,
+                "Hồ sơ KYB Cinema đã được duyệt thành công.");
+    }
+
+    /**
+     * Từ chối hồ sơ KYB Cinema (UC-032, nhánh 4B).
+     */
+    @Transactional
+    public CinemaKybRejectResponse rejectKyb(UUID cinemaId, String reason, User currentUser) {
+        if (reason == null || reason.isBlank()) {
+            throw new AppException(ErrorCode.REJECT_REASON_REQUIRED,
+                    "Lý do từ chối không được để trống.");
+        }
+
+        Cinema cinema = cinemaRepository.findByIdWithBrandAndDocuments(cinemaId)
+                .orElseThrow(() -> new AppException(ErrorCode.CINEMA_NOT_FOUND, "Không tìm thấy cinema với id: " + cinemaId));
+
+        if (cinema.getStatus() != CinemaStatus.PENDING) {
+            throw new AppException(ErrorCode.CINEMA_NOT_PENDING,
+                    "Cinema phải ở trạng thái PENDING để có thể từ chối. Trạng thái hiện tại: " + cinema.getStatus());
+        }
+
+        OffsetDateTime now = OffsetDateTime.now();
+
+        List<CinemaDocument> allDocs = cinema.getDocuments();
+        allDocs.forEach(doc -> {
+            doc.setVerificationStatus(VerificationStatus.REJECTED);
+            doc.setVerifiedBy(currentUser);
+            doc.setVerifiedAt(now);
+            doc.setDocumentNote(reason);
+        });
+        cinemaDocumentRepository.saveAll(allDocs);
+
+        statusActionLogRepository.save(StatusActionLog.builder()
+                .entityType("CINEMA")
+                .entityId(cinemaId)
+                .previousStatus(CinemaStatus.PENDING.name())
+                .nextStatus(CinemaStatus.PENDING.name())
+                .actionDescription(reason)
+                .actionBy(currentUser)
+                .build());
+
+        String ownerEmail = cinema.getBrand() != null && cinema.getBrand().getOwner() != null
+                ? cinema.getBrand().getOwner().getEmail()
+                : null;
+        eventPublisher.publishEvent(new CinemaKybRejectedEvent(cinemaId, cinema.getName(), ownerEmail, reason));
+
+        return new CinemaKybRejectResponse(cinemaId, cinema.getName(),
+                "Hồ sơ KYB Cinema đã bị từ chối. Lý do: " + reason);
+    }
+
+    private List<CinemaDocumentDto> mapKybDocuments(List<CinemaDocument> docs) {
+        if (docs.isEmpty()) return List.of();
+
+        List<UUID> docIds = docs.stream().map(CinemaDocument::getId).toList();
+        Map<UUID, List<String>> mediaByDocId = verificationMediaRepository
+                .findAllByCinemaDocument_IdIn(docIds)
+                .stream()
+                .collect(Collectors.groupingBy(
+                        m -> m.getCinemaDocument().getId(),
+                        Collectors.mapping(VerificationMedia::getFileUrl, Collectors.toList())));
+
+        return docs.stream()
+                .map(doc -> new CinemaDocumentDto(
+                        doc.getId(),
+                        doc.getDocumentType(),
+                        doc.getDocumentNote(),
+                        doc.getVerificationStatus(),
+                        mediaByDocId.getOrDefault(doc.getId(), List.of())))
+                .toList();
     }
 }

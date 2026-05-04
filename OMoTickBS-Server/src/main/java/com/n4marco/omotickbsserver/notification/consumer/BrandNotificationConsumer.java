@@ -2,7 +2,7 @@ package com.n4marco.omotickbsserver.notification.consumer;
 
 import com.n4marco.omotickbsserver.brand.messaging.BrandNotificationMessage;
 import com.n4marco.omotickbsserver.config.RabbitMQConfig;
-import com.n4marco.omotickbsserver.notification.email.ResendEmailService;
+import com.n4marco.omotickbsserver.notification.service.EmailService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
@@ -30,7 +30,7 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class BrandNotificationConsumer {
 
-    private final ResendEmailService emailService;
+    private final EmailService emailService;
 
     @RabbitListener(queues = RabbitMQConfig.BRAND_NOTIFICATION_QUEUE)
     public void consume(BrandNotificationMessage message) {

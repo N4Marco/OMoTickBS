@@ -1,0 +1,241 @@
+# ==============================================================================
+# PR Gate — chạy trên mọi Pull Request vào main hoặc develop
+# Bắt buộc pass trước khi merge.
+# ==============================================================================
+name: PR Gate
+
+on:
+  pull_request:
+    branches:
+      - main
+      - develop
+
+concurrency:
+  group: pr-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ─── Detect Changes: Nhận diện thư mục có thay đổi ───────────────────────
+  detect-changes:
+    name: Detect Changed Paths
+    runs-on: ubuntu-latest
+    outputs:
+      docs: ${{ steps.filter.outputs.docs }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+      backend: ${{ steps.filter.outputs.backend }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Filter Paths
+        uses: dorny/paths-filter@v4
+        id: filter
+        with:
+          filters: |
+            backend:
+              - 'OMoTickBS-Server/**'
+              - '.github/workflows/**'
+            frontend:
+              - 'OMoTickBS-Client/**'
+              - '.github/workflows/**'
+            docs:
+              - 'docs/**'
+              - '*.md'
+
+  # ─── Validation: Kiểm tra Env/Secrets trước khi chạy ──────────────────────
+  check-env:
+    name: Validate Environment Variables
+    needs: detect-changes
+    if: ${{ needs.detect-changes.outputs.backend == 'true' || needs.detect-changes.outputs.frontend == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check required secrets & vars
+        shell: bash
+        run: |
+          MISSING_COUNT=0
+          
+          ENV_LIST=(
+            "CI_DB_NAME|${{ vars.CI_DB_NAME }}"
+            "CI_DB_USER|${{ vars.CI_DB_USER }}"
+            "CI_DB_PASSWORD|${{ secrets.CI_DB_PASSWORD }}"
+            "CI_RABBITMQ_USER|${{ vars.CI_RABBITMQ_USER }}"
+            "CI_JWT_ACCESS_EXPIRATION_MS|${{ vars.CI_JWT_ACCESS_EXPIRATION_MS }}"       
+            "CI_JWT_REFRESH_EXPIRATION_MS|${{ vars.CI_JWT_REFRESH_EXPIRATION_MS }}"
+            "CI_MAX_FILE_SIZE|${{ vars.CI_MAX_FILE_SIZE }}"
+            "CI_MAX_REQUEST_SIZE|${{ vars.CI_MAX_REQUEST_SIZE }}"
+            "CI_ADMIN_EMAIL|${{ secrets.CI_ADMIN_EMAIL }}"
+            "CI_ADMIN_PASSWORD|${{ secrets.CI_ADMIN_PASSWORD }}"
+            "CI_REDIS_PASSWORD|${{ secrets.CI_REDIS_PASSWORD }}"
+            "CI_RABBITMQ_PASSWORD|${{ secrets.CI_RABBITMQ_PASSWORD }}"
+            "CI_JWT_SECRET|${{ secrets.CI_JWT_SECRET }}"
+            "CI_CLOUDINARY_CLOUD_NAME|${{ secrets.CI_CLOUDINARY_CLOUD_NAME }}"
+            "CI_CLOUDINARY_API_SECRET|${{ secrets.CI_CLOUDINARY_API_SECRET }}"
+            "CI_CLOUDINARY_API_KEY|${{ secrets.CI_CLOUDINARY_API_KEY }}"
+            "CI_RESEND_API_KEY|${{ secrets.CI_RESEND_API_KEY }}"
+            "CI_RESEND_FROM_EMAIL|${{ secrets.CI_RESEND_FROM_EMAIL }}"
+            "CI_FIREBASE_PROJECT_ID|${{ secrets.CI_FIREBASE_PROJECT_ID }}"
+            "CI_CORS_ALLOWED_ORIGINS|${{ vars.CI_CORS_ALLOWED_ORIGINS }}"
+            "CI_MAPBOX_TOKEN|${{ secrets.CI_MAPBOX_TOKEN }}"
+            "CI_VITE_MAPBOX_TOKEN|${{ vars.CI_VITE_MAPBOX_TOKEN }}"
+          )
+
+          echo "🔍 Checking environment variables..."
+          
+          for item in "${ENV_LIST[@]}"; do
+            # Tách tên và giá trị bằng dấu |
+            NAME="${item%%|*}"
+            VALUE="${item#*|}"
+            
+            if [ -z "$VALUE" ]; then
+              echo "❌ Error: Variable '$NAME' is missing!"
+              MISSING_COUNT=$((MISSING_COUNT + 1))
+            else
+              echo "✅ Variable '$NAME' is set."
+            fi
+          done
+
+          if [ $MISSING_COUNT -gt 0 ]; then
+            echo "-------------------------------------------------------"
+            echo "🔥 Total missing variables: $MISSING_COUNT"
+            echo "Please configure them in GitHub Settings > Secrets and Variables"
+            exit 1
+          fi
+          
+          echo "🚀 All systems go!"
+
+  # ─── Backend: Build + Test ──────────────────────────────────────────────────
+  backend:
+    name: Backend — Build & Test
+    needs: [detect-changes, check-env]
+    if: ${{ needs.detect-changes.outputs.backend == 'true' }}
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: ${{ vars.CI_DB_NAME }}
+          POSTGRES_USER: ${{ vars.CI_DB_USER }}
+          POSTGRES_PASSWORD: ${{ secrets.CI_DB_PASSWORD }}
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      rabbitmq:
+        image: rabbitmq:3.13-management-alpine
+        env:
+          RABBITMQ_DEFAULT_USER: ${{ vars.CI_RABBITMQ_USER }}
+          RABBITMQ_DEFAULT_PASS: ${{ secrets.CI_RABBITMQ_PASSWORD }}
+        ports:
+          - 5672:5672
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 10s
+          --health-timeout 10s
+          --health-retries 5
+
+    defaults:
+      run:
+        working-directory: OMoTickBS-Server
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Build & Test
+        run: ./mvnw verify -P ci --no-transfer-progress
+        env:
+          SPRING_ENV: ci
+          DB_HOST: localhost
+          DB_PORT: 5432
+          DB_NAME: ${{ vars.CI_DB_NAME }}
+          DB_USER: ${{ vars.CI_DB_USER }}
+          DB_PASSWORD: ${{ secrets.CI_DB_PASSWORD }}
+          REDIS_HOST: localhost
+          REDIS_PORT: 6379
+          REDIS_PASSWORD: ${{ secrets.CI_REDIS_PASSWORD }}
+          RABBITMQ_HOST: localhost
+          RABBITMQ_PORT: 5672
+          RABBITMQ_USERNAME: ${{ vars.CI_RABBITMQ_USER }}
+          RABBITMQ_PASSWORD: ${{ secrets.CI_RABBITMQ_PASSWORD }}
+          SERVER_PORT: 8080
+          JWT_ACCESS_TOKEN_SECRET: ${{ secrets.CI_JWT_SECRET }}
+          JWT_ACCESS_EXPIRATION_MS: ${{ vars.CI_JWT_ACCESS_EXPIRATION_MS }}
+          JWT_REFRESH_EXPIRATION_MS: ${{ vars.CI_JWT_REFRESH_EXPIRATION_MS }}
+          MAX_FILE_SIZE: ${{ vars.CI_MAX_FILE_SIZE }}
+          MAX_REQUEST_SIZE: ${{ vars.CI_MAX_REQUEST_SIZE }}
+          SETUP_ADMIN_EMAIL: ${{ secrets.CI_ADMIN_EMAIL }}
+          SETUP_ADMIN_PASSWORD: ${{ secrets.CI_ADMIN_PASSWORD }}
+          CLOUDINARY_CLOUD_NAME: ${{ secrets.CI_CLOUDINARY_CLOUD_NAME }}
+          CLOUDINARY_API_KEY: ${{ secrets.CI_CLOUDINARY_API_KEY }}
+          CLOUDINARY_API_SECRET: ${{ secrets.CI_CLOUDINARY_API_SECRET }}
+          RESEND_API_KEY: ${{ secrets.CI_RESEND_API_KEY }}
+          RESEND_FROM_EMAIL: ${{ secrets.CI_RESEND_FROM_EMAIL }}
+          FIREBASE_PROJECT_ID: ${{ secrets.CI_FIREBASE_PROJECT_ID }}
+          CORS_ALLOWED_ORIGINS: ${{ vars.CI_CORS_ALLOWED_ORIGINS }}
+          MAPBOX_TOKEN: ${{ secrets.CI_MAPBOX_TOKEN }}
+
+      - name: Upload test reports
+        uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: backend-test-reports
+          path: OMoTickBS-Server/target/surefire-reports/
+          retention-days: 7
+
+  # ─── Frontend: Lint + Type Check + Build ────────────────────────────────────
+  frontend:
+    name: Frontend — Lint, Type Check & Build
+    needs: detect-changes
+    if: ${{ needs.detect-changes.outputs.frontend == 'true' }}
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: OMoTickBS-Client
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '25'
+          cache: 'npm'
+          cache-dependency-path: OMoTickBS-Client/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type check
+        run: npx tsc -b tsconfig.app.json
+
+      - name: Build
+        run: npm run build
+        env:
+          VITE_API_BASE_URL: ${{ vars.CI_VITE_API_BASE_URL }}
+          VITE_MAPBOX_TOKEN: ${{ vars.CI_VITE_MAPBOX_TOKEN }}

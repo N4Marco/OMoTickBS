@@ -24,6 +24,8 @@
 | Variable | Development | Staging | Production |
 |---|---|---|---|
 | `SPRING_PROFILES_ACTIVE` | `dev` | `staging` | `prod` |
+| `SETUP_ADMIN_EMAIL` | Email admin cần tạo | — (admin đã có) | — (admin đã có) |
+| `SETUP_ADMIN_PASSWORD` | Password admin (min 8 ký tự) | — | — |
 | `DB_HOST` | `localhost` | Staging DB host | Prod DB host (RDS/Cloud) |
 | `DB_NAME` | `omotickbs` | `omotickbs_staging` | `omotickbs_prod` |
 | `VNPAY_URL` | Sandbox URL | Sandbox URL | **Live URL** |

@@ -1,7 +1,9 @@
 # User Stories — OMoTickBS
 
 > Format: **As a** [actor], **I want to** [action], **so that** [outcome].
+
 > Mỗi story có Acceptance Criteria (AC) dạng checklist có thể kiểm tra được.
+
 > Cross-reference: Mỗi story phải map đến ít nhất 1 Use Case trong `use-cases.md`.
 
 ---
@@ -53,9 +55,11 @@
 **Acceptance Criteria:**
 - [ ] Form yêu cầu tối thiểu: Họ tên, Email, Số điện thoại
 - [ ] Validate: email định dạng hợp lệ; số điện thoại 9-11 chữ số VN
-- [ ] Ghế được giữ trong 15 phút sau khi confirm → countdown timer hiển thị rõ
-- [ ] Sau khi thanh toán thành công → vé QR Code gửi đến email trong vòng 30 giây
-- [ ] Nếu thời gian giữ ghế hết → thông báo rõ ràng và quay về trang chọn ghế
+- [ ] Ghế được giữ theo TTL cấu hình Brand (mặc định 15 phút) → countdown timer hiển thị rõ
+- [ ] Khi bấm "Đặt ghế": hệ thống validate ngay quy tắc ghế (BLOCK_SINGLE_SEAT_IN_MIDDLE, BLOCK_SINGLE_SEAT_AT_EDGE); báo lỗi inline và highlight ghế vi phạm màu cam nếu không hợp lệ
+- [ ] Sau khi thanh toán thành công → vé QR Code gửi đến email trong vòng 30 giây; redirect đến `/booking/success?accessToken=...` (JWT ngắn hạn 15 phút)
+- [ ] Webhook từ gateway là nguồn xác nhận duy nhất: dù Redis TTL đã hết, nếu webhook hợp lệ → Booking vẫn CONFIRMED
+- [ ] Nếu thời gian giữ ghế hết trước khi redirect đến gateway → thông báo rõ ràng và quay về trang chọn ghế
 - [ ] Không yêu cầu bất kỳ bước đăng nhập / đăng ký nào
 
 ---
@@ -87,9 +91,44 @@
 **Acceptance Criteria:**
 - [ ] 3 cổng thanh toán hiển thị dạng radio button / card: VNPay, MoMo, ZaloPay
 - [ ] Redirect đến trang gateway sau khi chọn (không mở tab mới)
-- [ ] Sau khi quay lại từ gateway: hiển thị trạng thái giao dịch (thành công / thất bại)
-- [ ] Trường hợp thất bại: thông báo rõ lý do, cho phép thử lại (trong thời gian còn hold) 
+- [ ] Backend xác minh chữ ký webhook trước khi cập nhật trạng thái booking
+- [ ] Webhook là nguồn sự thật duy nhất: nếu webhook thành công đến sau khi Redis TTL hết, hệ thống vẫn CONFIRMED booking và tái tạo trạng thái ghế BOOKED; ghi alert vào audit log để kế toán đối soát
+- [ ] Trường hợp thất bại: hiển thị modal kèm lý do (không chuyển trang), nút "Thử lại" quay về chọn phương thức thanh toán
+- [ ] Booking EXPIRED (timeout 15 phút không có webhook) → job tự động release seat hold
 - [ ] Không cho phép double-submit (nút "Thanh toán" disabled sau click đầu tiên)
+
+---
+
+### US-006: Guest xem lịch sử vé qua OTP
+**As a** khách vãng lai,  
+**I want to** tra cứu vé đã đặt bằng email và OTP mà không cần tài khoản,  
+**so that** tôi có thể xem lại vé khi Guest Access Token đã hết hạn.
+
+**UC:** UC-007 (guest)
+
+**Acceptance Criteria:**
+- [ ] Trang "Lịch sử vé" hiển thị form gồm 2 input: Email và Mã OTP
+- [ ] Nút "Gửi OTP" gửi mã đến email đã nhập; countdown 60 giây trước khi cho phép gửi lại
+- [ ] Nhập OTP đúng → hiển thị danh sách vé liên kết với email đó bên dưới form
+- [ ] Nhập OTP sai → hiển thị lỗi inline, cho phép thử lại
+- [ ] Mỗi item trong danh sách hiển thị: tên phim, rạp, giờ chiếu, trạng thái, nút "Gửi lại"
+- [ ] OTP hết hạn sau 5 phút
+
+---
+
+### US-007: Gửi lại vé qua email
+**As a** khách hàng (Guest hoặc Member),  
+**I want to** gửi lại vé và QR Code về email của mình,  
+**so that** tôi có thể vào rạp khi bị mất vé gốc.
+
+**UC:** UC-008
+
+**Acceptance Criteria:**
+- [ ] Nút "Gửi lại vé" xuất hiện tại màn hình lịch sử vé (cả Guest và Member)
+- [ ] Hệ thống validate: nếu suất chiếu đã kết thúc → từ chối với thông báo "Không thể gửi lại vé đã chiếu"
+- [ ] Nếu suất chiếu chưa đến hoặc đang trong giờ chiếu → gửi email thành công trong vòng 30 giây
+- [ ] Booking phải ở trạng thái `CONFIRMED` mới được gửi lại
+- [ ] Thông báo xác nhận "Đã gửi lại vé đến [email]" sau khi gửi thành công
 
 ---
 
@@ -174,51 +213,69 @@
 
 ---
 
-## Epic 3: Cinema Onboarding & KYB
+## Epic 3: Brand Onboarding & KYB
 
-### US-021: Đăng ký brand và rạp chính
-**As a** đại diện chuỗi rạp mới,  
-**I want to** đăng ký chuỗi rạp của mình trên OMoTickBS,  
-**so that** chúng tôi có thể bắt đầu bán vé trực tuyến qua nền tảng.
+### US-021: Đăng ký Brand bằng một form duy nhất
+**As a** user đã đăng nhập,  
+**I want to** điền một form đăng ký Brand tập trung tại một điểm vào rõ ràng trong hệ thống,  
+**so that** tôi có thể gửi hồ sơ nhanh mà không phải đi qua onboarding nhiều bước.
 
-**UC:** UC-023
+**UC:** UC-020
 
 **Acceptance Criteria:**
-- [ ] Form đăng ký gồm 3 phần: (1) Thông tin Brand, (2) Thông tin Rạp Chính, (3) Upload Hồ sơ Pháp lý
-- [ ] Upload: GPKD (mặt trước/sau), Hợp đồng thuê, CCCD đại diện (mặt trước/sau)
-- [ ] Hỗ trợ định dạng: JPG, PNG, PDF. Kích thước tối đa 10MB / file
-- [ ] Sau khi gửi: email xác nhận gửi đến Brand Admin; dashboard hiển thị trạng thái "Đang chờ duyệt"
-- [ ] Không thể gửi form nếu thiếu trường bắt buộc hoặc file pháp lý tối thiểu
+- [ ] Có 1 entry point rõ ràng sau đăng nhập, ưu tiên đặt tại dashboard với CTA `Đăng ký Brand`
+- [ ] Form chỉ gồm 3 phần: `Thông tin Brand`, `Tài liệu minh chứng`, `Điều khoản và xác nhận`
+- [ ] `Thông tin Brand` chứa các trường tối thiểu để admin nhận diện và liên hệ brand
+- [ ] `Tài liệu minh chứng` cho phép đính kèm nhiều file và hiển thị lỗi nếu thiếu tài liệu bắt buộc
+- [ ] `Điều khoản và xác nhận` bắt buộc phải tick trước khi nút `Submit` được kích hoạt
+- [ ] Sau khi submit thành công, hệ thống tạo hồ sơ Brand ở trạng thái `PENDING`
 
 ---
 
-### US-022: Theo dõi trạng thái hồ sơ KYB
-**As a** Brand Admin,  
-**I want to** theo dõi trạng thái hồ sơ pháp lý đang duyệt,  
-**so that** tôi biết khi nào rạp được phép hoạt động và cần bổ sung gì nếu bị từ chối.
+### US-022: Theo dõi trạng thái hồ sơ đăng ký Brand
+**As a** user đã nộp hồ sơ Brand,  
+**I want to** xem được hồ sơ của mình đang chờ duyệt, được duyệt hay bị từ chối,  
+**so that** tôi biết bước tiếp theo cần làm gì.
 
-**UC:** UC-032
+**UC:** UC-020
 
 **Acceptance Criteria:**
-- [ ] Dashboard hiển thị trạng thái KYB: Pending / Verified / Rejected cho từng rạp
-- [ ] Nếu Rejected: hiển thị rõ lý do từ chối và hướng dẫn bổ sung hồ sơ
-- [ ] Có thể nộp lại hồ sơ sau khi bị từ chối (tạo submission mới)
-- [ ] Nhận email thông báo khi trạng thái thay đổi
+- [ ] Có màn hình trạng thái hồ sơ sau khi user submit thành công
+- [ ] Trạng thái tối thiểu gồm: `PENDING`, `ACTIVE`, `REJECTED`
+- [ ] Nếu `PENDING`, hệ thống thông báo rõ hồ sơ đang chờ admin review
+- [ ] Nếu `REJECTED`, hiển thị lý do để user chuẩn bị gửi lại
+- [ ] Nếu `ACTIVE`, user được hướng dẫn truy cập khu vực Brand Admin
 
 ---
 
-### US-023: Duyệt hồ sơ KYB (Super Admin)
-**As a** Super Admin,  
-**I want to** xem xét và duyệt / từ chối hồ sơ KYB của rạp,  
-**so that** chỉ những rạp hợp lệ về mặt pháp lý mới được phép bán vé trên nền tảng.
+### US-023: Tài khoản được nâng quyền sau khi Brand được duyệt
+**As a** user đã nộp hồ sơ Brand,  
+**I want to** dùng lại chính tài khoản cũ sau khi hồ sơ được approve,  
+**so that** tôi không phải tạo tài khoản mới để vận hành brand.
 
-**UC:** UC-032
+**UC:** UC-020, UC-035
 
 **Acceptance Criteria:**
-- [ ] Queue danh sách hồ sơ pending, sắp xếp theo thời gian nộp (FIFO)
-- [ ] Preview tài liệu đính kèm trực tiếp trong dashboard (không cần download)
-- [ ] Approve: Cinema chuyển sang `ACTIVE`; Email thông báo gửi Brand Admin
-- [ ] Reject: Bắt buộc nhập lý do; Cinema giữ `PENDING`; Email thông báo gửi Brand Admin
+- [ ] Khi admin approve, hệ thống gán thêm role `BRAND_ADMIN` cho user đã nộp hồ sơ
+- [ ] User không cần đăng ký lại hay tạo tài khoản nội bộ mới
+- [ ] Sau lần đăng nhập tiếp theo, user truy cập được dashboard của Brand
+- [ ] Quyền tối thiểu của Brand Admin trong MVP gồm: quản lý tài khoản rạp, xem doanh thu tổng, pull phim từ bảng phim, xem chi tiết cụm rạp
+
+---
+
+### US-024: Duyệt đăng ký Brand (Super Admin)
+**As a** Super Admin (P-05),  
+**I want to** xem xét và phê duyệt hoặc từ chối hồ sơ đăng ký Brand,  
+**so that** chỉ những thương hiệu hợp lệ về pháp lý mới được phép hoạt động trên nền tảng.
+
+**UC:** UC-035
+
+**Acceptance Criteria:**
+- [ ] Queue danh sách Brand `PENDING`, sắp xếp theo thời gian nộp (FIFO)
+- [ ] Xem chi tiết hồ sơ: thông tin brand, tài liệu minh chứng, xác nhận điều khoản
+- [ ] Preview tài liệu trực tiếp trong dashboard nếu file hỗ trợ
+- [ ] Duyệt: Brand → `ACTIVE`; `owner_id` được gán thêm scope `BRAND_ADMIN`; email thông báo tự động gửi
+- [ ] Từ chối: bắt buộc nhập lý do; hồ sơ chuyển `REJECTED`; email phản hồi gửi đến tài khoản owner
 - [ ] Ghi audit log với actor, thời gian, trạng thái trước/sau
 
 ---
@@ -289,15 +346,242 @@
 
 ---
 
-### US-042: Tạo sự kiện và khuyến mãi
+### US-042: Tạo sự kiện và khuyến mãi (Cinema Manager)
 **As a** Cinema Manager,  
-**I want to** tạo sự kiện giảm giá theo ngày hoặc giờ chiếu,  
+**I want to** đề xuất sự kiện giảm giá tại rạp,  
 **so that** rạp có thể thu hút khách hàng vào các khung giờ thấp điểm.
 
 **UC:** UC-014
 
 **Acceptance Criteria:**
-- [ ] Tạo event với: Tên, Mô tả, Thời gian hiệu lực (từ ngày - đến ngày), Loại giảm giá (% hoặc VNĐ cố định), Điều kiện áp dụng (tất cả / loại ghế cụ thể / giờ chiếu cụ thể)
-- [ ] Nhiều event có thể chồng lên nhau; hệ thống áp dụng discount lớn nhất
-- [ ] Event được hiển thị badge trên trang chọn suất chiếu (phía customer)
+- [ ] Nút "Tạo khuyến mãi" chỉ hiển thị nếu Brand Admin bật `allow_cinema_promotion` (UC-028)
+- [ ] Tạo đề xuất với: Tên, Mô tả, Thời gian hiệu lực, Loại giảm giá (% hoặc VNĐ cố định), Điều kiện áp dụng, Lý do đề xuất
+- [ ] Sau khi submit: trạng thái `PENDING`; Cinema Manager thấy lý do trong log nếu bị từ chối
+- [ ] Nếu `AUTO_APPROVE_PROMOTION = true` (UC-028): khuyến mãi kích hoạt ngay không cần duyệt
+- [ ] Event được hiển thị badge trên trang chọn suất chiếu (phía customer) sau khi APPROVED
 - [ ] Không thể tạo event với ngày kết thúc trước ngày bắt đầu
+
+---
+
+### US-043: Xem báo cáo doanh thu suất chiếu
+**As a** Cinema Manager,  
+**I want to** xem báo cáo doanh thu và tỷ lệ lấp đầy của rạp mình,  
+**so that** tôi có thể điều chỉnh lịch chiếu và cải thiện hiệu suất.
+
+**UC:** UC-015
+
+**Acceptance Criteria:**
+- [ ] Dashboard hiển thị Counter Cards: Tổng doanh thu, Tổng vé, Tỷ lệ lấp đầy trung bình, Phim ăn khách nhất
+- [ ] Bảng chi tiết suất chiếu: tên phim, giờ, phòng, lấp đầy (%), doanh thu
+- [ ] Breakdown theo phim (vs. chỉ tiêu UC-022), theo loại phòng, theo loại ghế
+- [ ] Breakdown theo phương thức thanh toán (VNPay / MoMo / ZaloPay) để đối soát kế toán
+- [ ] Cinema Manager chỉ thấy dữ liệu của rạp được gán scope
+- [ ] Xuất báo cáo ra Excel / PDF
+- [ ] Bộ lọc: khoảng thời gian, phim, phòng chiếu
+
+---
+
+### US-044: Check-in và in vé tại rạp
+**As a** nhân viên bán vé (P-07),  
+**I want to** quét QR Code hoặc nhập Booking ID để xác nhận vé và in vé vật lý,  
+**so that** khách hàng có thể vào phòng chiếu.
+
+**UC:** UC-016
+
+**Acceptance Criteria:**
+- [ ] Có thể quét QR Code bằng camera hoặc nhập Booking ID thủ công
+- [ ] Kết quả tra cứu hiển thị: tên phim, phòng, ghế, giờ chiếu, tổng tiền
+- [ ] Hệ thống từ chối check-in nếu: trạng thái không phải `CONFIRMED`, vé thuộc rạp khác
+- [ ] Vé đã `CHECKED_IN`: báo đỏ kèm "Đã sử dụng lúc [giờ] bởi NV [tên]" — ngăn gian lận
+- [ ] Sau check-in thành công: ghi nhận `staff_id` + `timestamp`; Booking → `CHECKED_IN`
+- [ ] Lệnh in gửi đến máy in nhiệt; nếu lỗi (hết giấy, kẹt giấy) → hiển thị cảnh báo + nút "In lại"
+- [ ] Nút "In lại" chỉ gửi lại lệnh in, không thay đổi trạng thái `CHECKED_IN`; có thể bấm nhiều lần
+
+---
+
+### US-045: Khai báo hạ tầng rạp (Onboarding Infrastructure)
+**As a** Brand Admin hoặc Cinema Manager (nếu được gán quyền),  
+**I want to** cấu hình loại phòng, loại ghế và bảng giá cơ sở cho cinema,  
+**so that** Cinema Manager có thể tạo phòng chiếu và lập lịch chiếu.
+
+**UC:** UC-026
+
+**Acceptance Criteria:**
+- [ ] Có thể thực hiện ở bất kỳ trạng thái Cinema nào: DRAFT, PENDING, INFRA_READY, ACTIVE
+- [ ] Bước 1: Định nghĩa danh mục Loại phòng (chọn từ template Brand hoặc tạo mới)
+- [ ] Bước 2: Định nghĩa danh mục Loại ghế (Standard, VIP, Sweetbox, Bed, ...)
+- [ ] Bước 3: Thiết lập bảng giá cơ sở theo Loại ghế × Loại phòng (mỗi chi nhánh được đặt riêng)
+- [ ] Cinema Manager chỉ có quyền truy cập nếu Brand Admin gán quyền cấu hình
+- [ ] Dữ liệu hạ tầng là điều kiện tiên quyết trước khi tạo phòng chiếu cụ thể (US-041)
+
+---
+
+## Epic 6: Brand Chain Management (Quản lý Chuỗi Rạp)
+
+### US-051: Nộp hồ sơ KYB cho rạp mới
+**As a** Brand Admin,  
+**I want to** nộp hồ sơ pháp lý trực tuyến để mở chi nhánh rạp mới,  
+**so that** rạp được duyệt và đi vào hoạt động mà không cần gặp trực tiếp.
+
+**UC:** UC-023, UC-032
+
+**Acceptance Criteria:**
+- [ ] Form nhập: tên rạp, địa chỉ đầy đủ, tỉnh/thành, tọa độ GPS, hotline
+- [ ] Upload tài liệu pháp lý lên Cloudinary; hỗ trợ nhiều file; hiển thị danh sách đã upload và định dạng được chấp nhận
+- [ ] Sau khi gửi: Cinema ở trạng thái `PENDING`; rạp đầu tiên của Brand tự động gán `is_primary = true`
+- [ ] Trang xác nhận gợi ý "Cấu hình hạ tầng ngay" → UC-026
+- [ ] Brand Admin thấy trạng thái hồ sơ KYB (PENDING / CONDITIONALLY_APPROVED / VERIFIED / REJECTED) và lý do từ chối nếu có
+- [ ] Khi bị từ chối, Brand Admin có thể nộp lại (tạo version mới KYB)
+
+---
+
+### US-052: Xem dashboard tổng Brand
+**As a** Brand Admin,  
+**I want to** theo dõi sức khỏe tài chính và hiệu suất của toàn bộ chuỗi rạp,  
+**so that** tôi có thể ra quyết định điều phối phim, giá và marketing nhanh chóng.
+
+**UC:** UC-025
+
+**Acceptance Criteria:**
+- [ ] Bộ lọc cấp cao: khoảng thời gian, nhóm rạp theo tỉnh/thành, rạp cụ thể
+- [ ] Tầng 1 — Financial Health: Doanh thu thực tế vs. mục tiêu, cơ cấu theo loại phòng/ghế
+- [ ] Tầng 2 — Movie Portfolio: Market share từng phim, Revenue per Show
+- [ ] Tầng 3 — Cinema Ranking: xếp hạng rạp, bản đồ nhiệt theo tỉnh/thành
+- [ ] Tầng 4 — Compliance: Danh sách rạp vi phạm chỉ tiêu lập lịch (UC-022); cảnh báo màu đỏ
+- [ ] Click vào rạp hoặc phim → drill-down đến báo cáo chi tiết (US-043)
+
+---
+
+### US-053: Quản lý tài khoản Cinema Manager
+**As a** Brand Admin,  
+**I want to** tạo, cập nhật và khóa tài khoản Cinema Manager,  
+**so that** chỉ những người có thẩm quyền mới truy cập được hệ thống vận hành rạp.
+
+**UC:** UC-024
+
+**Acceptance Criteria:**
+- [ ] Tạo Manager: nhập Họ tên, Email, Số điện thoại; chọn rạp được gán scope
+- [ ] Hệ thống tự gửi email kích hoạt / mật khẩu tạm thời
+- [ ] Ghi log tạo tài khoản kèm brand_id, cinema_id, actor thực hiện
+- [ ] Khóa tài khoản: `is_active = false`; revoke tất cả JWT session hiện tại ngay lập tức
+- [ ] Brand Admin có thể gửi link reset mật khẩu cho Manager
+- [ ] Manager chỉ thấy và thao tác trên dữ liệu của rạp được gán scope
+
+---
+
+### US-054: Quản lý tài khoản Ticket Staff
+**As a** Brand Admin hoặc Cinema Manager (nếu được phép),  
+**I want to** tạo và quản lý tài khoản nhân viên bán vé,  
+**so that** nhân viên tại quầy có thể đăng nhập và thực hiện check-in.
+
+**UC:** UC-029
+
+**Acceptance Criteria:**
+- [ ] Nút "Thêm nhân viên" chỉ hiển thị nếu actor có quyền theo brand config (UC-028)
+- [ ] Nhập: Họ tên, Username/Email, Mã nhân viên
+- [ ] Hệ thống tự gán role `TICKET_STAFF` và scope vào rạp hiện hành; status ban đầu `ACTIVE`
+- [ ] Cinema Manager bị báo lỗi phân quyền nếu Brand Admin tắt quyền tạo Staff
+- [ ] Có thể khóa / mở khóa tài khoản Staff; revoke JWT session khi khóa
+
+---
+
+### US-055: Thay đổi Rạp chính
+**As a** Brand Admin,  
+**I want to** chỉ định rạp khác làm rạp chính (primary) của chuỗi,  
+**so that** các template giá và báo cáo benchmark lấy từ đúng rạp làm chuẩn.
+
+**UC:** UC-027
+
+**Acceptance Criteria:**
+- [ ] Danh sách rạp hiển thị nhãn "Primary" tại rạp hiện tại
+- [ ] Chọn rạp mới → hiển thị dialog cảnh báo trước khi xác nhận
+- [ ] Thực hiện bằng transaction: rạp cũ `is_primary = false`, rạp mới `is_primary = true`
+- [ ] Ghi Audit Log: ai thay đổi, thời điểm, từ rạp nào sang rạp nào
+- [ ] Nếu cấu hình hạ tầng (loại phòng, bảng giá) của 2 rạp khác nhau → hiển thị banner cảnh báo kèm nút dẫn đến UC-026 để cập nhật
+
+---
+
+### US-056: Cấu hình chính sách vận hành Brand
+**As a** Brand Admin,  
+**I want to** tùy chỉnh các tham số vận hành áp dụng cho toàn chuỗi,  
+**so that** hệ thống hoạt động đúng theo quy trình kinh doanh của Brand.
+
+**UC:** UC-028
+
+**Acceptance Criteria:**
+- [ ] Panel cấu hình mở được từ bất kỳ màn hình quản trị nào (Global Settings Drawer)
+- [ ] Các tham số có thể chỉnh: `SEAT_HOLD_TTL`, `MAX_SEATS_PER_ORDER`, `BLOCK_SINGLE_SEAT_AT_EDGE`, `BLOCK_SINGLE_SEAT_IN_MIDDLE`, `IGNORE_BLOCK_WHEN_OCCUPANCY_LESS_THAN`, `IGNORE_RULE_BEFORE_SHOWTIME`, `SEAT_TYPE_ROW_EXEMPT`, `CLEANING_BUFFER_TIME`, `AUTO_APPROVE_PROMOTION`
+- [ ] Hiển thị giá trị mặc định hệ thống bên cạnh giá trị hiện tại
+- [ ] Thay đổi có hiệu lực từ ngày hôm sau; thông báo rõ ràng cho Brand Admin
+- [ ] Nút "Reset to System Default" khôi phục tất cả về mặc định nền tảng
+- [ ] Ghi Audit Log mỗi lần thay đổi config
+
+---
+
+### US-057: Phân bổ khuyến mãi toàn chuỗi
+**As a** Brand Admin,  
+**I want to** tạo và kiểm soát khuyến mãi áp dụng cho nhiều rạp trong chuỗi,  
+**so that** chiến dịch marketing được thực thi đồng nhất và có kiểm soát.
+
+**UC:** UC-014
+
+**Acceptance Criteria:**
+- [ ] Tạo khuyến mãi với: mức giảm, phim áp dụng, loại ghế, thời gian hiệu lực
+- [ ] Chọn phạm vi: tất cả rạp hoặc tick từng rạp trong chuỗi
+- [ ] Kích hoạt trực tiếp không cần duyệt (Brand Admin có full quyền)
+- [ ] Ghi Audit Log: ai tạo, thời điểm, phạm vi áp dụng
+- [ ] Xem, sửa, tắt khuyến mãi đang chạy
+- [ ] Xem và Approve / Reject đề xuất khuyến mãi từ Cinema Manager (US-042)
+
+---
+
+## Epic 7: Platform Administration (Quản trị Nền tảng)
+
+### US-061: Duyệt hồ sơ KYB Cinema
+**As a** Super Admin,  
+**I want to** xem xét và phê duyệt hồ sơ KYB của cinema mới,  
+**so that** chỉ các rạp đủ điều kiện pháp lý mới được phép bán vé trên nền tảng.
+
+**UC:** UC-032
+
+**Acceptance Criteria:**
+- [ ] Queue hiển thị hồ sơ KYB `PENDING`, sắp xếp theo thời gian nộp (FIFO)
+- [ ] Preview tài liệu trực tiếp qua Cloudinary viewer trong dashboard
+- [ ] **Duyệt toàn phần**: KYB → `VERIFIED`; Cinema → `ACTIVE`; email thông báo Brand Admin; ghi Audit Log
+- [ ] **Từ chối**: nhập lý do bắt buộc; KYB → `REJECTED`; Cinema giữ `PENDING`; email phản hồi Brand Admin
+- [ ] **Duyệt từng phần** (Infra-only): KYB → `CONDITIONALLY_APPROVED`; Cinema → `INFRA_READY`; ghi rõ điều kiện còn thiếu (ví dụ: giấy phép PCCC) — cho phép cấu hình hạ tầng nhưng chưa mở bán vé
+- [ ] Brand Admin nộp bổ sung → KYB tạo version mới quay về `PENDING`; Super Admin duyệt lần cuối → `VERIFIED` / `ACTIVE`
+- [ ] Ghi Audit Log cho mọi thao tác duyệt
+
+---
+
+### US-062: Quản lý người dùng nền tảng
+**As a** Super Admin,  
+**I want to** tìm kiếm, xem thông tin và quản lý trạng thái tài khoản người dùng,  
+**so that** tôi có thể xử lý tranh chấp và ngăn chặn tài khoản lạm dụng.
+
+**UC:** UC-033
+
+**Acceptance Criteria:**
+- [ ] Tìm kiếm user theo email hoặc số điện thoại (partial match)
+- [ ] Xem: thông tin cá nhân, role, lịch sử hoạt động (đăng nhập, booking)
+- [ ] Khóa tài khoản: `is_active = false`; revoke JWT session ngay lập tức
+- [ ] Mở khóa tài khoản: `is_active = true`
+- [ ] Gửi email link reset mật khẩu
+- [ ] Ghi Audit Log cho mọi hành động trên tài khoản người dùng
+
+---
+
+### US-063: Xem và tra cứu Audit Log
+**As a** Super Admin,  
+**I want to** tra cứu lịch sử toàn bộ thay đổi trạng thái quan trọng trên hệ thống,  
+**so that** tôi có thể điều tra sự cố, phát hiện bất thường và đáp ứng yêu cầu compliance.
+
+**UC:** UC-034
+
+**Acceptance Criteria:**
+- [ ] Filter theo: entity type (Cinema / Brand / User / Booking / Promotion / Config), actor, khoảng thời gian
+- [ ] Mỗi entry hiển thị: ai thực hiện, thực thể nào, trạng thái trước → sau, thời điểm chính xác
+- [ ] Có thể search theo booking_id, brand_id, cinema_id
+- [ ] Xuất log ra CSV để phục vụ kiểm toán nội bộ
+- [ ] Log không thể bị xóa hoặc chỉnh sửa (append-only)

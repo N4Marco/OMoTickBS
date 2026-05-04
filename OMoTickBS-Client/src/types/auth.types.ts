@@ -1,12 +1,14 @@
 /**
  * Vai trò người dùng trong hệ thống.
  * - MEMBER: Khách hàng thông thường
+ * - TICKET_STAFF: Nhân viên bán vé / POS
  * - CINEMA_MANAGER: Quản lý rạp
  * - BRAND_ADMIN: Quản lý thương hiệu
  * - SUPER_ADMIN: Quản trị hệ thống
  */
 export type UserRole =
   | 'MEMBER'
+  | 'TICKET_STAFF'
   | 'CINEMA_MANAGER'
   | 'BRAND_ADMIN'
   | 'SUPER_ADMIN'
@@ -47,4 +49,27 @@ export interface RegisterRequest {
   password: string
   fullName: string
   phoneNumber?: string
+}
+
+/**
+ * Dữ liệu trả về sau khi đăng ký thành công.
+ */
+export interface RegisterResponseData {
+  userId: string
+  email: string
+}
+
+/**
+ * Dữ liệu trả về sau khi đăng nhập thành công.
+ */
+export interface LoginResponseData {
+  accessToken: string
+  user: User
+}
+
+/**
+ * Dữ liệu trả về khi làm mới access token.
+ */
+export interface RefreshResponseData {
+  accessToken: string
 }

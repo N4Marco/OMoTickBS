@@ -58,6 +58,12 @@
             <version>12.3.0</version>
         </dependency>
 
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-database-postgresql</artifactId>
+            <version>12.3.0</version>
+        </dependency>
+
         <!-- Security -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -68,6 +74,20 @@
             <groupId>io.jsonwebtoken</groupId>
             <artifactId>jjwt-api</artifactId>
             <version>0.13.0</version>
+        </dependency>
+
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-impl</artifactId>
+            <version>0.13.0</version>
+            <scope>runtime</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-jackson</artifactId>
+            <version>0.13.0</version>
+            <scope>runtime</scope>
         </dependency>
 
         <!-- Redis -->
@@ -127,6 +147,12 @@
             <optional>true</optional>
         </dependency>
 
+        <!-- AOP (for @RequiresPermission aspect) -->
+        <dependency>
+            <groupId>org.aspectj</groupId>
+            <artifactId>aspectjweaver</artifactId>
+        </dependency>
+
         <!-- Bundle -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -143,5 +169,30 @@
             </plugin>
         </plugins>
     </build>
+
+    <!-- ─── CI profile ──────────────────────────────────────────────────── -->
+    <profiles>
+        <profile>
+            <id>ci</id>
+            <properties>
+                <!-- Dùng profile application-ci.properties trong CI -->
+                <spring.profiles.active>ci</spring.profiles.active>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-surefire-plugin</artifactId>
+                        <configuration>
+                            <!-- Truyền active profile vào JVM khi chạy tests -->
+                            <systemPropertyVariables>
+                                <spring.profiles.active>ci</spring.profiles.active>
+                            </systemPropertyVariables>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 
 </project>

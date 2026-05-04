@@ -23,16 +23,16 @@
 │  │  Customer Web App    │   │   Admin / Dashboard Web App  │    │
 │  │  (Vite + React + TS) │   │   (Vite + React + TS)        │    │
 │  └──────────┬───────────┘   └──────────────┬───────────────┘    │
-└─────────────┼────────────────────────────────┼──────────────────┘
-              │ HTTPS / REST                    │ HTTPS / REST
-              ▼                                 ▼
+└─────────────┼──────────────────────────────┼────────────────────┘
+              │ HTTPS / REST                 │ HTTPS / REST
+              ▼                              ▼
 ┌─────────────────────────────────────────────────────────────────┐
 │                    SPRING BOOT API SERVER                       │
 │  ┌───────┐ ┌───────┐ ┌────────┐ ┌────────┐ ┌──────────────┐     │
 │  │ Auth  │ │Booking│ │Payment │ │ Movie  │ │   Cinema     │     │
 │  │Module │ │Module │ │Module  │ │Pipeline│ │   KYB Module │     │
 │  └───────┘ └───┬───┘ └───┬────┘ └────────┘ └──────────────┘     │
-│                │           │                                    │
+│                │         │                                      │
 │  ┌─────────────────────────────────────────────────────────┐    │
 │  │                  Shared Layer                           │    │
 │  │  Security (JWT) │ RBAC │ Exception Handler │ Utils      │    │
@@ -75,7 +75,7 @@
 | **UI Library** | Ant Design | v6 | Component library |
 | **Styling** | Tailwind CSS | v4 | Utility-first |
 | **Form Validation** | Zod + React Hook Form | latest | Schema-driven |
-| **Backend** | Spring Boot | 3.x (Java 21) | Modular Monolith |
+| **Backend** | Spring Boot | 4.x (Java 21) | Modular Monolith |
 | **ORM** | Spring Data JPA + Hibernate | — | |
 | **DB Migration** | Flyway | latest | Version-controlled SQL |
 | **Primary DB** | PostgreSQL | 16 | Main data store |
@@ -87,7 +87,7 @@
 | **Payment — VNPay** | VNPay SDK | v2 | Primary gateway |
 | **Payment — MoMo** | MoMo API | v3 | |
 | **Payment — ZaloPay** | ZaloPay API | v2 | |
-| **Authentication** | JWT (jjwt) | 0.12.x | Stateless, RS256 |
+| **Authentication** | JWT (jjwt) | 0.12.x | Stateless, HS256 (HMAC-SHA256) |
 | **API Docs** | SpringDoc OpenAPI | v3 | Swagger UI tự động |
 | **Containerization** | Docker + Docker Compose | — | Dev + Prod |
 | **CI/CD** | GitHub Actions | — | |
@@ -103,7 +103,7 @@ Client                    API Server                    Redis
   │                           │                            │
   │── POST /auth/login ──────►│                            │
   │                           │ Verify password hash       │
-  │                           │ Generate: access_token (15min, RS256)
+  │                           │ Generate: access_token (15min, HS256)
   │                           │           refresh_token (7 days)
   │◄── {access_token, ────────│                            │
   │     refresh_token}        │                            │

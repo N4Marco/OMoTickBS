@@ -1,0 +1,223 @@
+name: Deploy Staging (OMoTickBS)
+
+on:
+  push:
+    branches:
+      - develop
+  workflow_dispatch:
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  # --- JOB 0: DETECT CHANGES ---
+  detect-changes:
+    name: 🔎 Detect Changed Modules
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+      infra: ${{ steps.filter.outputs.infra }}
+    steps:
+      - name: 🛒 Checkout Code
+        uses: actions/checkout@v6
+
+      - name: 🛠️ Filter Paths
+        uses: dorny/paths-filter@v4
+        id: filter
+        with:
+          filters: |
+            backend:
+              - 'OMoTickBS-Server/**'
+            frontend:
+              - 'OMoTickBS-Client/**'
+            infra:
+              - 'docker-compose.prod.yml'
+              - '.github/workflows/deploy-staging.yml'
+
+  # --- JOB 1: VALIDATE ---
+  validate:
+    name: 🔍 Validate Environment
+    needs: detect-changes
+    if: ${{ needs.detect-changes.outputs.backend == 'true' || needs.detect-changes.outputs.frontend == 'true' || needs.detect-changes.outputs.infra == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      owner_lc: ${{ steps.set_owner.outputs.owner_lc }}
+    steps:
+      - name: 🛒 Checkout Code
+        uses: actions/checkout@v6
+
+      - name: 🛠️ Set Lowercase Owner
+        id: set_owner
+        run: |
+          OWNER_LC=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]' )
+          echo "owner_lc=$OWNER_LC" >> $GITHUB_OUTPUT
+
+      - name: 🔍 Check Secrets
+        shell: bash
+        run: |
+          echo "===================================================="
+          echo "🔍 STARTING ENVIRONMENT VALIDATION"
+          echo "===================================================="
+          
+          ENV_LIST=(
+            "STAGING_SSH_HOST|${{ secrets.STAGING_SSH_HOST }}"
+            "STAGING_SSH_USER|${{ secrets.STAGING_SSH_USER }}"
+            "STAGING_SSH_KEY|${{ secrets.STAGING_SSH_KEY }}"
+            "VITE_API_BASE_URL|${{ vars.STAGING_VITE_API_BASE_URL }}"
+            "DB_NAME|${{ vars.STAGING_DB_NAME }}"
+            "DB_USER|${{ vars.STAGING_DB_USER }}"
+            "DB_PASSWORD|${{ secrets.STAGING_DB_PASSWORD }}"
+            "REDIS_PASSWORD|${{ secrets.STAGING_REDIS_PASSWORD }}"
+            "RABBITMQ_USERNAME|${{ vars.STAGING_RABBITMQ_USERNAME }}"
+            "RABBITMQ_PASSWORD|${{ secrets.STAGING_RABBITMQ_PASSWORD }}"
+            "SETUP_ADMIN_EMAIL|${{ secrets.STAGING_SETUP_ADMIN_EMAIL }}"
+            "SETUP_ADMIN_PASSWORD|${{ secrets.STAGING_SETUP_ADMIN_PASSWORD }}"
+            "JWT_ACCESS_TOKEN_SECRET|${{ secrets.STAGING_JWT_ACCESS_TOKEN_SECRET }}"
+            "JWT_ACCESS_EXPIRATION_MS|${{ vars.STAGING_JWT_ACCESS_EXPIRATION_MS }}"       
+            "JWT_REFRESH_EXPIRATION_MS|${{ vars.STAGING_JWT_REFRESH_EXPIRATION_MS }}"
+            "MAX_FILE_SIZE|${{ vars.STAGING_MAX_FILE_SIZE }}"
+            "MAX_REQUEST_SIZE|${{ vars.STAGING_MAX_REQUEST_SIZE }}"
+            "CLOUDINARY_CLOUD_NAME|${{ secrets.STAGING_CLOUDINARY_CLOUD_NAME }}"
+            "CLOUDINARY_API_SECRET|${{ secrets.STAGING_CLOUDINARY_API_SECRET }}"
+            "CLOUDINARY_API_KEY|${{ secrets.STAGING_CLOUDINARY_API_KEY }}"
+            "RESEND_API_KEY|${{ secrets.STAGING_RESEND_API_KEY }}"
+            "RESEND_FROM_EMAIL|${{ secrets.STAGING_RESEND_FROM_EMAIL }}"
+            "FIREBASE_PROJECT_ID|${{ secrets.STAGING_FIREBASE_PROJECT_ID }}"
+            "CORS_ALLOWED_ORIGINS|${{ vars.STAGING_CORS_ALLOWED_ORIGINS }}"
+            "MAPBOX_TOKEN|${{ secrets.STAGING_MAPBOX_TOKEN }}"
+            "VITE_MAPBOX_TOKEN|${{ vars.STAGING_VITE_MAPBOX_TOKEN }}"
+          )
+
+          MISSING_COUNT=0
+          
+          for item in "${ENV_LIST[@]}"; do
+            NAME=$(echo $item | cut -d'|' -f1)
+            VALUE=$(echo $item | cut -d'|' -f2)
+            if [ -z "$VALUE" ]; then echo "❌ $NAME MISSING"; exit 1; fi
+          done
+          echo "✅ All secrets validated!"
+
+  # --- JOB 2: BUILD BACKEND ---
+  build-server:
+    name: 📦 Build Backend
+    needs: [detect-changes, validate]
+    if: ${{ needs.detect-changes.outputs.backend == 'true' || needs.detect-changes.outputs.infra == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: 🛒 Checkout
+        uses: actions/checkout@v6
+      - name: 🐳 Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: 📦 Build and Push
+        uses: docker/build-push-action@v7
+        with:
+          context: ./OMoTickBS-Server
+          push: true
+          tags: ghcr.io/${{ needs.validate.outputs.owner_lc }}/omotickbs-server:staging-latest
+
+  # --- JOB 3: BUILD FRONTEND (Chạy song song với Backend) ---
+  build-client:
+    name: 📦 Build Frontend
+    needs: [detect-changes, validate]
+    if: ${{ needs.detect-changes.outputs.frontend == 'true' || needs.detect-changes.outputs.infra == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: 🛒 Checkout
+        uses: actions/checkout@v6
+      - name: 🐳 Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: 📦 Build and Push
+        uses: docker/build-push-action@v7
+        with:
+          context: ./OMoTickBS-Client
+          push: true
+          tags: ghcr.io/${{ needs.validate.outputs.owner_lc }}/omotickbs-client:staging-latest
+          build-args: |
+            VITE_API_BASE_URL=${{ vars.STAGING_VITE_API_BASE_URL }}
+            VITE_MAPBOX_TOKEN=${{ vars.STAGING_VITE_MAPBOX_TOKEN }}
+
+  # --- JOB 4: DEPLOY QUA SSH CHO STAGING VPS ---
+  deploy:
+    name: 🚚 Deploy to VPS
+    needs: [detect-changes, validate, build-server, build-client]
+    if: |
+      always() && 
+      needs.validate.result == 'success' && 
+      (needs.build-server.result == 'success' || needs.build-server.result == 'skipped') &&
+      (needs.build-client.result == 'success' || needs.build-client.result == 'skipped') &&
+      (needs.detect-changes.outputs.backend == 'true' || needs.detect-changes.outputs.frontend == 'true' || needs.detect-changes.outputs.infra == 'true')
+    runs-on: ubuntu-latest
+    steps:
+      - name: 🛒 Checkout
+        uses: actions/checkout@v6
+
+      - name: 📂 Copy compose file to VPS
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.STAGING_SSH_HOST }}
+          username: ${{ secrets.STAGING_SSH_USER }}
+          key: ${{ secrets.STAGING_SSH_KEY }}
+          source: "docker-compose.prod.yml"
+          target: "~/omotickbs-staging"
+
+      - name: 🚚 Deploy to Staging VPS
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          GHCR_USERNAME: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SERVER_TAG: staging
+          ENV_CONTENT: |
+            DB_NAME=${{ vars.STAGING_DB_NAME }}
+            DB_USER=${{ vars.STAGING_DB_USER }}
+            DB_PASSWORD=${{ secrets.STAGING_DB_PASSWORD }}
+            REDIS_PASSWORD=${{ secrets.STAGING_REDIS_PASSWORD }}
+            RABBITMQ_USERNAME=${{ vars.STAGING_RABBITMQ_USERNAME }}
+            RABBITMQ_PASSWORD=${{ secrets.STAGING_RABBITMQ_PASSWORD }}
+            MAX_FILE_SIZE=${{ vars.STAGING_MAX_FILE_SIZE }}
+            MAX_REQUEST_SIZE=${{ vars.STAGING_MAX_REQUEST_SIZE }}
+            SETUP_ADMIN_EMAIL=${{ secrets.STAGING_SETUP_ADMIN_EMAIL }}
+            SETUP_ADMIN_PASSWORD=${{ secrets.STAGING_SETUP_ADMIN_PASSWORD }}
+            JWT_ACCESS_TOKEN_SECRET=${{ secrets.STAGING_JWT_ACCESS_TOKEN_SECRET }}
+            JWT_ACCESS_EXPIRATION_MS=${{ vars.STAGING_JWT_ACCESS_EXPIRATION_MS }}       
+            JWT_REFRESH_EXPIRATION_MS=${{ vars.STAGING_JWT_REFRESH_EXPIRATION_MS }}
+            CLOUDINARY_CLOUD_NAME=${{ secrets.STAGING_CLOUDINARY_CLOUD_NAME }}
+            CLOUDINARY_API_SECRET=${{ secrets.STAGING_CLOUDINARY_API_SECRET }}
+            CLOUDINARY_API_KEY=${{ secrets.STAGING_CLOUDINARY_API_KEY }}
+            RESEND_API_KEY=${{ secrets.STAGING_RESEND_API_KEY }}
+            RESEND_FROM_EMAIL=${{ secrets.STAGING_RESEND_FROM_EMAIL }}
+            FIREBASE_PROJECT_ID=${{ secrets.STAGING_FIREBASE_PROJECT_ID }}
+            CORS_ALLOWED_ORIGINS=${{ vars.STAGING_CORS_ALLOWED_ORIGINS }}
+            MAPBOX_TOKEN=${{ secrets.STAGING_MAPBOX_TOKEN }}
+            SERVER_IMAGE=ghcr.io/${{ needs.validate.outputs.owner_lc }}/omotickbs-server:staging-latest
+            CLIENT_IMAGE=ghcr.io/${{ needs.validate.outputs.owner_lc }}/omotickbs-client:staging-latest
+        with:
+          host: ${{ secrets.STAGING_SSH_HOST }}
+          username: ${{ secrets.STAGING_SSH_USER }}
+          key: ${{ secrets.STAGING_SSH_KEY }}
+          envs: ENV_CONTENT,GHCR_USERNAME,GHCR_TOKEN
+          script: |
+            set -e
+            mkdir -p ~/omotickbs-staging && cd ~/omotickbs-staging
+            echo "$ENV_CONTENT" > .env
+            echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USERNAME" --password-stdin
+            docker compose -f docker-compose.prod.yml pull
+            docker compose -f docker-compose.prod.yml up -d --remove-orphans
+            echo "✅ Deployment successful!"

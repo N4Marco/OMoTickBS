@@ -161,6 +161,10 @@ Waterfall yêu cầu tài liệu hoá rõ ràng **trước và trong khi code**.
 
 ### 11.1 Quy tắc bắt buộc JSDoc
 
+
+#### Quy tắc ngôn ngữ JSDoc
+- **Tất cả JSDoc phải viết bằng tiếng Việt, không dùng tiếng Anh.**
+
 | Loại | Bắt buộc JSDoc? |
 |---|---|
 | API functions (trong `src/api/`) | ✅ Bắt buộc |

@@ -1,0 +1,25 @@
+package com.n4marco.omotickbsserver.cinema.repository;
+
+import com.n4marco.omotickbsserver.cinema.entity.Cinema;
+import com.n4marco.omotickbsserver.cinema.entity.CinemaDocument;
+import com.n4marco.omotickbsserver.cinema.entity.CinemaDocumentType;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+public interface CinemaDocumentRepository extends JpaRepository<CinemaDocument, UUID> {
+
+    List<CinemaDocument> findAllByCinema_CinemaId(UUID cinemaId);
+
+    /**
+     * Trả về danh sách giấy tờ rạp có {@code document_number IS NOT NULL}.
+     * Tài liệu tùy chọn không có document_number (FOOD_SAFETY_LICENSE, CINEMA_LOCATION_LICENSE)
+     * sẽ bị bỏ qua khi approve theo spec.
+     */
+    List<CinemaDocument> findAllByCinema_CinemaIdAndDocumentNumberIsNotNull(UUID cinemaId);
+
+    Optional<CinemaDocument> findByCinemaAndDocumentType(Cinema cinema, CinemaDocumentType documentType);
+
+}

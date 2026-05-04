@@ -215,7 +215,7 @@
 - **Loại:** Integration
 - **Priority:** CRITICAL
 - **Input:** Valid email + password
-- **Expected:** `HTTP 200`, trả về `accessToken` (JWT RS256) và `refreshToken`
+- **Expected:** `HTTP 200`, trả về `accessToken` (JWT HS256) và `refreshToken`
 - **Ref:** UC-043
 
 ---

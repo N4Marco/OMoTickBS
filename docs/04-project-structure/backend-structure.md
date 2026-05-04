@@ -21,7 +21,8 @@ OMoTickBS-Server/
         │   │   ├── RedisConfig.java
         │   │   ├── RabbitMQConfig.java
         │   │   ├── CloudinaryConfig.java
-        │   │   └── WebConfig.java              # CORS
+        │   │   ├── WebConfig.java              # CORS
+        │   │   └── DataSeeder.java             # CommandLineRunner — seed data
         │   ├── shared/                         # Cross-cutting concerns
         │   │   ├── exception/
         │   │   │   ├── GlobalExceptionHandler.java
@@ -326,3 +327,31 @@ public void handleSeatRelease(SeatReleaseMessage message) {
 - Migrations **không được sửa** sau khi đã commit lên nhánh develop
 - Thêm data migration: tạo file mới `V{next}__seed_...sql`
 - Rollback: dùng `undo migration` script riêng (không sửa file gốc)
+- **Không đặt seed dữ liệu nhạy cảm (tài khoản admin) trong migration files** — dùng `DataSeeder` (xem mục config/) với env vars `SETUP_ADMIN_EMAIL` / `SETUP_ADMIN_PASSWORD`
+
+---
+
+## 9. Quy ước Global API Prefix
+
+Base URL `/api/v1` được thiết lập tại một chỗ duy nhất:
+
+```properties
+# application.properties
+server.servlet.context-path=/api/v1
+```
+
+Controllers **không lặp lại** prefix này trong `@RequestMapping`:
+
+```java
+// ✅ Đúng
+@RequestMapping("auth")
+
+// ❌ Sai — lặp prefix
+@RequestMapping("/api/v1/auth")
+```
+
+Tương tự, `requestMatchers` trong `SecurityConfig` dùng path ngắn (Spring Security strip context-path trước khi match):
+
+```java
+.requestMatchers("/auth/**").permitAll()
+```

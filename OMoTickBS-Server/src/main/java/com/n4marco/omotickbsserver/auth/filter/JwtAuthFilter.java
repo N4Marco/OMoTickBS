@@ -1,7 +1,7 @@
-package com.n4marco.omotickbsserver.security.filter;
+package com.n4marco.omotickbsserver.auth.filter;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.n4marco.omotickbsserver.security.jwt.JwtUtil;
+import com.n4marco.omotickbsserver.shared.util.JwtUtil;
 import com.n4marco.omotickbsserver.shared.response.ApiResponse;
 import com.n4marco.omotickbsserver.user.entity.User;
 import com.n4marco.omotickbsserver.user.repository.UserRepository;
@@ -91,16 +91,6 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             return header.substring(BEARER_PREFIX.length());
         }
         return null;
-    }
-
-    /**
-     * Ghi response JSON 401 trực tiếp ra HttpServletResponse.
-     */
-    private void writeErrorResponse(HttpServletResponse response, String code, String message) throws IOException {
-        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-        response.setCharacterEncoding("UTF-8");
-        objectMapper.writeValue(response.getWriter(), ApiResponse.failure(code, message));
     }
 
     /**

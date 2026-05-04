@@ -1,4 +1,4 @@
-package com.n4marco.omotickbsserver.notification.email;
+package com.n4marco.omotickbsserver.notification.service;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -17,14 +17,14 @@ import java.util.Map;
  */
 @Slf4j
 @Service
-public class ResendEmailService {
+public class EmailService {
 
     private static final String RESEND_API_URL = "https://api.resend.com/emails";
 
     private final WebClient webClient;
     private final String fromEmail;
 
-    public ResendEmailService(
+    public EmailService(
             WebClient.Builder webClientBuilder,
             @Value("${resend.api-key}") String apiKey,
             @Value("${resend.from-email}") String fromEmail

@@ -1,7 +1,7 @@
-package com.n4marco.omotickbsserver.security.config;
+package com.n4marco.omotickbsserver.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.n4marco.omotickbsserver.security.filter.JwtAuthFilter;
+import com.n4marco.omotickbsserver.auth.filter.JwtAuthFilter;
 import com.n4marco.omotickbsserver.shared.response.ApiResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;

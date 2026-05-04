@@ -1,4 +1,4 @@
-package com.n4marco.omotickbsserver.security.jwt;
+package com.n4marco.omotickbsserver.shared.util;
 
 import com.n4marco.omotickbsserver.shared.properties.JwtProperties;
 import com.n4marco.omotickbsserver.user.entity.User;

@@ -1,5 +1,7 @@
-package com.n4marco.omotickbsserver.security.rbac;
+package com.n4marco.omotickbsserver.auth.rbac;
 
+import com.n4marco.omotickbsserver.shared.exception.AppException;
+import com.n4marco.omotickbsserver.shared.exception.ErrorCode;
 import com.n4marco.omotickbsserver.user.entity.Permission;
 import com.n4marco.omotickbsserver.user.entity.User;
 import lombok.extern.slf4j.Slf4j;
@@ -14,18 +16,21 @@ import org.springframework.stereotype.Component;
 
 /**
  * Chặn các method được đánh dấu {@link RequiresPermission} và kiểm tra
- * vai trò của user hiện tại có quyền (permission action) yêu cầu hay không.
+ * xem user hiện tại có code quyền yêu cầu hay không.
+ *
+ * <p>Code quyền theo format {@code resource:action}
+ * (ví dụ: {@code "brand:approve"}, {@code "cinema:create"}).
  */
 @Aspect
 @Component
 @Slf4j
 public class PermissionCheckAspect {
 
-    @Before("@annotation(com.n4marco.omotickbsserver.security.rbac.RequiresPermission)")
+    @Before("@annotation(com.n4marco.omotickbsserver.auth.rbac.RequiresPermission)")
     public void checkPermission(JoinPoint joinPoint) {
         MethodSignature signature = (MethodSignature) joinPoint.getSignature();
         RequiresPermission annotation = signature.getMethod().getAnnotation(RequiresPermission.class);
-        String requiredAction = annotation.action();
+        String requiredCode = annotation.code();
 
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth == null || !auth.isAuthenticated() || !(auth.getPrincipal() instanceof User user)) {
@@ -34,14 +39,11 @@ public class PermissionCheckAspect {
 
         boolean hasPermission = user.getRoleScopes().stream()
                 .flatMap(scope -> scope.getRole().getPermissions().stream())
-                .map(Permission::getPermissionAction)
-                .map(Enum::name)
-                .anyMatch(requiredAction::equalsIgnoreCase);
+                .map(Permission::getCode)
+                .anyMatch(requiredCode::equalsIgnoreCase);
 
         if (!hasPermission) {
-            log.warn("Access denied for user {} — missing permission: {}", user.getEmail(), requiredAction);
-            throw new AccessDeniedException(
-                    "Bạn không có quyền thực hiện thao tác này (required: " + requiredAction + ").");
+            throw new AppException(ErrorCode.FORBIDDEN);
         }
     }
 }

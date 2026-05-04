@@ -3,6 +3,7 @@ package com.n4marco.omotickbsserver.upload.service;
 import com.cloudinary.Cloudinary;
 import com.cloudinary.utils.ObjectUtils;
 import com.n4marco.omotickbsserver.shared.exception.AppException;
+import com.n4marco.omotickbsserver.shared.exception.ErrorCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -33,7 +34,7 @@ public class CloudinaryService {
             Map<String, Object> result = cloudinary.uploader().upload(file.getBytes(), options);
             return (String) result.get("secure_url");
         } catch (IOException e) {
-            throw AppException.badRequest("ERR_UPLOAD_FAILED",
+            throw new AppException(ErrorCode.UPLOAD_FAILED,
                     "Không thể upload file '" + file.getOriginalFilename() + "': " + e.getMessage());
         }
     }

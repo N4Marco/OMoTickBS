@@ -2,6 +2,7 @@ package com.n4marco.omotickbsserver.shared.util;
 
 import com.n4marco.omotickbsserver.shared.entity.MediaType;
 import com.n4marco.omotickbsserver.shared.exception.AppException;
+import com.n4marco.omotickbsserver.shared.exception.ErrorCode;
 
 /**
  * Lớp tiện ích xử lý các tác vụ liên quan đến tệp tin và phương tiện (Media).
@@ -40,7 +41,7 @@ public class MediaUtil {
             }
         }
 
-        throw AppException.badRequest("ERR_UNSUPPORTED_FILE_TYPE",
+        throw new AppException(ErrorCode.UNSUPPORTED_FILE_TYPE,
                 "Định dạng file không được hỗ trợ. Chỉ chấp nhận ảnh (JPG, PNG, ...) và PDF.");
     }
 }

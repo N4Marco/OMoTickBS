@@ -122,8 +122,8 @@ public class GlobalExceptionHandler {
             HttpServletRequest request) {
         return buildErrorResponse(
                 request,
-                ex.getStatus(),
-                ex.getCode(),
+                ex.getErrorCode().getHttpStatus(),
+                ex.getErrorCode().getCode(),
                 ex.getMessage(),
                 ex.getMessage(),
                 ex);

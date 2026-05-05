@@ -2,7 +2,6 @@ package com.n4marco.omotickbsserver.brand.dto;
 
 import com.n4marco.omotickbsserver.brand.entity.BrandDocument;
 import com.n4marco.omotickbsserver.brand.entity.BrandDocumentType;
-import com.n4marco.omotickbsserver.shared.entity.VerificationMedia;
 import com.n4marco.omotickbsserver.shared.entity.VerificationStatus;
 
 import java.time.LocalDate;
@@ -24,9 +23,7 @@ public record BrandDocumentDto(
         List<String> fileUrls
 ) {
     public static BrandDocumentDto from(BrandDocument doc) {
-        List<String> urls = doc.getMediaList() == null ? List.of() :
-                doc.getMediaList().stream().map(VerificationMedia::getFileUrl).toList();
-        return from(doc, urls);
+        return from(doc, null);
     }
 
     public static BrandDocumentDto from(BrandDocument doc, List<String> fileUrls) {

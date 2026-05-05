@@ -1,0 +1,229 @@
+package com.n4marco.omotickbsserver.brand.service;
+
+import com.n4marco.omotickbsserver.brand.dto.*;
+import com.n4marco.omotickbsserver.brand.entity.Brand;
+import com.n4marco.omotickbsserver.brand.entity.BrandDocument;
+import com.n4marco.omotickbsserver.brand.entity.BrandStatus;
+import com.n4marco.omotickbsserver.brand.messaging.BrandApprovedEvent;
+import com.n4marco.omotickbsserver.brand.messaging.BrandRejectedEvent;
+import com.n4marco.omotickbsserver.brand.repository.BrandDocumentRepository;
+import com.n4marco.omotickbsserver.brand.repository.BrandRepository;
+import com.n4marco.omotickbsserver.cinema.dto.CinemaDocumentDto;
+import com.n4marco.omotickbsserver.cinema.dto.CinemaDto;
+import com.n4marco.omotickbsserver.cinema.entity.Cinema;
+import com.n4marco.omotickbsserver.cinema.entity.CinemaDocument;
+import com.n4marco.omotickbsserver.cinema.entity.CinemaStatus;
+import com.n4marco.omotickbsserver.cinema.repository.CinemaDocumentRepository;
+import com.n4marco.omotickbsserver.cinema.repository.CinemaRepository;
+import com.n4marco.omotickbsserver.shared.entity.StatusActionLog;
+import com.n4marco.omotickbsserver.shared.entity.VerificationStatus;
+import com.n4marco.omotickbsserver.shared.exception.AppException;
+import com.n4marco.omotickbsserver.shared.exception.ErrorCode;
+import com.n4marco.omotickbsserver.shared.repository.StatusActionLogRepository;
+import com.n4marco.omotickbsserver.user.entity.Role;
+import com.n4marco.omotickbsserver.user.entity.User;
+import com.n4marco.omotickbsserver.user.entity.UserRoleScope;
+import com.n4marco.omotickbsserver.user.repository.RoleRepository;
+import com.n4marco.omotickbsserver.user.repository.UserRoleScopeRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.UUID;
+
+@Service
+@RequiredArgsConstructor
+public class AdminBrandService {
+
+    private final BrandRepository brandRepository;
+    private final BrandDocumentRepository brandDocumentRepository;
+
+    private final StatusActionLogRepository statusActionLogRepository;
+    private final CinemaRepository cinemaRepository;
+    private final CinemaDocumentRepository cinemaDocumentRepository;
+    private final RoleRepository roleRepository;
+    private final UserRoleScopeRepository userRoleScopeRepository;
+    private final ApplicationEventPublisher eventPublisher;
+
+    /**
+     * Lấy trang danh sách Brand theo {@code status}.
+     * Nếu {@code pageable} không có sort, mặc định sắp xếp FIFO theo {@code createdAt ASC}.
+     */
+    @Transactional(readOnly = true)
+    public Page<BrandReviewSummaryResponse> getReviewQueue(BrandStatus status, Pageable pageable) {
+        Pageable effective = pageable.getSort().isUnsorted()
+                ? PageRequest.of(
+                        pageable.getPageNumber(),
+                        pageable.getPageSize(),
+                        Sort.by("createdAt").ascending())
+                : pageable;
+        return brandRepository.findAllByStatusWithOwner(status, effective)
+                .map(BrandReviewSummaryResponse::from);
+    }
+
+    /**
+     * Lấy đầy đủ thông tin hồ sơ Brand:
+     * brand info, brand documents (+ file URLs), rạp chính, cinema documents (+ file URLs).
+     */
+    @Transactional(readOnly = true)
+    public BrandReviewDetailResponse getBrandReviewDetail(UUID brandId) {
+        Brand brand = brandRepository.findByIdWithOwnerAndDocuments(brandId)
+                .orElseThrow(() -> new AppException(ErrorCode.BRAND_NOT_FOUND));
+
+        List<BrandDocumentDto> brandDocDtos = brand.getDocuments().stream()
+                .map(BrandDocumentDto::from)
+                .toList();
+
+        Cinema primaryCinema = cinemaRepository.findByBrand_BrandIdAndIsPrimaryTrue(brandId);
+
+        CinemaDto cinemaDto = CinemaDto.from(primaryCinema);
+
+        List<CinemaDocumentDto> cinemaDocDtos = cinemaDocumentRepository.findAllByCinema_CinemaId(
+                primaryCinema.getCinemaId()
+        ).stream()
+                .map(CinemaDocumentDto::from)
+                .toList();
+
+        return BrandReviewDetailResponse.from(brand, brandDocDtos, cinemaDto, cinemaDocDtos);
+    }
+
+    /**
+     * Duyệt hồ sơ đăng ký Brand:
+     * <ol>
+     *   <li>Verify tất cả {@code brand_documents} → {@code VERIFIED}</li>
+     *   <li>Verify {@code cinema_documents} có {@code document_number} → {@code VERIFIED}</li>
+     *   <li>Chuyển {@code brands.status} → {@code ACTIVE}</li>
+     *   <li>Chuyển {@code cinemas.status} (rạp chính) → {@code ACTIVE}</li>
+     *   <li>INSERT {@code user_role_scopes}: owner được gán {@code BRAND_ADMIN} scope cho brand này</li>
+     *   <li>Ghi {@code status_action_logs} cho BRAND và CINEMA</li>
+     *   <li>Sau khi DB commit, publish {@link BrandApprovedEvent} → RabbitMQ</li>
+     * </ol>
+     */
+    @Transactional
+    public BrandApproveResponse approveBrand(UUID brandId, User currentUser) {
+        Brand brand = brandRepository.findByIdWithOwnerAndDocuments(brandId)
+                .orElseThrow(() -> new AppException(ErrorCode.BRAND_NOT_FOUND));
+
+        if (brand.getStatus() != BrandStatus.PENDING) {
+            throw new AppException(ErrorCode.BRAND_NOT_PENDING);
+        }
+
+        OffsetDateTime now = OffsetDateTime.now();
+
+        // Duyệt tất cả brand documents
+        List<BrandDocument> brandDocs = brand.getDocuments();
+        brandDocs.forEach(doc -> {
+            doc.setVerificationStatus(VerificationStatus.VERIFIED);
+            doc.setVerifiedBy(currentUser);
+            doc.setVerifiedAt(now);
+        });
+        brandDocumentRepository.saveAll(brandDocs);
+
+        brand.setStatus(BrandStatus.ACTIVE);
+        brandRepository.save(brand);
+
+        // Activate primary cinema + verify documents
+        Cinema primaryCinema = cinemaRepository.findByBrand_BrandIdAndIsPrimaryTrue(brandId);
+
+        List<CinemaDocument> cinemaDocs = cinemaDocumentRepository
+                .findAllByCinema_CinemaIdAndDocumentNumberIsNotNull(primaryCinema.getCinemaId());
+        cinemaDocs.forEach(doc -> {
+            doc.setVerificationStatus(VerificationStatus.VERIFIED);
+            doc.setVerifiedBy(currentUser);
+            doc.setVerifiedAt(now);
+        });
+        cinemaDocumentRepository.saveAll(cinemaDocs);
+
+        CinemaStatus previousCinemaStatus = primaryCinema.getStatus();
+        if (previousCinemaStatus != CinemaStatus.PENDING) {
+            throw new AppException(ErrorCode.CINEMA_NOT_PENDING);
+        }
+
+        primaryCinema.setStatus(CinemaStatus.ACTIVE);
+        cinemaRepository.save(primaryCinema);
+
+        statusActionLogRepository.save(StatusActionLog.builder()
+                .entityType("CINEMA")
+                .entityId(primaryCinema.getCinemaId())
+                .previousStatus(previousCinemaStatus.name())
+                .nextStatus(CinemaStatus.ACTIVE.name())
+                .actionBy(currentUser)
+                .build());
+
+        // Gán role BRAND_ADMIN cho owner
+        Role brandAdminRole = roleRepository.findByRoleName("BRAND_ADMIN");
+
+        UserRoleScope roleScope = new UserRoleScope();
+        roleScope.setUser(brand.getOwner());
+        roleScope.setRole(brandAdminRole);
+        roleScope.setBrand(brand);
+        userRoleScopeRepository.save(roleScope);
+
+        statusActionLogRepository.save(StatusActionLog.builder()
+                .entityType("BRAND")
+                .entityId(brandId)
+                .previousStatus(BrandStatus.PENDING.name())
+                .nextStatus(BrandStatus.ACTIVE.name())
+                .actionBy(currentUser)
+                .build()
+        );
+
+        eventPublisher.publishEvent(new BrandApprovedEvent(brandId, brand.getOwner().getEmail()));
+
+        return new BrandApproveResponse(brandId, brand.getName(), BrandStatus.ACTIVE,
+                "Brand đã được duyệt thành công.");
+    }
+
+    /**
+     * Từ chối hồ sơ đăng ký Brand.
+     */
+    @Transactional
+    public BrandRejectResponse rejectBrand(UUID brandId, String reason, User currentUser) {
+        if (reason == null || reason.isBlank()) {
+            throw new AppException(ErrorCode.REJECT_REASON_REQUIRED);
+        }
+
+        Brand brand = brandRepository.findByIdWithOwnerAndDocuments(brandId)
+                .orElseThrow(() -> new AppException(ErrorCode.BRAND_NOT_FOUND)
+        );
+
+        if (brand.getStatus() != BrandStatus.PENDING) {
+            throw new AppException(ErrorCode.BRAND_NOT_PENDING);
+        }
+
+        OffsetDateTime now = OffsetDateTime.now();
+
+        List<BrandDocument> brandDocs = brand.getDocuments();
+        brandDocs.forEach(doc -> {
+            doc.setVerificationStatus(VerificationStatus.REJECTED);
+            doc.setVerifiedBy(currentUser);
+            doc.setVerifiedAt(now);
+            doc.setDocumentNote(reason);
+        });
+        brandDocumentRepository.saveAll(brandDocs);
+
+        statusActionLogRepository.save(StatusActionLog.builder()
+                .entityType("BRAND")
+                .entityId(brandId)
+                .previousStatus(BrandStatus.PENDING.name())
+                .nextStatus(BrandStatus.PENDING.name())
+                .actionDescription(reason)
+                .actionBy(currentUser)
+                .build()
+        );
+
+        eventPublisher.publishEvent(
+                new BrandRejectedEvent(brandId, brand.getOwner().getEmail(), reason)
+        );
+
+        return new BrandRejectResponse(brandId, brand.getName(),
+                "Brand đã bị từ chối. Lý do: " + reason);
+    }
+}

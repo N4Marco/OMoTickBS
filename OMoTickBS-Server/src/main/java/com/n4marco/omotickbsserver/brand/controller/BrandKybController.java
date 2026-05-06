@@ -9,18 +9,14 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Sort;
-import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
-import org.springframework.data.domain.Pageable;
 import java.util.List;
 import java.util.UUID;
 
@@ -28,7 +24,7 @@ import java.util.UUID;
 @RequestMapping("/brands")
 @RequiredArgsConstructor
 @Validated
-public class BrandController {
+public class BrandKybController {
 
     private final BrandKybService brandService;
 
@@ -67,13 +63,14 @@ public class BrandController {
     public ResponseEntity<ApiResponse<DocumentUploadResponse>> uploadDocument(
             @PathVariable UUID brandId,
             @PathVariable String documentType,
-            @RequestPart(value = "files", required = false) List<MultipartFile> files,
-            @RequestParam(value = "existingFileUrls", required = false) List<String> existingFileUrls,
+            @RequestPart(value = "new_files", required = false) List<MultipartFile> newFiles,
+            @RequestParam(value = "retained_ids", required = false) List<UUID> retainedIds,
+            @RequestParam(value = "deleted_ids", required = false) List<UUID> deletedIds,
             @RequestParam(value = "note", required = false) String note,
             @AuthenticationPrincipal User currentUser
     ) {
         DocumentUploadResponse result = brandService.uploadDocument(
-                brandId, documentType, files, existingFileUrls, note, currentUser
+                brandId, documentType, newFiles, retainedIds, deletedIds, note, currentUser
         );
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(result));
     }

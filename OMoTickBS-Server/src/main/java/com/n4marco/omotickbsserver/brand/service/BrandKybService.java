@@ -13,7 +13,7 @@ import com.n4marco.omotickbsserver.shared.exception.AppException;
 import com.n4marco.omotickbsserver.shared.exception.ErrorCode;
 import com.n4marco.omotickbsserver.shared.repository.VerificationMediaRepository;
 import com.n4marco.omotickbsserver.shared.util.MediaUtil;
-import com.n4marco.omotickbsserver.upload.service.CloudinaryService;
+import com.n4marco.omotickbsserver.shared.service.StorageService;
 import com.n4marco.omotickbsserver.user.entity.User;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -38,9 +38,7 @@ public class BrandKybService {
     private final BrandDocumentRepository brandDocumentRepository;
     private final VerificationMediaRepository verificationMediaRepository;
 
-    private final CloudinaryService cloudinaryService;
-
-    // ─── Brand Owner Endpoints ────────────────────────────────────────────────
+    private final StorageService storageService;
 
     /**
      * Kiểm tra tên brand bị trùng trong danh sách các brand đang active.
@@ -109,7 +107,7 @@ public class BrandKybService {
         }
 
         if (logoFile != null && !logoFile.isEmpty()) {
-            String logoUrl = cloudinaryService.uploadFile(logoFile, BRAND_LOGOS_FOLDER);
+            String logoUrl = storageService.uploadFile(logoFile, BRAND_LOGOS_FOLDER);
             brand.setLogoUrl(logoUrl);
         } else if (Boolean.TRUE.equals(request.removeLogo())) {
             brand.setLogoUrl(null);
@@ -130,29 +128,41 @@ public class BrandKybService {
             UUID brandId,
             String documentType,
             List<MultipartFile> files,
-            List<String> existingFileUrls,
+            List<UUID> retainedIds,
+            List<UUID> deletedIds,
             String note,
             User currentUser) {
 
         Brand brand = findBrandAndVerifyOwner(brandId, currentUser);
         BrandDocumentType docType = parseBrandDocumentType(documentType);
-        Optional<BrandDocument> currentDoc = brandDocumentRepository.findByBrandAndDocumentType(brand, docType);
-        List<MultipartFile> newFiles = normalizeFiles(files);
-        List<String> keptFileUrls = normalizeExistingFileUrls(existingFileUrls);
-        validateKeptFileUrls(currentDoc.orElse(null), keptFileUrls);
+        Optional<BrandDocument> currentDoc = brandDocumentRepository.findByBrandAndDocumentType(
+                brand, docType
+        );
 
+        // Normalize
+        List<MultipartFile> newFiles = files == null ? List.of() : files.stream()
+                .filter(file -> file != null && !file.isEmpty())
+                .toList();
+        List<UUID> safeRetainedIds = retainedIds == null ? List.of() : retainedIds;
+        List<UUID> safeDeletedIds = deletedIds == null ? List.of() : deletedIds;
+
+        // Kiểm tra vượt số lượng file
         int maxFiles = switch (docType) {
             case BUSINESS_REGISTRATION_CERTIFICATE -> 2;
             case FILM_SCREENING_LICENSE, TRADEMARK_CERTIFICATE -> 1;
         };
 
-        int finalFileCount = keptFileUrls.size() + newFiles.size();
+        int finalFileCount = safeRetainedIds.size() + newFiles.size();
         if (finalFileCount > maxFiles) {
             throw new AppException(ErrorCode.FILE_LIMIT);
         }
 
+        // Nếu không có file nào thì xóa document, xóa files
         if (finalFileCount == 0) {
             currentDoc.ifPresent(oldDoc -> {
+                for (VerificationMedia m : oldDoc.getMediaList()) {
+                    storageService.deleteFile(m.getFileUrl());
+                }
                 brand.getDocuments().remove(oldDoc);
                 brandDocumentRepository.delete(oldDoc);
                 brandDocumentRepository.flush();
@@ -160,10 +170,12 @@ public class BrandKybService {
             return new DocumentUploadResponse(List.of());
         }
 
+        // Lưu doc
         BrandDocument doc = currentDoc.orElseGet(() -> BrandDocument.builder()
                 .brand(brand)
                 .documentType(docType)
-                .build());
+                .build()
+        );
 
         if (note != null) {
             doc.setDocumentNote(note.isBlank() ? null : note);
@@ -174,13 +186,28 @@ public class BrandKybService {
             brand.getDocuments().add(doc);
         }
 
+        // Nếu trong danh sách xóa có thì xóa
+        if (!safeDeletedIds.isEmpty()) {
+            List<VerificationMedia> toDelete = doc.getMediaList().stream()
+                    .filter(m -> safeDeletedIds.contains(m.getId()))
+                    .toList();
+            for (VerificationMedia m : toDelete) {
+                storageService.deleteFile(m.getFileUrl());
+                doc.getMediaList().remove(m);
+            }
+        }
+
+        // Xóa những id bị chồng chéo không trong retained
         doc.getMediaList().removeIf(
-                media -> !keptFileUrls.contains(media.getFileUrl())
+                media -> !safeRetainedIds.contains(media.getId())
         );
 
+        // Upload files trong Multipart
         for (MultipartFile file : newFiles) {
-            MediaType fileType = MediaUtil.resolveMediaType(file.getOriginalFilename(), file.getContentType());
-            String fileUrl = cloudinaryService.uploadFile(file, BRAND_DOCS_FOLDER);
+            MediaType fileType = MediaUtil.resolveMediaType(
+                    file.getOriginalFilename(), file.getContentType()
+            );
+            String fileUrl = storageService.uploadFile(file, BRAND_DOCS_FOLDER);
 
             VerificationMedia media = VerificationMedia.builder()
                     .brandDocument(doc)
@@ -207,7 +234,9 @@ public class BrandKybService {
         }
 
         boolean isSuperAdmin = currentUser.getAuthorities().stream()
-                .anyMatch(a -> Objects.equals(a.getAuthority(), "ROLE_SUPER_ADMIN"));
+                .anyMatch(a -> Objects.equals(
+                        a.getAuthority(), "ROLE_SUPER_ADMIN")
+                );
 
         brand.setStatus(isSuperAdmin ? BrandStatus.ACTIVE : BrandStatus.PENDING);
         brand.setSubmittedAt(OffsetDateTime.now());
@@ -231,7 +260,9 @@ public class BrandKybService {
      * Lấy danh sách hồ sơ Brand rút gọn của tôi (có phân trang và lọc).
      */
     @Transactional(readOnly = true)
-    public Page<BrandSummaryResponse> getMyBrands(User currentUser, BrandStatus status, int page, int size) {
+    public Page<BrandSummaryResponse> getMyBrands(
+            User currentUser, BrandStatus status, int page, int size
+    ) {
         Pageable pageable = PageRequest.of(page, size);
         if (status != null) {
             return brandRepository.findMyBrandsByStatusWithPagination(currentUser, status, pageable)
@@ -271,39 +302,4 @@ public class BrandKybService {
             throw new AppException(ErrorCode.INVALID_DOCUMENT_TYPE);
         }
     }
-
-    private List<MultipartFile> normalizeFiles(List<MultipartFile> files) {
-        if (files == null) return List.of();
-        return files.stream()
-                .filter(file -> file != null && !file.isEmpty())
-                .toList();
-    }
-
-    private List<String> normalizeExistingFileUrls(List<String> existingFileUrls) {
-        if (existingFileUrls == null) return List.of();
-        return existingFileUrls.stream()
-                .filter(Objects::nonNull)
-                .map(String::trim)
-                .filter(url -> !url.isBlank())
-                .collect(Collectors.collectingAndThen(
-                        Collectors.toCollection(LinkedHashSet::new),
-                        ArrayList::new));
-    }
-
-    private void validateKeptFileUrls(BrandDocument currentDoc, List<String> keptFileUrls) {
-        if (keptFileUrls.isEmpty()) return;
-        if (currentDoc == null) {
-            throw new AppException(ErrorCode.INVALID_EXISTING_FILE);
-        }
-
-        Set<String> currentUrls = currentDoc.getMediaList().stream()
-                .map(VerificationMedia::getFileUrl)
-                .collect(Collectors.toSet());
-
-        boolean hasForeignUrl = keptFileUrls.stream().anyMatch(url -> !currentUrls.contains(url));
-        if (hasForeignUrl) {
-            throw new AppException(ErrorCode.INVALID_EXISTING_FILE);
-        }
-    }
-
 }

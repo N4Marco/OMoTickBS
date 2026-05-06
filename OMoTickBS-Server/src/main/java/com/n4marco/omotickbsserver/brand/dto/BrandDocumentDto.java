@@ -8,6 +8,8 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
+import com.n4marco.omotickbsserver.shared.dto.VerificationMediaDto;
+
 /**
  * DTO chứa thông tin chi tiết của một tài liệu pháp lý của Brand.
  */
@@ -20,13 +22,15 @@ public record BrandDocumentDto(
         LocalDate expiryDate,
         String documentNote,
         VerificationStatus verificationStatus,
-        List<String> fileUrls
+        List<VerificationMediaDto> files
 ) {
     public static BrandDocumentDto from(BrandDocument doc) {
-        return from(doc, null);
+        List<VerificationMediaDto> fileList = doc.getMediaList() == null ? List.of() :
+                doc.getMediaList().stream().map(VerificationMediaDto::from).toList();
+        return from(doc, fileList);
     }
 
-    public static BrandDocumentDto from(BrandDocument doc, List<String> fileUrls) {
+    public static BrandDocumentDto from(BrandDocument doc, List<VerificationMediaDto> files) {
         return new BrandDocumentDto(
                 doc.getId(),
                 doc.getDocumentType(),
@@ -36,7 +40,7 @@ public record BrandDocumentDto(
                 doc.getExpiryDate(),
                 doc.getDocumentNote(),
                 doc.getVerificationStatus(),
-                fileUrls
+                files
         );
     }
 }

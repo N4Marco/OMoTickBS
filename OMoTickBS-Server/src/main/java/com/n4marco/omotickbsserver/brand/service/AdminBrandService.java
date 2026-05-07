@@ -75,7 +75,7 @@ public class AdminBrandService {
     @Transactional(readOnly = true)
     public BrandReviewDetailResponse getBrandReviewDetail(UUID brandId) {
         Brand brand = brandRepository.findByIdWithOwnerAndDocuments(brandId)
-                .orElseThrow(() -> new AppException(ErrorCode.BRAND_NOT_FOUND));
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, java.util.Map.of("resource", "Brand", "id", brandId)));
 
         List<BrandDocumentDto> brandDocDtos = brand.getDocuments().stream()
                 .map(BrandDocumentDto::from)
@@ -109,10 +109,10 @@ public class AdminBrandService {
     @Transactional
     public BrandApproveResponse approveBrand(UUID brandId, User currentUser) {
         Brand brand = brandRepository.findByIdWithOwnerAndDocuments(brandId)
-                .orElseThrow(() -> new AppException(ErrorCode.BRAND_NOT_FOUND));
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, java.util.Map.of("resource", "Brand", "id", brandId)));
 
         if (brand.getStatus() != BrandStatus.PENDING) {
-            throw new AppException(ErrorCode.BRAND_NOT_PENDING);
+            throw new AppException(ErrorCode.INVALID_STATE, java.util.Map.of("expected", "PENDING", "current", brand.getStatus()));
         }
 
         OffsetDateTime now = OffsetDateTime.now();
@@ -143,7 +143,7 @@ public class AdminBrandService {
 
         CinemaStatus previousCinemaStatus = primaryCinema.getStatus();
         if (previousCinemaStatus != CinemaStatus.PENDING) {
-            throw new AppException(ErrorCode.CINEMA_NOT_PENDING);
+            throw new AppException(ErrorCode.INVALID_STATE, java.util.Map.of("expected", "PENDING", "current", previousCinemaStatus));
         }
 
         primaryCinema.setStatus(CinemaStatus.ACTIVE);
@@ -187,15 +187,15 @@ public class AdminBrandService {
     @Transactional
     public BrandRejectResponse rejectBrand(UUID brandId, String reason, User currentUser) {
         if (reason == null || reason.isBlank()) {
-            throw new AppException(ErrorCode.REJECT_REASON_REQUIRED);
+            throw new AppException(ErrorCode.VALIDATION, java.util.Map.of("field", "reason", "message", "Lý do từ chối không được để trống"));
         }
 
         Brand brand = brandRepository.findByIdWithOwnerAndDocuments(brandId)
-                .orElseThrow(() -> new AppException(ErrorCode.BRAND_NOT_FOUND)
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, java.util.Map.of("resource", "Brand", "id", brandId))
         );
 
         if (brand.getStatus() != BrandStatus.PENDING) {
-            throw new AppException(ErrorCode.BRAND_NOT_PENDING);
+            throw new AppException(ErrorCode.INVALID_STATE, java.util.Map.of("expected", "PENDING", "current", brand.getStatus()));
         }
 
         OffsetDateTime now = OffsetDateTime.now();

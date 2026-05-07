@@ -65,18 +65,14 @@ public class SecurityConfig {
                             response.setStatus(401);
                             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
                             response.setCharacterEncoding("UTF-8");
-                            String message = authException.getMessage() != null ? authException.getMessage() : "Yêu cầu xác thực.";
-                            request.setAttribute("errorMessage", message);
-                            ApiResponse<Void> body = ApiResponse.failure("ERR_UNAUTHORIZED", message);
+                            ApiResponse<Void> body = ApiResponse.failure("ERR_UNAUTHORIZED", null);
                             response.getWriter().write(objectMapper.writeValueAsString(body));
                         })
                         .accessDeniedHandler((request, response, accessDeniedException) -> {
                             response.setStatus(403);
                             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
                             response.setCharacterEncoding("UTF-8");
-                            String message = accessDeniedException.getMessage() != null ? accessDeniedException.getMessage() : "Không có quyền truy cập.";
-                            request.setAttribute("errorMessage", message);
-                            ApiResponse<Void> body = ApiResponse.failure("ERR_FORBIDDEN", message);
+                            ApiResponse<Void> body = ApiResponse.failure("ERR_FORBIDDEN", null);
                             response.getWriter().write(objectMapper.writeValueAsString(body));
                         })
                 );

@@ -25,7 +25,6 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.time.OffsetDateTime;
 import java.util.*;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -65,9 +64,9 @@ public class BrandKybService {
      * Tạo mới bản nháp hồ sơ Brand.
      */
     @Transactional
-    public BrandResponse createDraft(CreateBrandRequest request, User currentUser) {
+    public BrandResponse createInfoDraft(CreateBrandRequest request, User currentUser) {
         if (brandRepository.existsByNameIgnoreCaseAndStatus(request.name(), BrandStatus.ACTIVE)) {
-            throw new AppException(ErrorCode.BRAND_NAME_TAKEN);
+            throw new AppException(ErrorCode.ALREADY_EXISTS, Map.of("resource", "Brand", "field", "name"));
         }
 
         Brand brand = Brand.builder()
@@ -75,6 +74,7 @@ public class BrandKybService {
                 .logoUrl(request.logoUrl())
                 .description(request.description())
                 .owner(currentUser)
+                .status(BrandStatus.DRAFT)
                 .build();
 
         return BrandResponse.from(brandRepository.save(brand));
@@ -84,23 +84,59 @@ public class BrandKybService {
      * Cập nhật thông tin cơ bản.
      */
     @Transactional
-    public BrandResponse updateBrand(UUID brandId, UpdateBrandRequest request,
-                                     MultipartFile logoFile, User currentUser) {
-        Brand brand = findBrandAndVerifyOwner(brandId, currentUser);
+    public BrandResponse updateInfoDraft(UUID brandId, UpdateBrandRequest request, MultipartFile logoFile) {
+        Brand brand = brandRepository.findById(brandId)
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND,
+                        Map.of("resource", "Brand", "id", brandId))
+                );
 
+        if (brand.getStatus() != BrandStatus.DRAFT) {
+            throw new AppException(ErrorCode.INVALID_STATE,
+                    Map.of("expected", "DRAFT", "current", brand.getStatus())
+            );
+        }
+
+        updateBrandBasicInfo(brand, request, logoFile);
+        return BrandResponse.from(brandRepository.save(brand));
+    }
+
+    /**
+     * Cập nhật thông tin cơ bản cho Brand ACTIVE.
+     */
+    @Transactional
+    public BrandResponse updateBrand(UUID brandId, UpdateBrandRequest request, MultipartFile logoFile) {
+        Brand brand = brandRepository.findById(brandId)
+                .orElseThrow(() ->
+                        new AppException(ErrorCode.NOT_FOUND, Map.of("resource", "Brand", "id", brandId))
+                );
+
+        if (brand.getStatus() != BrandStatus.ACTIVE) {
+            throw new AppException(ErrorCode.INVALID_STATE,
+                    Map.of("expected", "ACTIVE", "current", brand.getStatus()));
+        }
+
+        updateBrandBasicInfo(brand, request, logoFile);
+        return BrandResponse.from(brandRepository.save(brand));
+    }
+
+    private void updateBrandBasicInfo(Brand brand, UpdateBrandRequest request, MultipartFile logoFile) {
         if (request.name() != null) {
             if (request.name().isBlank()) {
                 throw new AppException(ErrorCode.VALIDATION);
             }
             if (brand.getStatus() != BrandStatus.ACTIVE) {
                 if (brandRepository.existsByNameIgnoreCaseAndStatusAndBrandIdNot(
-                        request.name(), BrandStatus.ACTIVE, brandId)
+                        request.name(), BrandStatus.ACTIVE, brand.getBrandId())
                 ) {
-                    throw new AppException(ErrorCode.BRAND_NAME_TAKEN);
+                    throw new AppException(ErrorCode.ALREADY_EXISTS,
+                            Map.of("resource", "Brand", "field", "name")
+                    );
                 }
             } else {
-                if (brandRepository.existsByNameIgnoreCaseAndBrandIdNot(request.name(), brandId)) {
-                    throw new AppException(ErrorCode.BRAND_NAME_TAKEN);
+                if (brandRepository.existsByNameIgnoreCaseAndBrandIdNot(request.name(), brand.getBrandId())) {
+                    throw new AppException(ErrorCode.ALREADY_EXISTS,
+                            Map.of("resource", "Brand", "field", "name")
+                    );
                 }
             }
             brand.setName(request.name());
@@ -116,28 +152,48 @@ public class BrandKybService {
         if (request.description() != null) {
             brand.setDescription(request.description());
         }
-
-        return BrandResponse.from(brandRepository.save(brand));
     }
 
     /**
      * Cập nhật tài liệu pháp lý cho một loại tài liệu cụ thể.
      */
     @Transactional
-    public DocumentUploadResponse uploadDocument(
+    public DocumentUploadResponse uploadDocumentsDraft(
+            UUID brandId,
+            String documentType,
+            List<MultipartFile> files,
+            String note) {
+        return handleDocumentUpdate(brandId, documentType, files, List.of(), List.of(), note);
+    }
+
+    /**
+     * Cập nhật tài liệu pháp lý cho một loại tài liệu cụ thể (Draft).
+     */
+    @Transactional
+    public DocumentUploadResponse updateDocumentDraft(
             UUID brandId,
             String documentType,
             List<MultipartFile> files,
             List<UUID> retainedIds,
             List<UUID> deletedIds,
-            String note,
-            User currentUser) {
+            String note) {
+        return handleDocumentUpdate(brandId, documentType, files, retainedIds, deletedIds, note);
+    }
 
-        Brand brand = findBrandAndVerifyOwner(brandId, currentUser);
+    private DocumentUploadResponse handleDocumentUpdate(
+            UUID brandId,
+            String documentType,
+            List<MultipartFile> files,
+            List<UUID> retainedIds,
+            List<UUID> deletedIds,
+            String note) {
+
+        Brand brand = brandRepository.findById(brandId)
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND,
+                        Map.of("resource", "Brand", "id", brandId))
+                );
         BrandDocumentType docType = parseBrandDocumentType(documentType);
-        Optional<BrandDocument> currentDoc = brandDocumentRepository.findByBrandAndDocumentType(
-                brand, docType
-        );
+        Optional<BrandDocument> currentDoc = brandDocumentRepository.findByBrandAndDocumentType(brand, docType);
 
         // Normalize
         List<MultipartFile> newFiles = files == null ? List.of() : files.stream()
@@ -226,19 +282,19 @@ public class BrandKybService {
      * Gửi hồ sơ phê duyệt.
      */
     @Transactional
-    public BrandResponse submitBrand(UUID brandId, User currentUser) {
-        Brand brand = findBrandAndVerifyOwner(brandId, currentUser);
-
-        if (brand.getStatus() != BrandStatus.DRAFT) {
-            throw new AppException(ErrorCode.BRAND_NOT_DRAFT);
-        }
-
-        boolean isSuperAdmin = currentUser.getAuthorities().stream()
-                .anyMatch(a -> Objects.equals(
-                        a.getAuthority(), "ROLE_SUPER_ADMIN")
+    public BrandResponse submit(UUID brandId) {
+        Brand brand = brandRepository.findById(brandId)
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND,
+                        Map.of("resource", "Brand", "id", brandId))
                 );
 
-        brand.setStatus(isSuperAdmin ? BrandStatus.ACTIVE : BrandStatus.PENDING);
+        if (brand.getStatus() != BrandStatus.DRAFT) {
+            throw new AppException(ErrorCode.INVALID_STATE,
+                    Map.of("expected", "DRAFT", "current", brand.getStatus())
+            );
+        }
+
+        brand.setStatus(BrandStatus.PENDING);
         brand.setSubmittedAt(OffsetDateTime.now());
 
         return BrandResponse.from(brandRepository.save(brand));
@@ -248,11 +304,12 @@ public class BrandKybService {
      * Lấy chi tiết hồ sơ Brand.
      */
     @Transactional(readOnly = true)
-    public BrandResponse getBrandById(UUID brandId, User currentUser) {
+    public BrandResponse getBrandById(UUID brandId) {
         Brand brand = brandRepository.findByIdWithOwnerAndDocuments(brandId)
-                .orElseThrow(() -> new AppException(ErrorCode.BRAND_NOT_FOUND));
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND,
+                        Map.of("resource", "Brand", "id", brandId))
+                );
 
-        verifyOwner(brand, currentUser);
         return BrandResponse.from(brand);
     }
 
@@ -266,8 +323,7 @@ public class BrandKybService {
         Pageable pageable = PageRequest.of(page, size);
         if (status != null) {
             return brandRepository.findMyBrandsByStatusWithPagination(currentUser, status, pageable)
-                    .map(BrandSummaryResponse::from
-            );
+                    .map(BrandSummaryResponse::from);
         }
         return brandRepository.findMyBrandsWithPagination(currentUser, pageable)
                 .map(BrandSummaryResponse::from
@@ -275,25 +331,6 @@ public class BrandKybService {
     }
 
     // ─── Helpers & Mappers ────────────────────────────────────────────────────
-
-    private Brand findBrandAndVerifyOwner(UUID brandId, User currentUser) {
-        Brand brand = brandRepository.findById(brandId)
-                .orElseThrow(() -> new AppException(ErrorCode.BRAND_NOT_FOUND));
-
-        verifyOwner(brand, currentUser);
-        return brand;
-    }
-
-    private void verifyOwner(Brand brand, User currentUser) {
-        boolean isOwner = brand.getOwner() != null
-                && brand.getOwner().getUserId().equals(currentUser.getUserId());
-        boolean isSuperAdmin = currentUser.getAuthorities().stream()
-                .anyMatch(a -> Objects.equals(a.getAuthority(), "ROLE_SUPER_ADMIN"));
-
-        if (!isOwner && !isSuperAdmin) {
-            throw new AppException(ErrorCode.BRAND_FORBIDDEN);
-        }
-    }
 
     private BrandDocumentType parseBrandDocumentType(String value) {
         try {

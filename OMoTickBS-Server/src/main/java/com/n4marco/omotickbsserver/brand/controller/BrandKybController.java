@@ -19,6 +19,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.UUID;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 @RestController
 @RequestMapping("/brands")
@@ -49,28 +50,42 @@ public class BrandKybController {
             @Valid @RequestBody CreateBrandRequest request,
             @AuthenticationPrincipal User currentUser
     ) {
-        BrandResponse result = brandService.createDraft(request, currentUser);
+        BrandResponse result = brandService.createInfoDraft(request, currentUser);
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(result));
     }
 
     /**
      * Tải lên các tài liệu xác thực cho hồ sơ Brand theo từng loại.
      */
-    @PostMapping(
+    @PreAuthorize("@securityCheckService.isBrandOwner(#brandId)")
+    @PostMapping(value = "/{brandId}/documents/{documentType}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ApiResponse<DocumentUploadResponse>> uploadDocumentsDraft(
+            @PathVariable UUID brandId,
+            @PathVariable String documentType,
+            @RequestPart(value = "new_files") List<MultipartFile> newFiles,
+            @RequestParam(value = "note", required = false) String note
+    ) {
+        DocumentUploadResponse result = brandService.uploadDocumentsDraft(
+                brandId, documentType, newFiles, note
+        );
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(result));
+    }
+
+    @PreAuthorize("@securityCheckService.isBrandOwner(#brandId)")
+    @PatchMapping(
             value = "/{brandId}/documents/{documentType}",
             consumes = MediaType.MULTIPART_FORM_DATA_VALUE
     )
-    public ResponseEntity<ApiResponse<DocumentUploadResponse>> uploadDocument(
+    public ResponseEntity<ApiResponse<DocumentUploadResponse>> updateDocumentDraft(
             @PathVariable UUID brandId,
             @PathVariable String documentType,
             @RequestPart(value = "new_files", required = false) List<MultipartFile> newFiles,
             @RequestParam(value = "retained_ids", required = false) List<UUID> retainedIds,
             @RequestParam(value = "deleted_ids", required = false) List<UUID> deletedIds,
-            @RequestParam(value = "note", required = false) String note,
-            @AuthenticationPrincipal User currentUser
+            @RequestParam(value = "note", required = false) String note
     ) {
-        DocumentUploadResponse result = brandService.uploadDocument(
-                brandId, documentType, newFiles, retainedIds, deletedIds, note, currentUser
+        DocumentUploadResponse result = brandService.updateDocumentDraft(
+                brandId, documentType, newFiles, retainedIds, deletedIds, note
         );
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(result));
     }
@@ -78,12 +93,10 @@ public class BrandKybController {
     /**
      * Gửi hồ sơ Brand để chờ phê duyệt.
      */
+    @PreAuthorize("@securityCheckService.isBrandOwner(#brandId)")
     @PostMapping("/{brandId}/submit")
-    public ResponseEntity<ApiResponse<BrandResponse>> submitBrand(
-            @PathVariable UUID brandId,
-            @AuthenticationPrincipal User currentUser
-    ) {
-        BrandResponse result = brandService.submitBrand(brandId, currentUser);
+    public ResponseEntity<ApiResponse<BrandResponse>> submitBrand(@PathVariable UUID brandId) {
+        BrandResponse result = brandService.submit(brandId);
         return ResponseEntity.ok(ApiResponse.success(result));
     }
 
@@ -97,36 +110,41 @@ public class BrandKybController {
             @RequestParam(required = false) BrandStatus status,
             @AuthenticationPrincipal User currentUser
     ) {
-        return ResponseEntity.ok(ApiResponse.success(
-                brandService.getMyBrands(currentUser, status, page, size))
-        );
+        return ResponseEntity.ok(ApiResponse.success(brandService.getMyBrands(currentUser, status, page, size)));
     }
 
     /**
      * Lấy thông tin chi tiết của một Brand.
      */
+    @PreAuthorize("@securityCheckService.isBrandOwner(#brandId)")
     @GetMapping("/{brandId}")
-    public ResponseEntity<ApiResponse<BrandResponse>> getBrand(
-            @PathVariable UUID brandId,
-            @AuthenticationPrincipal User currentUser
-    ) {
-        return ResponseEntity.ok(ApiResponse.success(
-                brandService.getBrandById(brandId, currentUser))
-        );
+    public ResponseEntity<ApiResponse<BrandResponse>> getBrand(@PathVariable UUID brandId) {
+        return ResponseEntity.ok(ApiResponse.success(brandService.getBrandById(brandId)));
     }
 
     /**
-     * Cập nhật thông tin Brand.
+     * Cập nhật thông tin Brand (Draft).
      */
+    @PreAuthorize("@securityCheckService.isBrandOwner(#brandId)")
+    @PatchMapping(value = "/{brandId}/draft", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ApiResponse<BrandResponse>> updateInfoDraft(
+            @PathVariable UUID brandId,
+            @Valid @ModelAttribute UpdateBrandRequest request,
+            @RequestPart(required = false) MultipartFile logo
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(brandService.updateInfoDraft(brandId, request, logo)));
+    }
+
+    /**
+     * Cập nhật thông tin Brand (Active).
+     */
+    @PreAuthorize("@securityCheckService.isBrandOwner(#brandId)")
     @PatchMapping(value = "/{brandId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ApiResponse<BrandResponse>> updateBrand(
             @PathVariable UUID brandId,
             @Valid @ModelAttribute UpdateBrandRequest request,
-            @RequestPart(required = false) MultipartFile logo,
-            @AuthenticationPrincipal User currentUser
+            @RequestPart(required = false) MultipartFile logo
     ) {
-        return ResponseEntity.ok(ApiResponse.success(
-                brandService.updateBrand(brandId, request, logo, currentUser))
-        );
+        return ResponseEntity.ok(ApiResponse.success(brandService.updateBrand(brandId, request, logo)));
     }
 }

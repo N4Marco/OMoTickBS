@@ -2,6 +2,8 @@ package com.n4marco.omotickbsserver.shared.exception;
 
 import lombok.Getter;
 
+import java.util.Map;
+
 /**
  * Exception nghiệp vụ.
  * Trả về exception này trong services, {@link GlobalExceptionHandler} sẽ map nó vào ApiResponse.
@@ -10,14 +12,15 @@ import lombok.Getter;
 public class AppException extends RuntimeException {
 
     private final ErrorCode errorCode;
+    private final Map<String, Object> params;
 
     public AppException(ErrorCode errorCode) {
-        super(errorCode.getMessage());
         this.errorCode = errorCode;
+        this.params = null;
     }
 
-    public AppException(ErrorCode errorCode, String customMessage) {
-        super(customMessage);
+    public AppException(ErrorCode errorCode, Map<String, Object> params) {
         this.errorCode = errorCode;
+        this.params = params;
     }
 }

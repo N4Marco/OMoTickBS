@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @RestControllerAdvice
@@ -24,151 +25,152 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiResponse<Void>> handleValidation(
             MethodArgumentNotValidException ex,
-            HttpServletRequest request) {
-        String message = ex.getBindingResult().getFieldErrors().stream()
-                .map(FieldError::getDefaultMessage)
-                .collect(Collectors.joining("; "));
-        return buildErrorResponse(request, HttpStatus.BAD_REQUEST, "ERR_VALIDATION", message, message, ex);
+            HttpServletRequest request
+    ) {
+        return buildErrorResponse(
+                request,
+                HttpStatus.BAD_REQUEST,
+                ErrorCode.VALIDATION.name(),
+                buildDiagnosticMessage(ex)
+        );
     }
 
     @ExceptionHandler(ConstraintViolationException.class)
     public ResponseEntity<ApiResponse<Void>> handleConstraintViolation(
             ConstraintViolationException ex,
-            HttpServletRequest request) {
+            HttpServletRequest request
+    ) {
         return buildErrorResponse(
                 request,
                 HttpStatus.BAD_REQUEST,
-                "ERR_VALIDATION",
-                ex.getMessage(),
-                ex.getMessage(),
-                ex);
+                ErrorCode.VALIDATION.name(),
+                buildDiagnosticMessage(ex)
+        );
     }
 
     @ExceptionHandler(AuthenticationException.class)
     public ResponseEntity<ApiResponse<Void>> handleAuthentication(
             AuthenticationException ex,
-            HttpServletRequest request) {
+            HttpServletRequest request
+    ) {
         return buildErrorResponse(
                 request,
                 HttpStatus.UNAUTHORIZED,
-                "ERR_UNAUTHORIZED",
-                ex.getMessage(),
-                ex.getMessage(),
-                ex);
+                ErrorCode.UNAUTHORIZED.name(),
+                buildDiagnosticMessage(ex)
+        );
     }
 
     @ExceptionHandler(AccessDeniedException.class)
-    public ResponseEntity<ApiResponse<Void>> handleAccessDenied(
-            AccessDeniedException ex,
-            HttpServletRequest request) {
+    public ResponseEntity<ApiResponse<Void>> handleAccessDenied(AccessDeniedException ex, HttpServletRequest request) {
         return buildErrorResponse(
                 request,
                 HttpStatus.FORBIDDEN,
-                "ERR_FORBIDDEN",
-                ex.getMessage(),
-                ex.getMessage(),
-                ex);
+                ErrorCode.FORBIDDEN.name(),
+                buildDiagnosticMessage(ex)
+        );
     }
 
     @ExceptionHandler({NoHandlerFoundException.class, NoResourceFoundException.class})
-    public ResponseEntity<ApiResponse<Void>> handleNotFound(
-            Exception ex,
-            HttpServletRequest request) {
-        String message = "Endpoint không tồn tại: " + request.getRequestURI();
+    public ResponseEntity<ApiResponse<Void>> handleNotFound(Exception ex, HttpServletRequest request) {
         return buildErrorResponse(
                 request,
                 HttpStatus.NOT_FOUND,
-                "ERR_NOT_FOUND",
-                message,
-                message,
-                ex);
+                ErrorCode.NOT_FOUND.name(),
+                buildDiagnosticMessage(ex)
+        );
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     public ResponseEntity<ApiResponse<Void>> handleMethodNotSupported(
             HttpRequestMethodNotSupportedException ex,
-            HttpServletRequest request) {
+            HttpServletRequest request
+    ) {
         return buildErrorResponse(
                 request,
                 HttpStatus.METHOD_NOT_ALLOWED,
-                "ERR_METHOD_NOT_ALLOWED",
-                ex.getMessage(),
-                ex.getMessage(),
-                ex);
+                ErrorCode.METHOD_NOT_ALLOWED.name(),
+                buildDiagnosticMessage(ex)
+        );
     }
 
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
     public ResponseEntity<ApiResponse<Void>> handleUnsupportedMediaType(
             HttpMediaTypeNotSupportedException ex,
-            HttpServletRequest request) {
-        String supported = ex.getSupportedMediaTypes().stream()
-                .map(Object::toString)
-                .collect(Collectors.joining(", "));
-        String message = "Content-Type '" + ex.getContentType()
-                + "' không được chấp nhận. Yêu cầu: " + supported;
-
+            HttpServletRequest request
+    ) {
         return buildErrorResponse(
                 request,
                 HttpStatus.UNSUPPORTED_MEDIA_TYPE,
-                "ERR_UNSUPPORTED_MEDIA_TYPE",
-                message,
-                message,
-                ex);
+                ErrorCode.UNSUPPORTED_MEDIA_TYPE.name(),
+                buildDiagnosticMessage(ex)
+        );
     }
 
     @ExceptionHandler(AppException.class)
-    public ResponseEntity<ApiResponse<Void>> handleAppException(
-            AppException ex,
-            HttpServletRequest request) {
-        return buildErrorResponse(
+    public ResponseEntity<ApiResponse<Void>> handleAppException(AppException ex, HttpServletRequest request) {
+        return buildErrorResponseWithParams(
                 request,
                 ex.getErrorCode().getHttpStatus(),
                 ex.getErrorCode().getCode(),
-                ex.getMessage(),
-                ex.getMessage(),
-                ex);
+                buildDiagnosticMessage(ex),
+                ex.getParams()
+        );
     }
 
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<ApiResponse<Void>> handleGeneric(
-            Exception ex,
-            HttpServletRequest request) {
+    public ResponseEntity<ApiResponse<Void>> handleGeneric(Exception ex, HttpServletRequest request) {
         return buildErrorResponse(
                 request,
                 HttpStatus.INTERNAL_SERVER_ERROR,
-                "ERR_INTERNAL",
-                "Đã xảy ra lỗi nội bộ.",
-                buildDiagnosticMessage(ex),
-                ex);
+                ErrorCode.INTERNAL.name(),
+                buildDiagnosticMessage(ex)
+        );
     }
 
     private ResponseEntity<ApiResponse<Void>> buildErrorResponse(
             HttpServletRequest request,
             HttpStatus status,
             String code,
-            String clientMessage,
-            String logMessage,
-            Exception ex) {
-        request.setAttribute("errorMessage", logMessage);
-        request.setAttribute("clientErrorMessage", clientMessage);
-        request.setAttribute("jakarta.servlet.error.exception", ex);
-        request.setAttribute("javax.servlet.error.message", logMessage);
-
-        return ResponseEntity.status(status)
-                .body(ApiResponse.failure(code, clientMessage));
+            String logMessage
+    ) {
+        return buildErrorResponseWithParams(request, status, code, logMessage, null);
     }
 
-    private String buildDiagnosticMessage(Throwable throwable) {
-        Throwable root = throwable;
+    private ResponseEntity<ApiResponse<Void>> buildErrorResponseWithParams(
+            HttpServletRequest request,
+            HttpStatus status,
+            String code,
+            String logMessage,
+            Map<String, Object> params
+    ) {
+        request.setAttribute("errorMessage", logMessage);
+        return ResponseEntity.status(status).body(ApiResponse.failure(code, params));
+    }
+
+    /**
+     * Tìm vị trí gốc (class.method:line) từ stack trace của exception.
+     * Bỏ qua các frame thuộc Spring/JDK framework để hiển thị frame ứng dụng đầu tiên.
+     */
+    private String buildDiagnosticMessage(Throwable ex) {
+        // Lấy root cause nếu có
+        Throwable root = ex;
         while (root.getCause() != null) {
             root = root.getCause();
         }
-
-        String message = root.getMessage();
-        if (message == null || message.isBlank()) {
-            return root.getClass().getSimpleName();
+        StackTraceElement[] frames = root.getStackTrace();
+        for (StackTraceElement frame : frames) {
+            String cls = frame.getClassName();
+            // Ưu tiên frame thuộc code ứng dụng
+            if (cls.startsWith("com.n4marco")) {
+                return cls + "." + frame.getMethodName() + ":" + frame.getLineNumber();
+            }
         }
-
-        return root.getClass().getSimpleName() + ": " + message;
+        // Fallback: frame đầu tiên trong stack
+        if (frames.length > 0) {
+            StackTraceElement first = frames[0];
+            return first.getClassName() + "." + first.getMethodName() + ":" + first.getLineNumber();
+        }
+        return "unknown";
     }
 }

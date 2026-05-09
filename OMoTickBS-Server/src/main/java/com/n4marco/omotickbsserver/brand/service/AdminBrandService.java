@@ -36,6 +36,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -45,16 +46,21 @@ public class AdminBrandService {
     private final BrandRepository brandRepository;
     private final BrandDocumentRepository brandDocumentRepository;
 
-    private final StatusActionLogRepository statusActionLogRepository;
     private final CinemaRepository cinemaRepository;
     private final CinemaDocumentRepository cinemaDocumentRepository;
+
     private final RoleRepository roleRepository;
     private final UserRoleScopeRepository userRoleScopeRepository;
+
+    private final StatusActionLogRepository statusActionLogRepository;
     private final ApplicationEventPublisher eventPublisher;
 
     /**
-     * Lấy trang danh sách Brand theo {@code status}.
-     * Nếu {@code pageable} không có sort, mặc định sắp xếp FIFO theo {@code createdAt ASC}.
+     * Lấy trang danh sách Brand theo trạng thái (status).
+     *
+     * @param status Trạng thái của Brand cần lọc
+     * @param pageable Thông tin phân trang và sắp xếp
+     * @return Trang danh sách các Brand kèm thông tin tóm tắt
      */
     @Transactional(readOnly = true)
     public Page<BrandReviewSummaryResponse> getReviewQueue(BrandStatus status, Pageable pageable) {
@@ -69,13 +75,19 @@ public class AdminBrandService {
     }
 
     /**
-     * Lấy đầy đủ thông tin hồ sơ Brand:
-     * brand info, brand documents (+ file URLs), rạp chính, cinema documents (+ file URLs).
+     * Lấy đầy đủ thông tin hồ sơ Brand để review.
+     *
+     * @param brandId ID của Brand cần xem chi tiết
+     * @return Đối tượng chứa chi tiết Brand và các rạp thuộc Brand
+     * @throws AppException nếu không tìm thấy Brand
      */
     @Transactional(readOnly = true)
     public BrandReviewDetailResponse getBrandReviewDetail(UUID brandId) {
         Brand brand = brandRepository.findByIdWithOwnerAndDocuments(brandId)
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, java.util.Map.of("resource", "Brand", "id", brandId)));
+                .orElseThrow(() -> new AppException(
+                        ErrorCode.NOT_FOUND,
+                        Map.of("resource", "Brand", "id", brandId))
+                );
 
         List<BrandDocumentDto> brandDocDtos = brand.getDocuments().stream()
                 .map(BrandDocumentDto::from)
@@ -95,16 +107,12 @@ public class AdminBrandService {
     }
 
     /**
-     * Duyệt hồ sơ đăng ký Brand:
-     * <ol>
-     *   <li>Verify tất cả {@code brand_documents} → {@code VERIFIED}</li>
-     *   <li>Verify {@code cinema_documents} có {@code document_number} → {@code VERIFIED}</li>
-     *   <li>Chuyển {@code brands.status} → {@code ACTIVE}</li>
-     *   <li>Chuyển {@code cinemas.status} (rạp chính) → {@code ACTIVE}</li>
-     *   <li>INSERT {@code user_role_scopes}: owner được gán {@code BRAND_ADMIN} scope cho brand này</li>
-     *   <li>Ghi {@code status_action_logs} cho BRAND và CINEMA</li>
-     *   <li>Sau khi DB commit, publish {@link BrandApprovedEvent} → RabbitMQ</li>
-     * </ol>
+     * Duyệt hồ sơ đăng ký Brand.
+     *
+     * @param brandId ID của Brand cần duyệt
+     * @param currentUser Người dùng (Admin) thực hiện thao tác duyệt
+     * @return Đối tượng phản hồi thông báo duyệt thành công
+     * @throws AppException nếu không tìm thấy Brand hoặc Brand không ở trạng thái PENDING
      */
     @Transactional
     public BrandApproveResponse approveBrand(UUID brandId, User currentUser) {
@@ -183,6 +191,12 @@ public class AdminBrandService {
 
     /**
      * Từ chối hồ sơ đăng ký Brand.
+     *
+     * @param brandId ID của Brand bị từ chối
+     * @param reason Lý do từ chối
+     * @param currentUser Người dùng (Admin) thực hiện thao tác từ chối
+     * @return Đối tượng phản hồi thông báo từ chối thành công
+     * @throws AppException nếu không tìm thấy Brand, Brand không ở trạng thái PENDING hoặc lý do bị trống
      */
     @Transactional
     public BrandRejectResponse rejectBrand(UUID brandId, String reason, User currentUser) {

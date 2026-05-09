@@ -5,21 +5,21 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+/** Request dto khi gửi yêu cầu đăng ký tài khoản */
 public record RegisterRequest(
-
-        @NotBlank(message = "Họ tên không được để trống.")
-        @Size(max = 100, message = "Họ tên tối đa 100 ký tự.")
+        @NotBlank
+        @Size
         String fullName,
 
-        @NotBlank(message = "Email không được để trống.")
-        @Email(message = "Email không hợp lệ.")
-        @Size(max = 255, message = "Email tối đa 255 ký tự.")
+        @NotBlank
+        @Email
+        @Size(max = 255)
         String email,
 
-        @Pattern(regexp = "^(\\d{10,11})?$", message = "Số điện thoại phải có 10–11 chữ số.")
+        @Pattern(regexp = "^(\\d{10,11})?$")
         String phoneNumber,
 
-        @NotBlank(message = "Mật khẩu không được để trống.")
-        @Size(min = 8, max = 128, message = "Mật khẩu phải từ 8 đến 128 ký tự.")
+        @NotBlank
+        @Size(min = 8, max = 128)
         String password
 ) {}

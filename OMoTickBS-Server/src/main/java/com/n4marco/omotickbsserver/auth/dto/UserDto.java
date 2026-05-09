@@ -4,7 +4,7 @@ import com.n4marco.omotickbsserver.user.entity.User;
 
 import java.util.UUID;
 
-/** Lightweight user projection returned to the client after login. */
+/** Dto trả về khi login thành công. */
 public record UserDto(
         UUID id,
         String email,

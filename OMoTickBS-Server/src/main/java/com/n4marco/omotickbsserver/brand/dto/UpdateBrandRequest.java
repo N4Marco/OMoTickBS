@@ -6,7 +6,7 @@ import jakarta.validation.constraints.Size;
  * DTO yêu cầu cập nhật thông tin Brand.
  */
 public record UpdateBrandRequest(
-        @Size(max = 100, message = "Tên thương hiệu tối đa 100 ký tự.")
+        @Size(max = 100)
         String name,
         String description,
         Boolean removeLogo

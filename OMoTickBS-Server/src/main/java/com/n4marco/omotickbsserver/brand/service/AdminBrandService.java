@@ -117,10 +117,13 @@ public class AdminBrandService {
     @Transactional
     public BrandApproveResponse approveBrand(UUID brandId, User currentUser) {
         Brand brand = brandRepository.findByIdWithOwnerAndDocuments(brandId)
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, java.util.Map.of("resource", "Brand", "id", brandId)));
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
 
         if (brand.getStatus() != BrandStatus.PENDING) {
-            throw new AppException(ErrorCode.INVALID_STATE, java.util.Map.of("expected", "PENDING", "current", brand.getStatus()));
+            throw new AppException(
+                    ErrorCode.INVALID_STATE,
+                    Map.of("expected", "PENDING", "current", brand.getStatus())
+            );
         }
 
         OffsetDateTime now = OffsetDateTime.now();
@@ -151,7 +154,10 @@ public class AdminBrandService {
 
         CinemaStatus previousCinemaStatus = primaryCinema.getStatus();
         if (previousCinemaStatus != CinemaStatus.PENDING) {
-            throw new AppException(ErrorCode.INVALID_STATE, java.util.Map.of("expected", "PENDING", "current", previousCinemaStatus));
+            throw new AppException(
+                    ErrorCode.INVALID_STATE,
+                    Map.of("expected", "PENDING", "current", previousCinemaStatus)
+            );
         }
 
         primaryCinema.setStatus(CinemaStatus.ACTIVE);
@@ -200,16 +206,15 @@ public class AdminBrandService {
      */
     @Transactional
     public BrandRejectResponse rejectBrand(UUID brandId, String reason, User currentUser) {
-        if (reason == null || reason.isBlank()) {
-            throw new AppException(ErrorCode.VALIDATION, java.util.Map.of("field", "reason", "message", "Lý do từ chối không được để trống"));
-        }
-
         Brand brand = brandRepository.findByIdWithOwnerAndDocuments(brandId)
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND, java.util.Map.of("resource", "Brand", "id", brandId))
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND)
         );
 
         if (brand.getStatus() != BrandStatus.PENDING) {
-            throw new AppException(ErrorCode.INVALID_STATE, java.util.Map.of("expected", "PENDING", "current", brand.getStatus()));
+            throw new AppException(
+                    ErrorCode.INVALID_STATE,
+                    Map.of("expected", "PENDING", "current", brand.getStatus())
+            );
         }
 
         OffsetDateTime now = OffsetDateTime.now();
@@ -233,11 +238,8 @@ public class AdminBrandService {
                 .build()
         );
 
-        eventPublisher.publishEvent(
-                new BrandRejectedEvent(brandId, brand.getOwner().getEmail(), reason)
-        );
+        eventPublisher.publishEvent(new BrandRejectedEvent(brandId, brand.getOwner().getEmail(), reason));
 
-        return new BrandRejectResponse(brandId, brand.getName(),
-                "Brand đã bị từ chối. Lý do: " + reason);
+        return new BrandRejectResponse(brandId, brand.getName(), "Brand đã bị từ chối. Lý do: " + reason);
     }
 }

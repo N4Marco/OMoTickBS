@@ -106,9 +106,7 @@ public class BrandKybService {
     @Transactional
     public BrandResponse updateInfoDraft(UUID brandId, UpdateBrandRequest request, MultipartFile logoFile) {
         Brand brand = brandRepository.findById(brandId)
-                .orElseThrow(() ->
-                        new AppException(ErrorCode.NOT_FOUND, Map.of("resource", "Brand", "id", brandId))
-                );
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
 
         if (brand.getStatus() != BrandStatus.DRAFT) {
             throw new AppException(
@@ -155,17 +153,11 @@ public class BrandKybService {
                 if (brandRepository.existsByNameIgnoreCaseAndStatusAndBrandIdNot(
                         request.name(), BrandStatus.ACTIVE, brand.getBrandId())
                 ) {
-                    throw new AppException(
-                            ErrorCode.ALREADY_EXISTS,
-                            Map.of("resource", "Brand", "field", "name")
-                    );
+                    throw new AppException(ErrorCode.ALREADY_EXISTS);
                 }
             } else {
                 if (brandRepository.existsByNameIgnoreCaseAndBrandIdNot(request.name(), brand.getBrandId())) {
-                    throw new AppException(
-                            ErrorCode.ALREADY_EXISTS,
-                            Map.of("resource", "Brand", "field", "name")
-                    );
+                    throw new AppException(ErrorCode.ALREADY_EXISTS);
                 }
             }
             brand.setName(request.name());
@@ -327,9 +319,7 @@ public class BrandKybService {
     @Transactional
     public BrandResponse submit(UUID brandId) {
         Brand brand = brandRepository.findById(brandId)
-                .orElseThrow(() ->
-                        new AppException(ErrorCode.NOT_FOUND, Map.of("resource", "Brand", "id", brandId))
-                );
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
 
         if (brand.getStatus() != BrandStatus.DRAFT) {
             throw new AppException(

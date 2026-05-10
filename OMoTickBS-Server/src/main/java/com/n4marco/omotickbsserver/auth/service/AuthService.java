@@ -75,10 +75,10 @@ public class AuthService {
         user = userRepository.save(user);
 
         Role memberRole = roleRepository.findByRoleName("MEMBER");
-        UserRoleScope scope = new UserRoleScope();
-        scope.setUser(user);
-        scope.setRole(memberRole);
-        userRoleScopeRepository.save(scope);
+        UserRoleScope userRoleScope = new UserRoleScope();
+        userRoleScope.setUser(user);
+        userRoleScope.setRole(memberRole);
+        userRoleScopeRepository.save(userRoleScope);
 
         return RegisterResponse.from(user);
     }

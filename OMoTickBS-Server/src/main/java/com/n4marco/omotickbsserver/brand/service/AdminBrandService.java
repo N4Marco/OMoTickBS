@@ -84,10 +84,7 @@ public class AdminBrandService {
     @Transactional(readOnly = true)
     public BrandReviewDetailResponse getBrandReviewDetail(UUID brandId) {
         Brand brand = brandRepository.findByIdWithOwnerAndDocuments(brandId)
-                .orElseThrow(() -> new AppException(
-                        ErrorCode.NOT_FOUND,
-                        Map.of("resource", "Brand", "id", brandId))
-                );
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
 
         List<BrandDocumentDto> brandDocDtos = brand.getDocuments().stream()
                 .map(BrandDocumentDto::from)
@@ -120,10 +117,7 @@ public class AdminBrandService {
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
 
         if (brand.getStatus() != BrandStatus.PENDING) {
-            throw new AppException(
-                    ErrorCode.INVALID_STATE,
-                    Map.of("expected", "PENDING", "current", brand.getStatus())
-            );
+            throw new AppException(ErrorCode.INVALID_STATE);
         }
 
         OffsetDateTime now = OffsetDateTime.now();
@@ -137,12 +131,13 @@ public class AdminBrandService {
         });
         brandDocumentRepository.saveAll(brandDocs);
 
+        // Activate brand
         brand.setStatus(BrandStatus.ACTIVE);
-        brandRepository.save(brand);
+        Brand savedBrand = brandRepository.save(brand);
 
-        // Activate primary cinema + verify documents
         Cinema primaryCinema = cinemaRepository.findByBrand_BrandIdAndIsPrimaryTrue(brandId);
 
+        // Verify documents
         List<CinemaDocument> cinemaDocs = cinemaDocumentRepository
                 .findAllByCinema_CinemaIdAndDocumentNumberIsNotNull(primaryCinema.getCinemaId());
         cinemaDocs.forEach(doc -> {
@@ -152,17 +147,15 @@ public class AdminBrandService {
         });
         cinemaDocumentRepository.saveAll(cinemaDocs);
 
+        // Activate primary cinema
         CinemaStatus previousCinemaStatus = primaryCinema.getStatus();
         if (previousCinemaStatus != CinemaStatus.PENDING) {
-            throw new AppException(
-                    ErrorCode.INVALID_STATE,
-                    Map.of("expected", "PENDING", "current", previousCinemaStatus)
-            );
+            throw new AppException(ErrorCode.INVALID_STATE);
         }
-
         primaryCinema.setStatus(CinemaStatus.ACTIVE);
         cinemaRepository.save(primaryCinema);
 
+        // Lưu action log cho cinema
         statusActionLogRepository.save(StatusActionLog.builder()
                 .entityType("CINEMA")
                 .entityId(primaryCinema.getCinemaId())
@@ -180,6 +173,7 @@ public class AdminBrandService {
         roleScope.setBrand(brand);
         userRoleScopeRepository.save(roleScope);
 
+        // Lưu action log cho brand
         statusActionLogRepository.save(StatusActionLog.builder()
                 .entityType("BRAND")
                 .entityId(brandId)
@@ -189,10 +183,10 @@ public class AdminBrandService {
                 .build()
         );
 
+        // Publish event approve
         eventPublisher.publishEvent(new BrandApprovedEvent(brandId, brand.getOwner().getEmail()));
 
-        return new BrandApproveResponse(brandId, brand.getName(), BrandStatus.ACTIVE,
-                "Brand đã được duyệt thành công.");
+        return BrandApproveResponse.from(savedBrand);
     }
 
     /**
@@ -207,14 +201,10 @@ public class AdminBrandService {
     @Transactional
     public BrandRejectResponse rejectBrand(UUID brandId, String reason, User currentUser) {
         Brand brand = brandRepository.findByIdWithOwnerAndDocuments(brandId)
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND)
-        );
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
 
         if (brand.getStatus() != BrandStatus.PENDING) {
-            throw new AppException(
-                    ErrorCode.INVALID_STATE,
-                    Map.of("expected", "PENDING", "current", brand.getStatus())
-            );
+            throw new AppException(ErrorCode.INVALID_STATE);
         }
 
         OffsetDateTime now = OffsetDateTime.now();
@@ -240,6 +230,6 @@ public class AdminBrandService {
 
         eventPublisher.publishEvent(new BrandRejectedEvent(brandId, brand.getOwner().getEmail(), reason));
 
-        return new BrandRejectResponse(brandId, brand.getName(), "Brand đã bị từ chối. Lý do: " + reason);
+        return new BrandRejectResponse(brandId, brand.getName(), reason);
     }
 }

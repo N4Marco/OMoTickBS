@@ -26,8 +26,7 @@ public class AuthController {
      * <p> Đăng ký tài khoản người dùng mới.
      */
     @PostMapping("/register")
-    public ResponseEntity<ApiResponse<RegisterResponse>> register(
-            @Valid @RequestBody RegisterRequest request) {
+    public ResponseEntity<ApiResponse<RegisterResponse>> register(@Valid @RequestBody RegisterRequest request) {
         RegisterResponse result = authService.register(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(result));
     }
@@ -40,7 +39,8 @@ public class AuthController {
     @PostMapping("/login")
     public ResponseEntity<ApiResponse<AuthTokenResponse>> login(
             @Valid @RequestBody LoginRequest request,
-            HttpServletResponse response) {
+            HttpServletResponse response
+    ) {
         AuthTokenResponse result = authService.login(request, response);
         return ResponseEntity.ok(ApiResponse.success(result));
     }
@@ -53,7 +53,8 @@ public class AuthController {
     @PostMapping("/refresh")
     public ResponseEntity<ApiResponse<AuthTokenResponse>> refresh(
             HttpServletRequest request,
-            HttpServletResponse response) {
+            HttpServletResponse response
+    ) {
         AuthTokenResponse result = authService.refresh(request, response);
         return ResponseEntity.ok(ApiResponse.success(result));
     }
@@ -64,13 +65,10 @@ public class AuthController {
      * <p> Đăng xuất (yêu cầu Bearer token hợp lệ).
      */
     @PostMapping("/logout")
-    public ResponseEntity<ApiResponse<Void>> logout(
-            HttpServletRequest request,
-            HttpServletResponse response) {
+    public ResponseEntity<ApiResponse<Void>> logout(HttpServletRequest request, HttpServletResponse response) {
         // Claims were stored as credentials by JwtAuthFilter
         Claims claims = (Claims) SecurityContextHolder.getContext()
-                .getAuthentication()
-                .getCredentials();
+                .getAuthentication();
         authService.logout(claims, request, response);
         return ResponseEntity.ok(ApiResponse.success(null));
     }

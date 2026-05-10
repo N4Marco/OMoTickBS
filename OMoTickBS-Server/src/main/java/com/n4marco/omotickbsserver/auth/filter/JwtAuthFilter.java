@@ -1,8 +1,6 @@
 package com.n4marco.omotickbsserver.auth.filter;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.n4marco.omotickbsserver.shared.util.JwtUtil;
-import com.n4marco.omotickbsserver.shared.response.ApiResponse;
 import com.n4marco.omotickbsserver.user.entity.User;
 import com.n4marco.omotickbsserver.user.repository.UserRepository;
 import io.jsonwebtoken.Claims;
@@ -12,7 +10,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
@@ -23,10 +20,6 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.util.UUID;
 
-/**
- * Kiểm tra Bearer JWT từ header Authorization.
- * Luồng: parse → xác thực HSA → kiểm tra blacklist Redis → set SecurityContext.
- */
 @Component
 @RequiredArgsConstructor
 public class JwtAuthFilter extends OncePerRequestFilter {
@@ -37,12 +30,11 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     private final JwtUtil jwtUtil;
     private final UserRepository userRepository;
     private final StringRedisTemplate redisTemplate;
-    private final ObjectMapper objectMapper;
 
     @Override
-    protected void doFilterInternal(HttpServletRequest request,
-                                    HttpServletResponse response,
-                                    FilterChain filterChain) throws ServletException, IOException {
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
+            throws ServletException, IOException
+    {
         try {
             String token = extractBearerToken(request);
 
@@ -58,7 +50,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
                         if (user == null) {
                             // fallback: load by UUID if email claim unavailable
-                            user = userRepository.findById(UUID.fromString(userIdStr)).orElse(null);
+                            user = userRepository.findById(UUID.fromString(userIdStr))
+                                    .orElse(null);
                         }
 
                         if (user != null && user.isEnabled()) {

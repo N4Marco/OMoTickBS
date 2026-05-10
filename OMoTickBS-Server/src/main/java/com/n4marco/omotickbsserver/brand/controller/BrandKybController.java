@@ -65,7 +65,7 @@ public class BrandKybController {
      *
      * <p> </>Cập nhật thông tin Brand (Draft).
      */
-    @PreAuthorize("@securityCheckService.hasCinemaPermission(#brandId,'ABC')")
+    @PreAuthorize("@securityCheckService.isBrandOwner(#brandId)")
     @PatchMapping(value = "/{brandId}/draft", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ApiResponse<BrandResponse>> updateInfoDraft(
             @PathVariable UUID brandId,

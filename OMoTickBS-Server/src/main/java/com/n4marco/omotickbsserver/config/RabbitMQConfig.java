@@ -8,19 +8,6 @@ import org.springframework.amqp.support.converter.MessageConverter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/**
- * Khai báo RabbitMQ Exchange, Queue và Binding cho domain Brand và Cinema KYB.
- *
- * <p>Topology:
- * <ul>
- *   <li>Exchange: {@value BRAND_EXCHANGE} (topic, durable) — Brand events</li>
- *   <li>Queue: {@value BRAND_NOTIFICATION_QUEUE} — nhận thông báo event của Brand
- *              (approve / reject / submit). Consumer BE-030 sẽ xử lý queue này.</li>
- *   <li>Exchange: {@value CINEMA_KYB_EXCHANGE} (topic, durable) — Cinema KYB events</li>
- *   <li>Queue: {@value CINEMA_KYB_NOTIFICATION_QUEUE} — nhận thông báo duyệt/từ chối KYB Cinema.
- *              Consumer BE-030 sẽ xử lý queue này.</li>
- * </ul>
- */
 @Configuration
 public class RabbitMQConfig {
 
@@ -36,12 +23,12 @@ public class RabbitMQConfig {
 
     @Bean
     public TopicExchange brandExchange() {
-        return new TopicExchange(BRAND_EXCHANGE, /* durable */ true, /* autoDelete */ false);
+        return new TopicExchange(BRAND_EXCHANGE, true, false);
     }
 
     @Bean
     public TopicExchange cinemaKybExchange() {
-        return new TopicExchange(CINEMA_KYB_EXCHANGE, /* durable */ true, /* autoDelete */ false);
+        return new TopicExchange(CINEMA_KYB_EXCHANGE, true, false);
     }
 
     // ─── Queues ───────────────────────────────────────────────────────────────

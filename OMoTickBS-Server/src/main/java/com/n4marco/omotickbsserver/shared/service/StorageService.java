@@ -25,6 +25,7 @@ public class StorageService {
      * @param file   file từ multipart request
      * @param folder thư mục Cloudinary đích (ví dụ: "brands/documents")
      * @return secure_url của file đã upload
+     * @throws AppException nếu quá trình upload thất bại
      */
     @SuppressWarnings("unchecked")
     public String uploadFile(MultipartFile file, String folder) {

@@ -30,17 +30,17 @@ public class OpenApiConfig {
                 .info(new Info()
                         .title("OMoTickBS - Cinema Management API")
                         .version("1.0.0")
-                        .description("Tài liệu API hệ thống đặt vé xem phim OMoTickBS. " +
-                                "Hỗ trợ quản lý rạp, lịch chiếu và phân quyền (RBAC).")
+                        .description("Tài liệu API hệ thống đặt vé xem phim OMoTickBS.")
                         .contact(new Contact()
                                 .name("Hoang")
-                                .email("hoang@omotickbs.com"))
+                                .email("hoang@omotickbs.com")
+                        )
                         .license(new License()
                                 .name("Apache 2.0")
-                                .url("http://springdoc.org")))
-                .servers(List.of(
-                        new Server().url(contextPath).description("Local/Development Server")
-                ))
+                                .url("https://springdoc.org")
+                        )
+                )
+                .servers(List.of(new Server().url(contextPath).description("Local/Development Server")))
 
                 .addSecurityItem(new SecurityRequirement().addList(securitySchemeName))
                 .components(new Components()
@@ -49,6 +49,8 @@ public class OpenApiConfig {
                                         .name(securitySchemeName)
                                         .type(SecurityScheme.Type.HTTP)
                                         .scheme("bearer")
-                                        .bearerFormat("JWT")));
+                                        .bearerFormat("JWT")
+                        )
+                );
     }
 }

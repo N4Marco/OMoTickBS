@@ -9,10 +9,6 @@ import org.hibernate.annotations.CreationTimestamp;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
-/**
- * Maps a user to a role within an optional scope (brand or cinema).
- * NULL brand + NULL cinema = platform-level scope (SUPER_ADMIN, MEMBER).
- */
 @Entity
 @Table(name = "user_role_scopes")
 @Getter

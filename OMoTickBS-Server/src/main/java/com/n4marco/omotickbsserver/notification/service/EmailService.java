@@ -10,11 +10,6 @@ import org.springframework.web.reactive.function.client.WebClient;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Gửi email transactional qua Resend REST API.
- *
- * <p>Được inject vào consumers (BE-030) để gửi thông báo duyệt/từ chối Brand và Cinema KYB.
- */
 @Slf4j
 @Service
 public class EmailService {
@@ -39,6 +34,11 @@ public class EmailService {
 
     // ─── Brand Notifications ──────────────────────────────────────────────────
 
+    /**
+     * Gửi email thông báo hồ sơ thương hiệu đã được duyệt.
+     *
+     * @param toEmail Email người nhận
+     */
     public void sendBrandApprovedEmail(String toEmail) {
         String subject = "Hồ sơ thương hiệu của bạn đã được duyệt!";
         String html = """
@@ -53,6 +53,12 @@ public class EmailService {
         send(toEmail, subject, html);
     }
 
+    /**
+     * Gửi email thông báo hồ sơ thương hiệu bị từ chối.
+     *
+     * @param toEmail Email người nhận
+     * @param reason  Lý do từ chối
+     */
     public void sendBrandRejectedEmail(String toEmail, String reason) {
         String subject = "Hồ sơ thương hiệu của bạn chưa được duyệt";
         String safeReason = (reason != null && !reason.isBlank()) ? reason : "Vui lòng liên hệ bộ phận hỗ trợ để biết thêm chi tiết.";
@@ -71,6 +77,12 @@ public class EmailService {
 
     // ─── Cinema KYB Notifications ─────────────────────────────────────────────
 
+    /**
+     * Gửi email thông báo hồ sơ KYB rạp đã được duyệt.
+     *
+     * @param toEmail    Email người nhận
+     * @param cinemaName Tên rạp chiếu phim
+     */
     public void sendCinemaKybApprovedEmail(String toEmail, String cinemaName) {
         String subject = "Hồ sơ KYB rạp \"%s\" đã được duyệt!".formatted(cinemaName);
         String html = """
@@ -85,6 +97,13 @@ public class EmailService {
         send(toEmail, subject, html);
     }
 
+    /**
+     * Gửi email thông báo hồ sơ KYB rạp bị từ chối.
+     *
+     * @param toEmail    Email người nhận
+     * @param cinemaName Tên rạp chiếu phim
+     * @param reason     Lý do từ chối
+     */
     public void sendCinemaKybRejectedEmail(String toEmail, String cinemaName, String reason) {
         String subject = "Hồ sơ KYB rạp \"%s\" chưa được duyệt".formatted(cinemaName);
         String safeReason = (reason != null && !reason.isBlank()) ? reason : "Vui lòng liên hệ bộ phận hỗ trợ để biết thêm chi tiết.";
@@ -103,6 +122,14 @@ public class EmailService {
 
     // ─── Internal ─────────────────────────────────────────────────────────────
 
+    /**
+     * Hàm gọi API gửi email nội bộ.
+     *
+     * @param toEmail Email người nhận
+     * @param subject Tiêu đề email
+     * @param html    Nội dung email định dạng HTML
+     * @throws Exception nếu quá trình gọi API Resend thất bại
+     */
     private void send(String toEmail, String subject, String html) {
         Map<String, Object> body = Map.of(
                 "from", fromEmail,

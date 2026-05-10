@@ -41,7 +41,6 @@ public class MediaUtil {
             }
         }
 
-        throw new AppException(ErrorCode.UNSUPPORTED_FILE_TYPE,
-                "Định dạng file không được hỗ trợ. Chỉ chấp nhận ảnh (JPG, PNG, ...) và PDF.");
+        throw new AppException(ErrorCode.UNSUPPORTED_FILE_TYPE);
     }
 }

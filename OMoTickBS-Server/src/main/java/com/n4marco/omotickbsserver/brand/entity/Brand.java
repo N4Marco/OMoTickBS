@@ -1,7 +1,6 @@
 package com.n4marco.omotickbsserver.brand.entity;
 
 import com.n4marco.omotickbsserver.user.entity.User;
-import com.n4marco.omotickbsserver.user.entity.UserRoleScope;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -44,8 +43,7 @@ public class Brand {
     private User owner;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "status", nullable = false,
-            columnDefinition = "brand_status_enum")
+    @Column(name = "status", nullable = false, columnDefinition = "brand_status_enum")
     @Builder.Default
     private BrandStatus status = BrandStatus.DRAFT;
 
@@ -64,9 +62,4 @@ public class Brand {
     @Fetch(FetchMode.SUBSELECT)
     @Builder.Default
     private List<BrandDocument> documents = new ArrayList<>();
-
-    @OneToMany(mappedBy = "brand", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
-    @Fetch(FetchMode.SUBSELECT)
-    @Builder.Default
-    private List<UserRoleScope> roleScopes = new ArrayList<>();
 }

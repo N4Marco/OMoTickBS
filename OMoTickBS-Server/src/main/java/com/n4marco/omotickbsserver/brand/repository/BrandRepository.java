@@ -36,6 +36,11 @@ public interface BrandRepository extends JpaRepository<Brand, UUID> {
     boolean existsByNameIgnoreCaseAndStatusAndBrandIdNot(String name, BrandStatus status, UUID brandId);
 
     /**
+     * Kiểm tra tồn tại theo id của brand và check có phải owner không.
+     */
+    boolean existsByBrandIdAndOwnerId(UUID brandId, UUID ownerId);
+
+    /**
      * Lấy danh sách Brand theo status kèm owner.
      * countQuery riêng để tránh lỗi khi Spring Data tự sinh count từ FETCH JOIN.
      */
@@ -82,5 +87,8 @@ public interface BrandRepository extends JpaRepository<Brand, UUID> {
                 "SELECT COUNT(b) FROM Brand b " +
                 "WHERE b.owner = :owner AND b.status = :status"
     )
-    Page<Brand> findMyBrandsByStatusWithPagination(@Param("owner") User owner, @Param("status") BrandStatus status, Pageable pageable);
+    Page<Brand> findMyBrandsByStatusWithPagination(
+            @Param("owner") User owner,
+            @Param("status") BrandStatus status, Pageable pageable
+    );
 }

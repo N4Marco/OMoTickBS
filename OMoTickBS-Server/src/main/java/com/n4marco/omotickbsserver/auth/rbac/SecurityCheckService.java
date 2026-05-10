@@ -8,9 +8,11 @@ import com.n4marco.omotickbsserver.user.entity.User;
 import com.n4marco.omotickbsserver.user.repository.UserRoleScopeRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
+import java.util.Collection;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -33,71 +35,57 @@ public class SecurityCheckService {
     private boolean isSuperAdmin(User user) {
         if (user == null) return false;
         return user.getAuthorities().stream()
-                .anyMatch(a ->
-                        Objects.equals(a.getAuthority(), "ROLE_SUPER_ADMIN")
-                );
-    }
-
-    public boolean isBrandOwnerOrAdmin(UUID brandId) {
-        User user = getCurrentUser();
-        if (user == null) return false;
-
-        if (isSuperAdmin(user)) return true;
-
-        Brand brand = brandRepository.findById(brandId).orElse(null);
-        if (brand != null && brand.getOwner() != null &&
-                brand.getOwner().getUserId().equals(user.getUserId())
-        ) {
-            return true;
-        }
-
-        return userRoleScopeRepository.existsByUser_UserIdAndRole_RoleNameAndBrand_BrandId(
-                user.getUserId(), "BRAND_ADMIN", brandId
-        );
+                .anyMatch(a -> Objects.equals(a.getAuthority(), "ROLE_SUPER_ADMIN"));
     }
 
     public boolean isBrandOwner(UUID brandId) {
         User user = getCurrentUser();
         if (user == null) return false;
 
-        if (isSuperAdmin(user)) return true;
-
-        Brand brand = brandRepository.findById(brandId).orElse(null);
-        return brand != null && brand.getOwner() != null &&
-                brand.getOwner().getUserId().equals(user.getUserId());
+        return brandRepository.existsByBrandIdAndOwnerId(brandId, user.getUserId());
     }
 
-    public boolean isCinemaOwnerOrAdmin(UUID cinemaId) {
+    public boolean isBrandOwnerByCinema(UUID cinemaId) {
         User user = getCurrentUser();
         if (user == null) return false;
 
-        if (isSuperAdmin(user)) return true;
-
-        Cinema cinema = cinemaRepository.findById(cinemaId).orElse(null);
-        if (cinema == null || cinema.getBrand() == null) return false;
-
-        UUID brandId = cinema.getBrand().getBrandId();
-
-        if (cinema.getBrand().getOwner() != null &&
-                cinema.getBrand().getOwner().getUserId().equals(user.getUserId())
-        ) {
-            return true;
-        }
-
-        return userRoleScopeRepository.existsByUser_UserIdAndRole_RoleNameAndBrand_BrandId(
-                user.getUserId(), "BRAND_ADMIN", brandId
-        );
+        return cinemaRepository.existsByCinemaIdAndBrand_Owner_UserId(cinemaId, user.getUserId());
     }
 
-    public boolean isCinemaOwner(UUID cinemaId) {
+    public boolean hasBrandPermission(Long brandId, String permissionCode) {
         User user = getCurrentUser();
         if (user == null) return false;
 
-        if (isSuperAdmin(user)) return true;
+        Collection<? extends GrantedAuthority> authorities = user.getAuthorities();
 
-        Cinema cinema = cinemaRepository.findById(cinemaId).orElse(null);
-        if (cinema == null || cinema.getBrand() == null) return false;
-        return cinema.getBrand().getOwner() != null &&
-                cinema.getBrand().getOwner().getUserId().equals(user.getUserId());
+        // Kiểm tra quyền hành động (ví dụ: brand:approve)
+        boolean hasPermission = authorities.stream()
+                .anyMatch(a -> Objects.equals(a.getAuthority(), permissionCode));
+
+        // Kiểm tra phạm vi (Scope) (ví dụ: SCOPE_BRAND_10)
+        boolean hasScope = authorities.stream()
+                .anyMatch(a -> Objects.equals(a.getAuthority(), "SCOPE_BRAND_" + brandId));
+
+        // Nếu là Admin thì không cần check scope
+        boolean isSuperAdmin = isSuperAdmin(user);
+
+        return isSuperAdmin || (hasPermission && hasScope);
+    }
+
+    public boolean hasCinemaPermission(Long cinemaId, String permissionCode) {
+        User user = getCurrentUser();
+        if (user == null) return false;
+
+        Collection<? extends GrantedAuthority> authorities = user.getAuthorities();
+
+        // Kiểm tra quyền hành động (ví dụ: brand:approve)
+        boolean hasPermission = authorities.stream()
+                .anyMatch(a -> Objects.equals(a.getAuthority(), permissionCode));
+
+        // Kiểm tra phạm vi (Scope) (ví dụ: SCOPE_BRAND_10)
+        boolean hasScope = authorities.stream()
+                .anyMatch(a -> Objects.equals(a.getAuthority(), "SCOPE_CINEMA_" + cinemaId));
+
+        return hasPermission && hasScope;
     }
 }

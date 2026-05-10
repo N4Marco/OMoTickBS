@@ -9,6 +9,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
@@ -29,13 +30,13 @@ public class User implements UserDetails {
     @Column(name = "user_id")
     private UUID userId;
 
-    @Column(name = "email", nullable = false, unique = true, length = 255)
+    @Column(name = "email", nullable = false, unique = true)
     private String email;
 
     @Column(name = "phone", unique = true, length = 15)
     private String phone;
 
-    @Column(name = "password_hash", nullable = false, length = 255)
+    @Column(name = "password_hash", nullable = false)
     private String passwordHash;
 
     @Column(name = "full_name", nullable = false, length = 100)
@@ -57,24 +58,39 @@ public class User implements UserDetails {
     private OffsetDateTime updatedAt;
 
     @OneToMany(mappedBy = "user", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<UserRoleScope> roleScopes;
+    private List<UserRoleScope> userRoleScopes;
 
     // ─── UserDetails ─────────────────────────────────────────────────────────
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
-        if (roleScopes == null) return List.of();
+        if (userRoleScopes == null) return List.of();
 
         // ROLE_* authorities
-        Stream<GrantedAuthority> roleAuthorities = roleScopes.stream()
-                .map(scope -> new SimpleGrantedAuthority("ROLE_" + scope.getRole().getRoleName()));
+        Stream<GrantedAuthority> roleAuthorities = userRoleScopes.stream()
+                .map(userRoleScope ->
+                        new SimpleGrantedAuthority("ROLE_" + userRoleScope.getRole().getRoleName())
+                );
+
+        // Scope authorities
+        Stream<GrantedAuthority> scopeAuthorities = userRoleScopes.stream()
+                .flatMap(scope -> {
+                    List<GrantedAuthority> authorities = new ArrayList<>();
+                    if (scope.getBrand() != null) {
+                        authorities.add(new SimpleGrantedAuthority("SCOPE_BRAND_" + scope.getBrand().getBrandId()));
+                    }
+                    if (scope.getCinema() != null) {
+                        authorities.add(new SimpleGrantedAuthority("SCOPE_CINEMA_" + scope.getCinema().getCinemaId()));
+                    }
+                    return authorities.stream();
+                });
 
         // Permission code authorities
-        Stream<GrantedAuthority> permissionAuthorities = roleScopes.stream()
-                .flatMap(scope -> scope.getRole().getPermissions().stream())
+        Stream<GrantedAuthority> permissionAuthorities = userRoleScopes.stream()
+                .flatMap(userRoleScope -> userRoleScope.getRole().getPermissions().stream())
                 .map(p -> new SimpleGrantedAuthority(p.getCode()));
 
-        return Stream.concat(roleAuthorities, permissionAuthorities)
+        return Stream.concat(Stream.concat(roleAuthorities, scopeAuthorities), permissionAuthorities)
                 .distinct()
                 .toList();
     }
@@ -104,16 +120,11 @@ public class User implements UserDetails {
         return true;
     }
 
-    @Override
-    public boolean isEnabled() {
-        return isActive;
-    }
-
     /**
      * Trả về role đầu tiên (hoặc primary) của user, hoặc null.
      */
     public String getPrimaryRole() {
-        if (roleScopes == null || roleScopes.isEmpty()) return null;
-        return roleScopes.get(0).getRole().getRoleName();
+        if (userRoleScopes == null || userRoleScopes.isEmpty()) return null;
+        return userRoleScopes.get(0).getRole().getRoleName();
     }
 }

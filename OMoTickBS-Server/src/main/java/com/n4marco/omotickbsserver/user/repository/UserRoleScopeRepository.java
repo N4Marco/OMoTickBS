@@ -22,4 +22,14 @@ public interface UserRoleScopeRepository extends JpaRepository<UserRoleScope, UU
 
     boolean existsByUserAndRoleAndBrandAndCinema(User user, Role role, Brand brand, Cinema cinema);
 
+    /**
+     * Kiểm tra user đã có scope brand nào chưa (brand_id IS NOT NULL).
+     */
+    boolean existsByUserAndBrandIsNotNull(User user);
+
+    /**
+     * Kiểm tra user đã có scope cinema nào chưa (cinema_id IS NOT NULL).
+     */
+    boolean existsByUserAndCinemaIsNotNull(User user);
+
 }

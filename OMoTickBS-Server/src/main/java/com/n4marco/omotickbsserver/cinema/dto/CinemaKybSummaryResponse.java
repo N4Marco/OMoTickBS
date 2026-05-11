@@ -8,7 +8,6 @@ import java.util.UUID;
 
 /**
  * Tóm tắt hồ sơ KYB Cinema trong review queue của Super Admin.
- * Trả về bởi GET /admin/kyb (BE-029).
  */
 public record CinemaKybSummaryResponse(
         UUID cinemaId,

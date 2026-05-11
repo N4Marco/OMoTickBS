@@ -7,6 +7,9 @@ import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
+/**
+ * Kết quả trả về sau khi tạo draft, submit
+ */
 public record CinemaResponse(
         UUID cinemaId,
         String name,

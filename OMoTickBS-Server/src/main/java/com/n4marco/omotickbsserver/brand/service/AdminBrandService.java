@@ -115,7 +115,6 @@ public class AdminBrandService {
     public BrandApproveResponse approveBrand(UUID brandId, User currentUser) {
         Brand brand = brandRepository.findByIdWithOwnerAndDocuments(brandId)
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
-
         if (brand.getStatus() != BrandStatus.PENDING) {
             throw new AppException(ErrorCode.INVALID_STATE);
         }
@@ -125,9 +124,11 @@ public class AdminBrandService {
         // Duyệt tất cả brand documents
         List<BrandDocument> brandDocs = brand.getDocuments();
         brandDocs.forEach(doc -> {
-            doc.setVerificationStatus(VerificationStatus.VERIFIED);
-            doc.setVerifiedBy(currentUser);
-            doc.setVerifiedAt(now);
+            if (doc.getVerificationStatus() == VerificationStatus.PENDING) {
+                doc.setVerificationStatus(VerificationStatus.VERIFIED);
+                doc.setVerifiedBy(currentUser);
+                doc.setVerifiedAt(now);
+            }
         });
         brandDocumentRepository.saveAll(brandDocs);
 
@@ -207,26 +208,50 @@ public class AdminBrandService {
             throw new AppException(ErrorCode.INVALID_STATE);
         }
 
-        OffsetDateTime now = OffsetDateTime.now();
-
+        // Reject Brand
+        brand.setStatus(BrandStatus.DRAFT);
+        brand.setRejectionMessage(reason);
         List<BrandDocument> brandDocs = brand.getDocuments();
         brandDocs.forEach(doc -> {
-            doc.setVerificationStatus(VerificationStatus.REJECTED);
-            doc.setVerifiedBy(currentUser);
-            doc.setVerifiedAt(now);
-            doc.setDocumentNote(reason);
+            doc.setVerificationStatus(VerificationStatus.DRAFT);
         });
         brandDocumentRepository.saveAll(brandDocs);
+        brandRepository.save(brand);
 
         statusActionLogRepository.save(StatusActionLog.builder()
                 .entityType("BRAND")
                 .entityId(brandId)
                 .previousStatus(BrandStatus.PENDING.name())
-                .nextStatus(BrandStatus.PENDING.name())
+                .nextStatus(BrandStatus.DRAFT.name())
                 .actionDescription(reason)
                 .actionBy(currentUser)
                 .build()
         );
+
+        // Reject Primary Cinema
+        Cinema primaryCinema = cinemaRepository.findByBrand_BrandIdAndIsPrimaryTrue(brandId);
+        if (primaryCinema != null && primaryCinema.getStatus() == CinemaStatus.PENDING) {
+            primaryCinema.setStatus(CinemaStatus.DRAFT);
+            primaryCinema.setRejectionMessage(reason);
+            List<CinemaDocument> cinemaDocs = cinemaDocumentRepository.findAllByCinema_CinemaId(
+                    primaryCinema.getCinemaId()
+            );
+            cinemaDocs.forEach(doc -> {
+                doc.setVerificationStatus(VerificationStatus.DRAFT);
+            });
+            cinemaDocumentRepository.saveAll(cinemaDocs);
+            cinemaRepository.save(primaryCinema);
+
+            statusActionLogRepository.save(StatusActionLog.builder()
+                    .entityType("CINEMA")
+                    .entityId(primaryCinema.getCinemaId())
+                    .previousStatus(CinemaStatus.PENDING.name())
+                    .nextStatus(CinemaStatus.DRAFT.name())
+                    .actionDescription(reason)
+                    .actionBy(currentUser)
+                    .build()
+            );
+        }
 
         eventPublisher.publishEvent(new BrandRejectedEvent(brandId, brand.getOwner().getEmail(), reason));
 

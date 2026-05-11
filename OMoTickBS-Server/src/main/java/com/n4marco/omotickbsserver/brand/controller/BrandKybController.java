@@ -48,7 +48,7 @@ public class BrandKybController {
     /**
      * GET /api/v1/brands/kyb/draft
      *
-     * <p> </>Tạo mới bản nháp hồ sơ Brand (Active).
+     * <p> Tạo mới bản nháp hồ sơ Brand.
      */
     @PostMapping(value = "/draft", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ApiResponse<BrandResponse>> createInfoDraft(
@@ -63,7 +63,7 @@ public class BrandKybController {
     /**
      * PATCH /api/v1/brands/kyb/{brandId}/draft
      *
-     * <p> </>Cập nhật thông tin Brand (Draft).
+     * <p> Cập nhật thông tin Brand.
      */
     @PatchMapping(value = "/{brandId}/draft", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ApiResponse<BrandResponse>> updateInfoDraft(
@@ -145,35 +145,7 @@ public class BrandKybController {
      * <p> Lấy hồ sơ Brand của người dùng hiện tại.
      */
     @GetMapping("/my-brand")
-    public ResponseEntity<ApiResponse<BrandSummaryResponse>> getMyBrand(
-            @AuthenticationPrincipal User currentUser
-    ) {
+    public ResponseEntity<ApiResponse<BrandResponse>> getMyBrand(@AuthenticationPrincipal User currentUser) {
         return ResponseEntity.ok(ApiResponse.success(brandKybService.getMyBrand(currentUser)));
-    }
-
-    /**
-     * PATCH /api/v1/brands/kyb/{brandId}
-     *
-     * <p> Cập nhật thông tin Brand (Active).
-     */
-    @PreAuthorize("@securityCheckService.isBrandOwner(#brandId)")
-    @PatchMapping(value = "/{brandId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<ApiResponse<BrandResponse>> updateBrand(
-            @PathVariable UUID brandId,
-            @Valid @ModelAttribute UpdateBrandRequest request,
-            @RequestPart(required = false) MultipartFile logo
-    ) {
-        return ResponseEntity.ok(ApiResponse.success(brandKybService.updateBrand(brandId, request, logo)));
-    }
-
-    /**
-     * GET /api/v1/brands/kyb/{brandId}
-     *
-     * <p> Lấy thông tin chi tiết của một Brand.
-     */
-    @PreAuthorize("@securityCheckService.isBrandOwner(#brandId)")
-    @GetMapping("/{brandId}")
-    public ResponseEntity<ApiResponse<BrandResponse>> getBrand(@PathVariable UUID brandId) {
-        return ResponseEntity.ok(ApiResponse.success(brandKybService.getBrandById(brandId)));
     }
 }

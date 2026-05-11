@@ -54,6 +54,11 @@ public class Brand {
     @Column(name = "submitted_at")
     private OffsetDateTime submittedAt;
 
+    /** Lý do admin từ chối, null nếu chưa bị reject. Được xóa khi submit lại. */
+    @Column(name = "rejection_message", columnDefinition = "TEXT")
+    private String rejectionMessage;
+
+
     @UpdateTimestamp
     @Column(name = "updated_at")
     private OffsetDateTime updatedAt;

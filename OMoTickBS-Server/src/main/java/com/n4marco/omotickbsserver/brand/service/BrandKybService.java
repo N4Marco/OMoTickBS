@@ -7,6 +7,11 @@ import com.n4marco.omotickbsserver.brand.entity.BrandDocumentType;
 import com.n4marco.omotickbsserver.brand.entity.BrandStatus;
 import com.n4marco.omotickbsserver.brand.repository.BrandDocumentRepository;
 import com.n4marco.omotickbsserver.brand.repository.BrandRepository;
+import com.n4marco.omotickbsserver.cinema.entity.Cinema;
+import com.n4marco.omotickbsserver.cinema.entity.CinemaDocument;
+import com.n4marco.omotickbsserver.cinema.entity.CinemaStatus;
+import com.n4marco.omotickbsserver.cinema.repository.CinemaDocumentRepository;
+import com.n4marco.omotickbsserver.cinema.repository.CinemaRepository;
 import com.n4marco.omotickbsserver.shared.entity.MediaType;
 import com.n4marco.omotickbsserver.shared.entity.VerificationMedia;
 import com.n4marco.omotickbsserver.shared.entity.VerificationStatus;
@@ -35,6 +40,8 @@ public class BrandKybService {
 
     private final BrandRepository brandRepository;
     private final BrandDocumentRepository brandDocumentRepository;
+    private final CinemaRepository cinemaRepository;
+    private final CinemaDocumentRepository cinemaDocumentRepository;
     private final VerificationMediaRepository verificationMediaRepository;
 
     private final StorageService storageService;
@@ -338,13 +345,39 @@ public class BrandKybService {
         if (documents.stream().anyMatch(doc -> doc.getVerificationStatus() != VerificationStatus.DRAFT)) {
             throw new AppException(ErrorCode.INVALID_STATE);
         }
+        
+        // Tìm và validate primary cinema
+        Cinema primaryCinema = cinemaRepository.findByBrand_BrandIdAndIsPrimaryTrue(brandId);
+        if (primaryCinema == null || primaryCinema.getStatus() != CinemaStatus.DRAFT) {
+            throw new AppException(ErrorCode.INVALID_STATE);
+        }
 
+        OffsetDateTime now = OffsetDateTime.now();
+
+        // Submit Brand
         brand.setStatus(BrandStatus.PENDING);
-        brand.setSubmittedAt(OffsetDateTime.now());
-        documents.forEach(doc -> doc.setVerificationStatus(VerificationStatus.PENDING));
+        brand.setSubmittedAt(now);
+        brand.setRejectionMessage(null);
+        documents.forEach(doc -> {
+            doc.setVerificationStatus(VerificationStatus.PENDING);
+            doc.setDocumentNote(null);
+        });
         brand.setDocuments(documents);
+        Brand savedBrand = brandRepository.save(brand);
 
-        return BrandResponse.from(brandRepository.save(brand));
+        // Submit Primary Cinema
+        primaryCinema.setStatus(CinemaStatus.PENDING);
+        primaryCinema.setSubmittedAt(now);
+        primaryCinema.setRejectionMessage(null);
+        List<CinemaDocument> cinemaDocs = cinemaDocumentRepository.findAllByCinema_CinemaId(primaryCinema.getCinemaId());
+        cinemaDocs.forEach(doc -> {
+            doc.setVerificationStatus(VerificationStatus.PENDING);
+            doc.setDocumentNote(null);
+        });
+        cinemaDocumentRepository.saveAll(cinemaDocs);
+        cinemaRepository.save(primaryCinema);
+
+        return BrandResponse.from(savedBrand);
     }
 
     /**
@@ -354,24 +387,9 @@ public class BrandKybService {
      * @return Brand của user, hoặc null nếu chưa có
      */
     @Transactional(readOnly = true)
-    public BrandSummaryResponse getMyBrand(User currentUser) {
+    public BrandResponse getMyBrand(User currentUser) {
         return brandRepository.findByOwner(currentUser)
-                .map(BrandSummaryResponse::from)
+                .map(BrandResponse::from)
                 .orElse(null);
-    }
-
-    /**
-     * Lấy chi tiết hồ sơ Brand theo ID.
-     *
-     * @param brandId ID của Brand cần lấy chi tiết
-     * @return Đối tượng chứa thông tin chi tiết của Brand
-     * @throws AppException nếu không tìm thấy Brand
-     */
-    @Transactional(readOnly = true)
-    public BrandResponse getBrandById(UUID brandId) {
-        Brand brand = brandRepository.findByIdWithOwnerAndDocuments(brandId)
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
-
-        return BrandResponse.from(brand);
     }
 }

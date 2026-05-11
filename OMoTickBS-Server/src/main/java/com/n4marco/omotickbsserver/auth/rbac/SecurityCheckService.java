@@ -1,11 +1,6 @@
 package com.n4marco.omotickbsserver.auth.rbac;
 
-import com.n4marco.omotickbsserver.brand.entity.Brand;
-import com.n4marco.omotickbsserver.brand.repository.BrandRepository;
-import com.n4marco.omotickbsserver.cinema.entity.Cinema;
-import com.n4marco.omotickbsserver.cinema.repository.CinemaRepository;
 import com.n4marco.omotickbsserver.user.entity.User;
-import com.n4marco.omotickbsserver.user.repository.UserRoleScopeRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
@@ -14,15 +9,10 @@ import org.springframework.stereotype.Component;
 
 import java.util.Collection;
 import java.util.Objects;
-import java.util.UUID;
 
 @Component
 @RequiredArgsConstructor
 public class SecurityCheckService {
-
-    private final BrandRepository brandRepository;
-    private final CinemaRepository cinemaRepository;
-    private final UserRoleScopeRepository userRoleScopeRepository;
 
     private User getCurrentUser() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
@@ -36,20 +26,6 @@ public class SecurityCheckService {
         if (user == null) return false;
         return user.getAuthorities().stream()
                 .anyMatch(a -> Objects.equals(a.getAuthority(), "ROLE_SUPER_ADMIN"));
-    }
-
-    public boolean isBrandOwner(UUID brandId) {
-        User user = getCurrentUser();
-        if (user == null) return false;
-
-        return brandRepository.existsByBrandIdAndOwnerId(brandId, user.getUserId());
-    }
-
-    public boolean isBrandOwnerByCinema(UUID cinemaId) {
-        User user = getCurrentUser();
-        if (user == null) return false;
-
-        return cinemaRepository.existsByCinemaIdAndBrand_Owner_UserId(cinemaId, user.getUserId());
     }
 
     public boolean hasBrandPermission(Long brandId, String permissionCode) {

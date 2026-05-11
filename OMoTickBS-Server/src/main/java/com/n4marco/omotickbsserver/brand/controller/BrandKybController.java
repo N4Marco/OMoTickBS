@@ -10,7 +10,7 @@ import com.n4marco.omotickbsserver.user.entity.User;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -65,14 +65,14 @@ public class BrandKybController {
      *
      * <p> </>Cập nhật thông tin Brand (Draft).
      */
-    @PreAuthorize("@securityCheckService.isBrandOwner(#brandId)")
     @PatchMapping(value = "/{brandId}/draft", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ApiResponse<BrandResponse>> updateInfoDraft(
             @PathVariable UUID brandId,
             @Valid @ModelAttribute UpdateBrandRequest request,
-            @RequestPart(required = false) MultipartFile logo
+            @RequestPart(required = false) MultipartFile logo,
+            @AuthenticationPrincipal User currentUser
     ) {
-        return ResponseEntity.ok(ApiResponse.success(brandKybService.updateInfoDraft(brandId, request, logo)));
+        return ResponseEntity.ok(ApiResponse.success(brandKybService.updateBrand(brandId, request, logo, currentUser)));
     }
 
     /**
@@ -80,15 +80,21 @@ public class BrandKybController {
      *
      * <p> Tải lên các tài liệu xác thực cho hồ sơ Brand theo từng loại.
      */
-    @PreAuthorize("@securityCheckService.isBrandOwner(#brandId)")
     @PostMapping(value = "/{brandId}/documents/{documentType}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ApiResponse<DocumentUploadResponse>> uploadDocumentsDraft(
             @PathVariable UUID brandId,
             @PathVariable @ValueOfEnum(enumClass = BrandDocumentType.class) String documentType,
             @RequestPart(value = "new_files") List<MultipartFile> newFiles,
-            @RequestParam(value = "note", required = false) String note
+            @RequestParam(value = "note", required = false) String note,
+            @AuthenticationPrincipal User currentUser
     ) {
-        DocumentUploadResponse result = brandKybService.uploadDocumentsDraft(brandId, documentType, newFiles, note);
+        DocumentUploadResponse result = brandKybService.uploadDocumentsDraft(
+                brandId,
+                documentType,
+                newFiles,
+                note,
+                currentUser
+        );
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(result));
     }
 
@@ -97,7 +103,6 @@ public class BrandKybController {
      *
      * <p> Update các tài liệu xác thực cho hồ sơ Brand theo từng loại.
      */
-    @PreAuthorize("@securityCheckService.isBrandOwner(#brandId)")
     @PatchMapping(value = "/{brandId}/documents/{documentType}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ApiResponse<DocumentUploadResponse>> updateDocumentDraft(
             @PathVariable UUID brandId,
@@ -105,10 +110,17 @@ public class BrandKybController {
             @RequestPart(value = "new_files", required = false) List<MultipartFile> newFiles,
             @RequestParam(value = "retained_ids", required = false) List<UUID> retainedIds,
             @RequestParam(value = "deleted_ids", required = false) List<UUID> deletedIds,
-            @RequestParam(value = "note", required = false) String note
+            @RequestParam(value = "note", required = false) String note,
+            @AuthenticationPrincipal User currentUser
     ) {
         DocumentUploadResponse result = brandKybService.updateDocumentDraft(
-                brandId, documentType, newFiles, retainedIds, deletedIds, note
+                brandId,
+                documentType,
+                newFiles,
+                retainedIds,
+                deletedIds,
+                note,
+                currentUser
         );
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(result));
     }
@@ -118,26 +130,25 @@ public class BrandKybController {
      *
      * <p> Gửi hồ sơ Brand để chờ phê duyệt.
      */
-    @PreAuthorize("@securityCheckService.isBrandOwner(#brandId)")
     @PostMapping("/{brandId}/submit")
-    public ResponseEntity<ApiResponse<BrandResponse>> submitBrand(@PathVariable UUID brandId) {
-        BrandResponse result = brandKybService.submit(brandId);
+    public ResponseEntity<ApiResponse<BrandResponse>> submitBrand(
+            @PathVariable UUID brandId,
+            @AuthenticationPrincipal User currentUser
+    ) {
+        BrandResponse result = brandKybService.submit(brandId, currentUser);
         return ResponseEntity.ok(ApiResponse.success(result));
     }
 
     /**
-     * GET /api/v1/brands/kyb/my-requests
+     * GET /api/v1/brands/kyb/my-brand
      *
-     * <p> Lấy danh sách toàn bộ hồ sơ Brand rút gọn của người dùng hiện tại (phân trang & lọc).
+     * <p> Lấy hồ sơ Brand của người dùng hiện tại.
      */
-    @GetMapping("/my-requests")
-    public ResponseEntity<ApiResponse<Page<BrandSummaryResponse>>> getMyBrands(
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size,
-            @RequestParam(required = false) BrandStatus status,
+    @GetMapping("/my-brand")
+    public ResponseEntity<ApiResponse<BrandSummaryResponse>> getMyBrand(
             @AuthenticationPrincipal User currentUser
     ) {
-        return ResponseEntity.ok(ApiResponse.success(brandKybService.getMyBrands(currentUser, status, page, size)));
+        return ResponseEntity.ok(ApiResponse.success(brandKybService.getMyBrand(currentUser)));
     }
 
     /**

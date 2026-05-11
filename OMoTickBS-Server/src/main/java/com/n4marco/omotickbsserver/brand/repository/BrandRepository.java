@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -20,20 +21,37 @@ public interface BrandRepository extends JpaRepository<Brand, UUID> {
     Optional<Brand> findByNameIgnoreCase(String name);
 
     /**
-     * Kiểm tra tồn tại theo tên trừ một loại trạng thái (không phân biệt hoa thường).
+     * Kiểm tra tồn tại theo tên trong 1 loại trạng thái (không phân biệt hoa thường).
      */
     boolean existsByNameIgnoreCaseAndStatus(String name, BrandStatus status);
+
+    /**
+     * Kiểm tra tồn tại theo tên trong danh sách trạng thái (không phân biệt hoa thường).
+     */
+    boolean existsByNameIgnoreCaseAndStatusIn(String name, Collection<BrandStatus> statuses);
 
     /**
      * Kiểm tra tồn tại theo tên trừ một id của brand (không phân biệt hoa thường).
      */
     boolean existsByNameIgnoreCaseAndBrandIdNot(String name, UUID brandId);
 
+
     /**
-     * Kiểm tra tồn tại theo tên trừ một loại trạng thái và trừ một id của brand
+     * Kiểm tra tồn tại theo tên trong các loại trạng thái và trừ một id của brand
      * (không phân biệt hoa thường).
      */
     boolean existsByNameIgnoreCaseAndStatusAndBrandIdNot(String name, BrandStatus status, UUID brandId);
+
+    /**
+     * Kiểm tra tồn tại theo tên trong các loại trạng thái và trừ một id của brand
+     * (không phân biệt hoa thường).
+     */
+    boolean existsByNameIgnoreCaseAndStatusInAndBrandIdNot(String name, Collection<BrandStatus> statuses, UUID brandId);
+
+    /**
+     * Kiểm tra user đã là owner của bất kỳ brand nào chưa (không phân biệt trạng thái).
+     */
+    boolean existsByOwner(User owner);
 
     /**
      * Kiểm tra tồn tại theo id của brand và check có phải owner không.
@@ -64,31 +82,7 @@ public interface BrandRepository extends JpaRepository<Brand, UUID> {
     Optional<Brand> findByIdWithOwnerAndDocuments(@Param("brandId") UUID brandId);
 
     /**
-     * Lấy brand của user với phân trang (không lọc).
+     * Lấy brand của user.
      */
-    @Query(value =
-                "SELECT b FROM Brand b " +
-                "WHERE b.owner = :owner " +
-                "ORDER BY b.createdAt DESC",
-           countQuery =
-                "SELECT COUNT(b) FROM Brand b " +
-                "WHERE b.owner = :owner"
-    )
-    Page<Brand> findMyBrandsWithPagination(@Param("owner") User owner, Pageable pageable);
-
-    /**
-     * Lấy brand của user với phân trang và lọc theo status.
-     */
-    @Query(value =
-                "SELECT b FROM Brand b " +
-                "WHERE b.owner = :owner AND b.status = :status " +
-                "ORDER BY b.createdAt DESC",
-           countQuery =
-                "SELECT COUNT(b) FROM Brand b " +
-                "WHERE b.owner = :owner AND b.status = :status"
-    )
-    Page<Brand> findMyBrandsByStatusWithPagination(
-            @Param("owner") User owner,
-            @Param("status") BrandStatus status, Pageable pageable
-    );
+    Optional<Brand> findByOwner(User owner);
 }

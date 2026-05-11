@@ -9,16 +9,16 @@ import com.n4marco.omotickbsserver.brand.repository.BrandDocumentRepository;
 import com.n4marco.omotickbsserver.brand.repository.BrandRepository;
 import com.n4marco.omotickbsserver.shared.entity.MediaType;
 import com.n4marco.omotickbsserver.shared.entity.VerificationMedia;
+import com.n4marco.omotickbsserver.shared.entity.VerificationStatus;
 import com.n4marco.omotickbsserver.shared.exception.AppException;
 import com.n4marco.omotickbsserver.shared.exception.ErrorCode;
 import com.n4marco.omotickbsserver.shared.repository.VerificationMediaRepository;
 import com.n4marco.omotickbsserver.shared.util.MediaUtil;
 import com.n4marco.omotickbsserver.shared.service.StorageService;
 import com.n4marco.omotickbsserver.user.entity.User;
+import com.n4marco.omotickbsserver.user.repository.UserRoleScopeRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -38,6 +38,7 @@ public class BrandKybService {
     private final VerificationMediaRepository verificationMediaRepository;
 
     private final StorageService storageService;
+    private final UserRoleScopeRepository userRoleScopeRepository;
 
     /**
      * Kiểm tra tên brand bị trùng trong danh sách các brand đang active.
@@ -48,11 +49,12 @@ public class BrandKybService {
      */
     public CheckNameResponse checkName(String name, UUID brandId) {
         boolean exists;
+        // Nếu là draft muốn đổi thông tin thì phải check trùng cả trong pending và active
         if (brandId != null) {
             Brand brand = brandRepository.findById(brandId).orElse(null);
             if (brand != null && brand.getStatus() != BrandStatus.ACTIVE) {
-                exists = brandRepository.existsByNameIgnoreCaseAndStatusAndBrandIdNot(
-                        name, BrandStatus.ACTIVE, brandId
+                exists = brandRepository.existsByNameIgnoreCaseAndStatusInAndBrandIdNot(
+                        name, List.of(BrandStatus.PENDING, BrandStatus.ACTIVE), brandId
                 );
             } else {
                 exists = brandRepository.existsByNameIgnoreCaseAndBrandIdNot(name, brandId);
@@ -60,6 +62,7 @@ public class BrandKybService {
         } else {
             exists = brandRepository.existsByNameIgnoreCaseAndStatus(name, BrandStatus.ACTIVE);
         }
+
         return new CheckNameResponse(exists);
     }
 
@@ -74,7 +77,20 @@ public class BrandKybService {
      */
     @Transactional
     public BrandResponse createInfoDraft(CreateBrandRequest request, User currentUser, MultipartFile logoFile) {
-        if (brandRepository.existsByNameIgnoreCaseAndStatus(request.name(), BrandStatus.ACTIVE)) {
+        // Ràng buộc: tài khoản chỉ được thuộc 1 scope brand hoặc cinema
+        if (userRoleScopeRepository.existsByUserAndBrandIsNotNull(currentUser)
+                || userRoleScopeRepository.existsByUserAndCinemaIsNotNull(currentUser)) {
+            throw new AppException(ErrorCode.ALREADY_EXISTS);
+        }
+
+        // Ràng buộc: tài khoản chỉ được tạo 1 brand (không phân biệt trạng thái)
+        if (brandRepository.existsByOwner(currentUser)) {
+            throw new AppException(ErrorCode.ALREADY_EXISTS);
+        }
+
+        if (brandRepository.existsByNameIgnoreCaseAndStatusIn(
+                request.name(), List.of(BrandStatus.PENDING, BrandStatus.ACTIVE))
+        ) {
             throw new AppException(ErrorCode.ALREADY_EXISTS);
         }
 
@@ -95,63 +111,40 @@ public class BrandKybService {
     }
 
     /**
-     * Cập nhật thông tin cơ bản cho Brand đang ở trạng thái DRAFT.
-     *
-     * @param brandId ID của Brand cần cập nhật
-     * @param request Thông tin cập nhật (tên, mô tả, yêu cầu xóa logo)
-     * @param logoFile File logo tải lên thay thế (nếu có)
-     * @return Đối tượng chứa thông tin Brand sau khi cập nhật
-     * @throws AppException nếu Brand không tồn tại, không ở trạng thái DRAFT hoặc tên Brand mới đã bị trùng
-     */
-    @Transactional
-    public BrandResponse updateInfoDraft(UUID brandId, UpdateBrandRequest request, MultipartFile logoFile) {
-        Brand brand = brandRepository.findById(brandId)
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
-
-        if (brand.getStatus() != BrandStatus.DRAFT) {
-            throw new AppException(
-                    ErrorCode.INVALID_STATE,
-                    Map.of("expected", "DRAFT", "current", brand.getStatus())
-            );
-        }
-
-        updateBrandBasicInfo(brand, request, logoFile);
-        return BrandResponse.from(brandRepository.save(brand));
-    }
-
-    /**
      * Cập nhật thông tin cơ bản cho Brand đang ở trạng thái ACTIVE.
      *
      * @param brandId ID của Brand cần cập nhật
      * @param request Thông tin cập nhật (tên, mô tả, yêu cầu xóa logo)
      * @param logoFile File logo tải lên thay thế (nếu có)
+     * @param currentUser user thực hiện hành động
      * @return Đối tượng chứa thông tin Brand sau khi cập nhật
      * @throws AppException nếu Brand không tồn tại, không ở trạng thái ACTIVE hoặc tên Brand mới đã bị trùng
      */
     @Transactional
-    public BrandResponse updateBrand(UUID brandId, UpdateBrandRequest request, MultipartFile logoFile) {
+    public BrandResponse updateBrand(
+            UUID brandId,
+            UpdateBrandRequest request,
+            MultipartFile logoFile,
+            User currentUser
+    ) {
         Brand brand = brandRepository.findById(brandId)
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
-
-        if (brand.getStatus() != BrandStatus.ACTIVE) {
-            throw new AppException(
-                    ErrorCode.INVALID_STATE,
-                    Map.of("expected", "ACTIVE", "current", brand.getStatus())
-            );
+        // Trong trường hợp update draft, chỉ owner có quyền. Nếu là active thì check bằng permission brand:update.
+        if (brand.getStatus() == BrandStatus.DRAFT && brand.getOwner().getUserId() != currentUser.getUserId()) {
+            throw new AppException(ErrorCode.FORBIDDEN);
+        }
+        if (brand.getStatus() == BrandStatus.PENDING) {
+            throw new AppException(ErrorCode.INVALID_STATE);
         }
 
-        updateBrandBasicInfo(brand, request, logoFile);
-        return BrandResponse.from(brandRepository.save(brand));
-    }
-
-    private void updateBrandBasicInfo(Brand brand, UpdateBrandRequest request, MultipartFile logoFile) {
         if (request.name() != null) {
             if (request.name().isBlank()) {
                 throw new AppException(ErrorCode.VALIDATION);
             }
+            // Nếu là draft muốn đổi thông tin thì phải check trùng cả trong pending và active
             if (brand.getStatus() != BrandStatus.ACTIVE) {
-                if (brandRepository.existsByNameIgnoreCaseAndStatusAndBrandIdNot(
-                        request.name(), BrandStatus.ACTIVE, brand.getBrandId())
+                if (brandRepository.existsByNameIgnoreCaseAndStatusInAndBrandIdNot(
+                        request.name(), List.of(BrandStatus.PENDING, BrandStatus.ACTIVE), brand.getBrandId())
                 ) {
                     throw new AppException(ErrorCode.ALREADY_EXISTS);
                 }
@@ -166,13 +159,14 @@ public class BrandKybService {
         if (logoFile != null && !logoFile.isEmpty()) {
             String logoUrl = storageService.uploadFile(logoFile, BRAND_LOGOS_FOLDER);
             brand.setLogoUrl(logoUrl);
-        } else if (Boolean.TRUE.equals(request.removeLogo())) {
+        } else if (request.removeLogo() == true) {
             brand.setLogoUrl(null);
         }
 
         if (request.description() != null) {
             brand.setDescription(request.description());
         }
+        return BrandResponse.from(brandRepository.save(brand));
     }
 
     /**
@@ -182,6 +176,7 @@ public class BrandKybService {
      * @param documentType Loại tài liệu (VD: BUSINESS_REGISTRATION_CERTIFICATE)
      * @param files Danh sách file tải lên
      * @param note Ghi chú về tài liệu
+     * @param currentUser user thực hiện hành động
      * @return Danh sách ID của các tài liệu đã tải lên
      * @throws AppException nếu ID không hợp lệ hoặc tải file thất bại
      */
@@ -190,8 +185,10 @@ public class BrandKybService {
             UUID brandId,
             String documentType,
             List<MultipartFile> files,
-            String note) {
-        return handleDocumentUpdate(brandId, documentType, files, List.of(), List.of(), note);
+            String note,
+            User currentUser
+    ) {
+        return handleDocumentUpdate(brandId, documentType, files, List.of(), List.of(), note, currentUser);
     }
 
     /**
@@ -203,6 +200,7 @@ public class BrandKybService {
      * @param retainedIds Danh sách ID các file muốn giữ lại
      * @param deletedIds Danh sách ID các file muốn xóa
      * @param note Ghi chú về tài liệu
+     * @param currentUser user thực hiện hành động
      * @return Danh sách ID của các tài liệu sau khi cập nhật
      * @throws AppException nếu số lượng file vượt quá giới hạn
      */
@@ -213,8 +211,10 @@ public class BrandKybService {
             List<MultipartFile> files,
             List<UUID> retainedIds,
             List<UUID> deletedIds,
-            String note) {
-        return handleDocumentUpdate(brandId, documentType, files, retainedIds, deletedIds, note);
+            String note,
+            User currentUser
+    ) {
+        return handleDocumentUpdate(brandId, documentType, files, retainedIds, deletedIds, note, currentUser);
     }
 
     private DocumentUploadResponse handleDocumentUpdate(
@@ -223,10 +223,15 @@ public class BrandKybService {
             List<MultipartFile> files,
             List<UUID> retainedIds,
             List<UUID> deletedIds,
-            String note
+            String note,
+            User currentUser
     ) {
         Brand brand = brandRepository.findById(brandId)
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
+        // Nếu đang draft thì chỉ owner được upload/update document, khi active thì check bằng permission brand:update
+        if (brand.getStatus() == BrandStatus.DRAFT && brand.getOwner().getUserId() != currentUser.getUserId()) {
+            throw new AppException(ErrorCode.FORBIDDEN);
+        }
         BrandDocumentType docType = BrandDocumentType.valueOf(documentType);
         Optional<BrandDocument> currentDoc = brandDocumentRepository.findByBrandAndDocumentType(brand, docType);
 
@@ -245,7 +250,7 @@ public class BrandKybService {
 
         int finalFileCount = safeRetainedIds.size() + newFiles.size();
         if (finalFileCount > maxFiles) {
-            throw new AppException(ErrorCode.FILE_LIMIT, Map.of("max", maxFiles));
+            throw new AppException(ErrorCode.FILE_LIMIT);
         }
 
         // Nếu không có file nào thì xóa document, xóa files
@@ -313,45 +318,46 @@ public class BrandKybService {
      * Gửi hồ sơ đăng ký Brand để chờ phê duyệt.
      *
      * @param brandId ID của Brand cần gửi
+     * @param currentUser user thực hiện hành động
      * @return Đối tượng chứa thông tin Brand sau khi gửi thành công
      * @throws AppException nếu Brand không tồn tại hoặc không ở trạng thái DRAFT
      */
     @Transactional
-    public BrandResponse submit(UUID brandId) {
+    public BrandResponse submit(UUID brandId, User currentUser) {
         Brand brand = brandRepository.findById(brandId)
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
-
         if (brand.getStatus() != BrandStatus.DRAFT) {
-            throw new AppException(
-                    ErrorCode.INVALID_STATE,
-                    Map.of("expected", "DRAFT", "current", brand.getStatus())
-            );
+            throw new AppException(ErrorCode.INVALID_STATE);
+        }
+        if (brand.getOwner().getUserId() != currentUser.getUserId()) {
+            throw new AppException(ErrorCode.FORBIDDEN);
+        }
+
+        List<BrandDocument> documents = brand.getDocuments();
+
+        if (documents.stream().anyMatch(doc -> doc.getVerificationStatus() != VerificationStatus.DRAFT)) {
+            throw new AppException(ErrorCode.INVALID_STATE);
         }
 
         brand.setStatus(BrandStatus.PENDING);
         brand.setSubmittedAt(OffsetDateTime.now());
+        documents.forEach(doc -> doc.setVerificationStatus(VerificationStatus.PENDING));
+        brand.setDocuments(documents);
 
         return BrandResponse.from(brandRepository.save(brand));
     }
 
     /**
-     * Lấy danh sách hồ sơ Brand thuộc về người dùng hiện tại (có phân trang và lọc theo trạng thái).
+     * Lấy hồ sơ Brand thuộc về người dùng hiện tại.
      *
      * @param currentUser Người dùng đang thực hiện yêu cầu
-     * @param status Trạng thái cần lọc (có thể null)
-     * @param page Chỉ số trang
-     * @param size Kích thước trang
-     * @return Trang danh sách các Brand tóm tắt
+     * @return Brand của user, hoặc null nếu chưa có
      */
     @Transactional(readOnly = true)
-    public Page<BrandSummaryResponse> getMyBrands(User currentUser, BrandStatus status, int page, int size) {
-        Pageable pageable = PageRequest.of(page, size);
-        if (status != null) {
-            return brandRepository.findMyBrandsByStatusWithPagination(currentUser, status, pageable)
-                    .map(BrandSummaryResponse::from);
-        }
-        return brandRepository.findMyBrandsWithPagination(currentUser, pageable)
-                .map(BrandSummaryResponse::from);
+    public BrandSummaryResponse getMyBrand(User currentUser) {
+        return brandRepository.findByOwner(currentUser)
+                .map(BrandSummaryResponse::from)
+                .orElse(null);
     }
 
     /**

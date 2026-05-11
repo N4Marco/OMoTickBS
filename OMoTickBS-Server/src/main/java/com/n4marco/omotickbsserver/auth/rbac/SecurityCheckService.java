@@ -34,7 +34,7 @@ public class SecurityCheckService {
 
         Collection<? extends GrantedAuthority> authorities = user.getAuthorities();
 
-        // Kiểm tra quyền hành động (ví dụ: brand:approve)
+        // Kiểm tra quyền hành động (ví dụ: brand:update)
         boolean hasPermission = authorities.stream()
                 .anyMatch(a -> Objects.equals(a.getAuthority(), permissionCode));
 
@@ -42,10 +42,7 @@ public class SecurityCheckService {
         boolean hasScope = authorities.stream()
                 .anyMatch(a -> Objects.equals(a.getAuthority(), "SCOPE_BRAND_" + brandId));
 
-        // Nếu là Admin thì không cần check scope
-        boolean isSuperAdmin = isSuperAdmin(user);
-
-        return isSuperAdmin || (hasPermission && hasScope);
+        return hasPermission && hasScope;
     }
 
     public boolean hasCinemaPermission(Long cinemaId, String permissionCode) {
@@ -54,11 +51,11 @@ public class SecurityCheckService {
 
         Collection<? extends GrantedAuthority> authorities = user.getAuthorities();
 
-        // Kiểm tra quyền hành động (ví dụ: brand:approve)
+        // Kiểm tra quyền hành động (ví dụ: cinema:create)
         boolean hasPermission = authorities.stream()
                 .anyMatch(a -> Objects.equals(a.getAuthority(), permissionCode));
 
-        // Kiểm tra phạm vi (Scope) (ví dụ: SCOPE_BRAND_10)
+        // Kiểm tra phạm vi (Scope) (ví dụ: SCOPE_CINEMA_10)
         boolean hasScope = authorities.stream()
                 .anyMatch(a -> Objects.equals(a.getAuthority(), "SCOPE_CINEMA_" + cinemaId));
 

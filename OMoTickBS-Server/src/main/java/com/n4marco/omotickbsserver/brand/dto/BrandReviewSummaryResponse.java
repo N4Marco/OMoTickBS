@@ -1,11 +1,13 @@
 package com.n4marco.omotickbsserver.brand.dto;
 
 import com.n4marco.omotickbsserver.brand.entity.Brand;
-import com.n4marco.omotickbsserver.brand.entity.BrandStatus;
 
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
+/**
+ * Dto cho brand dạng tổng quát, hiện trên brands queue item list.
+ */
 public record BrandReviewSummaryResponse(
         UUID brandId,
         String name,

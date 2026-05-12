@@ -1,7 +1,5 @@
 package com.n4marco.omotickbsserver.auth.rbac;
 
-import com.n4marco.omotickbsserver.shared.exception.AppException;
-import com.n4marco.omotickbsserver.shared.exception.ErrorCode;
 import com.n4marco.omotickbsserver.user.entity.User;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
@@ -24,45 +22,39 @@ public class SecurityCheckService {
         return null;
     }
 
-    private boolean isSuperAdmin(User user) {
-        if (user == null) return false;
-        return user.getAuthorities().stream()
-                .anyMatch(a -> Objects.equals(a.getAuthority(), "ROLE_SUPER_ADMIN"));
-    }
-
     public boolean hasBrandPermission(Long brandId, String permissionCode) {
         User user = getCurrentUser();
-        if (user == null) throw new AppException(ErrorCode.FORBIDDEN);
+        if (user == null) return false;
 
         Collection<? extends GrantedAuthority> authorities = user.getAuthorities();
 
         // Kiểm tra quyền hành động (ví dụ: brand:update)
-        boolean hasPermission = authorities.stream()
+        boolean hasPermission = (permissionCode == null) || authorities.stream()
                 .anyMatch(a -> Objects.equals(a.getAuthority(), permissionCode));
 
         // Kiểm tra phạm vi (Scope) (ví dụ: SCOPE_BRAND_10)
-        boolean hasScope = authorities.stream()
+        boolean hasScope = (brandId == null) || authorities.stream()
                 .anyMatch(a -> Objects.equals(a.getAuthority(), "SCOPE_BRAND_" + brandId));
 
-        if (!hasPermission || !hasScope) throw new AppException(ErrorCode.FORBIDDEN);
-        return true;
+        return hasPermission && hasScope;
     }
 
     public boolean hasCinemaPermission(Long cinemaId, String permissionCode) {
         User user = getCurrentUser();
-        if (user == null) throw new AppException(ErrorCode.FORBIDDEN);
+        if (user == null) return false;
+
+        if (cinemaId == null && permissionCode == null) return false;
 
         Collection<? extends GrantedAuthority> authorities = user.getAuthorities();
 
         // Kiểm tra quyền hành động (ví dụ: cinema:create)
-        boolean hasPermission = authorities.stream()
+        boolean hasPermission = (permissionCode == null) || authorities.stream()
                 .anyMatch(a -> Objects.equals(a.getAuthority(), permissionCode));
 
         // Kiểm tra phạm vi (Scope) (ví dụ: SCOPE_CINEMA_10)
-        boolean hasScope = authorities.stream()
+        boolean hasScope = (cinemaId == null) || authorities.stream()
                 .anyMatch(a -> Objects.equals(a.getAuthority(), "SCOPE_CINEMA_" + cinemaId));
 
-        if (!hasPermission || !hasScope) throw new AppException(ErrorCode.FORBIDDEN);
-        return true;
+        return hasPermission && hasScope;
     }
 }

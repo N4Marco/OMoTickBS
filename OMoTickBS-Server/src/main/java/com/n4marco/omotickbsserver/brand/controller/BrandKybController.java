@@ -4,6 +4,7 @@ import com.n4marco.omotickbsserver.brand.dto.*;
 import com.n4marco.omotickbsserver.brand.entity.BrandStatus;
 import com.n4marco.omotickbsserver.brand.service.BrandKybService;
 import com.n4marco.omotickbsserver.brand.entity.BrandDocumentType;
+import com.n4marco.omotickbsserver.shared.validation.ValidFileType;
 import com.n4marco.omotickbsserver.shared.validation.ValueOfEnum;
 import com.n4marco.omotickbsserver.shared.response.ApiResponse;
 import com.n4marco.omotickbsserver.user.entity.User;
@@ -84,7 +85,7 @@ public class BrandKybController {
     public ResponseEntity<ApiResponse<DocumentUploadResponse>> uploadDocumentsDraft(
             @PathVariable UUID brandId,
             @PathVariable @ValueOfEnum(enumClass = BrandDocumentType.class) String documentType,
-            @RequestPart(value = "new_files") List<MultipartFile> newFiles,
+            @ValidFileType @RequestPart(value = "new_files") List<MultipartFile> newFiles,
             @RequestParam(value = "note", required = false) String note,
             @AuthenticationPrincipal User currentUser
     ) {
@@ -107,7 +108,7 @@ public class BrandKybController {
     public ResponseEntity<ApiResponse<DocumentUploadResponse>> updateDocumentDraft(
             @PathVariable UUID brandId,
             @PathVariable @ValueOfEnum(enumClass = BrandDocumentType.class) String documentType,
-            @RequestPart(value = "new_files", required = false) List<MultipartFile> newFiles,
+            @ValidFileType @RequestPart(value = "new_files", required = false) List<MultipartFile> newFiles,
             @RequestParam(value = "retained_ids", required = false) List<UUID> retainedIds,
             @RequestParam(value = "deleted_ids", required = false) List<UUID> deletedIds,
             @RequestParam(value = "note", required = false) String note,

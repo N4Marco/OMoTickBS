@@ -1,5 +1,7 @@
 package com.n4marco.omotickbsserver.auth.rbac;
 
+import com.n4marco.omotickbsserver.shared.exception.AppException;
+import com.n4marco.omotickbsserver.shared.exception.ErrorCode;
 import com.n4marco.omotickbsserver.user.entity.User;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
@@ -30,7 +32,7 @@ public class SecurityCheckService {
 
     public boolean hasBrandPermission(Long brandId, String permissionCode) {
         User user = getCurrentUser();
-        if (user == null) return false;
+        if (user == null) throw new AppException(ErrorCode.FORBIDDEN);
 
         Collection<? extends GrantedAuthority> authorities = user.getAuthorities();
 
@@ -42,12 +44,13 @@ public class SecurityCheckService {
         boolean hasScope = authorities.stream()
                 .anyMatch(a -> Objects.equals(a.getAuthority(), "SCOPE_BRAND_" + brandId));
 
-        return hasPermission && hasScope;
+        if (!hasPermission || !hasScope) throw new AppException(ErrorCode.FORBIDDEN);
+        return true;
     }
 
     public boolean hasCinemaPermission(Long cinemaId, String permissionCode) {
         User user = getCurrentUser();
-        if (user == null) return false;
+        if (user == null) throw new AppException(ErrorCode.FORBIDDEN);
 
         Collection<? extends GrantedAuthority> authorities = user.getAuthorities();
 
@@ -59,6 +62,7 @@ public class SecurityCheckService {
         boolean hasScope = authorities.stream()
                 .anyMatch(a -> Objects.equals(a.getAuthority(), "SCOPE_CINEMA_" + cinemaId));
 
-        return hasPermission && hasScope;
+        if (!hasPermission || !hasScope) throw new AppException(ErrorCode.FORBIDDEN);
+        return true;
     }
 }

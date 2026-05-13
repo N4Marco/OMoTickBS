@@ -4,6 +4,7 @@ import com.n4marco.omotickbsserver.brand.dto.*;
 import com.n4marco.omotickbsserver.brand.entity.BrandStatus;
 import com.n4marco.omotickbsserver.brand.service.BrandKybService;
 import com.n4marco.omotickbsserver.brand.entity.BrandDocumentType;
+import com.n4marco.omotickbsserver.shared.validation.ValidFileSize;
 import com.n4marco.omotickbsserver.shared.validation.ValidFileType;
 import com.n4marco.omotickbsserver.shared.validation.ValueOfEnum;
 import com.n4marco.omotickbsserver.shared.response.ApiResponse;
@@ -54,7 +55,7 @@ public class BrandKybController {
     @PostMapping(value = "/draft", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ApiResponse<BrandResponse>> createInfoDraft(
             @Valid @ModelAttribute CreateBrandRequest request,
-            @RequestPart(value = "logo", required = false) MultipartFile logo,
+            @ValidFileSize @RequestPart(value = "logo", required = false) MultipartFile logo,
             @AuthenticationPrincipal User currentUser
     ) {
         BrandResponse result = brandKybService.createInfoDraft(request, currentUser, logo);
@@ -70,7 +71,7 @@ public class BrandKybController {
     public ResponseEntity<ApiResponse<BrandResponse>> updateInfoDraft(
             @PathVariable UUID brandId,
             @Valid @ModelAttribute UpdateBrandRequest request,
-            @RequestPart(required = false) MultipartFile logo,
+            @ValidFileSize @RequestPart(required = false) MultipartFile logo,
             @AuthenticationPrincipal User currentUser
     ) {
         return ResponseEntity.ok(ApiResponse.success(brandKybService.updateBrand(brandId, request, logo, currentUser)));
@@ -85,7 +86,7 @@ public class BrandKybController {
     public ResponseEntity<ApiResponse<DocumentUploadResponse>> uploadDocumentsDraft(
             @PathVariable UUID brandId,
             @PathVariable @ValueOfEnum(enumClass = BrandDocumentType.class) String documentType,
-            @ValidFileType @RequestPart(value = "new_files") List<MultipartFile> newFiles,
+            @ValidFileType @ValidFileSize @RequestPart(value = "new_files") List<MultipartFile> newFiles,
             @RequestParam(value = "note", required = false) String note,
             @AuthenticationPrincipal User currentUser
     ) {
@@ -108,7 +109,7 @@ public class BrandKybController {
     public ResponseEntity<ApiResponse<DocumentUploadResponse>> updateDocumentDraft(
             @PathVariable UUID brandId,
             @PathVariable @ValueOfEnum(enumClass = BrandDocumentType.class) String documentType,
-            @ValidFileType @RequestPart(value = "new_files", required = false) List<MultipartFile> newFiles,
+            @ValidFileType @ValidFileSize @RequestPart(value = "new_files", required = false) List<MultipartFile> newFiles,
             @RequestParam(value = "retained_ids", required = false) List<UUID> retainedIds,
             @RequestParam(value = "deleted_ids", required = false) List<UUID> deletedIds,
             @RequestParam(value = "note", required = false) String note,

@@ -22,7 +22,7 @@ public interface UserRepository extends JpaRepository<User, UUID> {
      */
     @Query("""
             SELECT DISTINCT u FROM User u
-            LEFT JOIN FETCH u.roleScopes rs
+            LEFT JOIN FETCH u.userRoleScopes rs
             LEFT JOIN FETCH rs.role r
             LEFT JOIN FETCH r.permissions
             WHERE u.email = :email

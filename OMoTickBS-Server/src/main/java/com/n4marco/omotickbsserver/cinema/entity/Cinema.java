@@ -59,6 +59,10 @@ public class Cinema {
     @Column(name = "submitted_at")
     private OffsetDateTime submittedAt;
 
+    /** Lý do admin từ chối, null nếu chưa bị reject. Được xóa khi submit lại. */
+    @Column(name = "rejection_message", columnDefinition = "TEXT")
+    private String rejectionMessage;
+
     /** true = rạp đầu tiên đăng ký cùng brand, dùng trong flow DRAFT → PENDING → ACTIVE. */
     @Column(name = "is_primary", nullable = false)
     @Builder.Default

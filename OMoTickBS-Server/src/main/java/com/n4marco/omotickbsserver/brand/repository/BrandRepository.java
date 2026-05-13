@@ -54,11 +54,6 @@ public interface BrandRepository extends JpaRepository<Brand, UUID> {
     boolean existsByOwner(User owner);
 
     /**
-     * Kiểm tra tồn tại theo id của brand và check có phải owner không.
-     */
-    boolean existsByBrandIdAndOwnerId(UUID brandId, UUID ownerId);
-
-    /**
      * Lấy danh sách Brand theo status kèm owner.
      * countQuery riêng để tránh lỗi khi Spring Data tự sinh count từ FETCH JOIN.
      */

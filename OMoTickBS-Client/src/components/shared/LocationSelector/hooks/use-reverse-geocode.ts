@@ -1,4 +1,5 @@
 import { useMutation } from '@tanstack/react-query'
+import { message } from 'antd'
 import { reverseGeocode } from '@/api/location.api'
 import { DEFAULT_LOCATION } from '@/constants/provinces.constants'
 
@@ -42,10 +43,9 @@ export function useReverseGeocode({
           const response = await mutation.mutateAsync({ lat, lng })
           const province = response.data?.province ?? 'Vị trí hiện tại'
           setLocation(province, 'Vị trí hiện tại', lat, lng)
-        } catch {
-          // Ignore error
-        } finally {
           onCompleted?.()
+        } catch (error) {
+          message.error('Lỗi kết nối. Không thể xác định vị trí hiện tại.')
         }
       },
       () => {

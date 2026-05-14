@@ -1,31 +1,33 @@
-import { useCallback, useState, useMemo } from 'react'
+import { useCallback, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
-  useInfiniteQuery,
   useQuery,
   useMutation,
   useQueryClient
 } from '@tanstack/react-query'
+import { message } from 'antd'
 import {
   createBrandDraft,
   updateBrandDraft,
-  getMyBrands,
-  getBrandById,
+  getMyBrand,
   submitBrand,
   updateBrandWithLogo,
-  uploadBrandDocument
+  uploadBrandDocument,
+  updateBrandDocument
 } from '@/api/brand.api'
 import { ROUTES } from '@/constants/routes.constants'
 import { QUERY_KEYS } from '@/constants/query-keys.constants'
 import { useAuthStore, selectIsAuthenticated } from '@/store'
+import { isNetworkError, extractErrorMessage } from '@/lib/error-handler'
+import type { ApiError } from '@/lib/axios'
+import { getErrorMessage, type ErrorCode } from '@/constants/error-codes.constants'
 import type {
   AllDocumentsFormValues,
   BrandBasicInfoValues,
   BrandLogoValues,
   BrandDocumentDto,
   DocumentUploadItem,
-  BrandDocumentType,
-  BrandStatus
+  BrandDocumentType
 } from '@/types/brand.types'
 
 /**
@@ -58,8 +60,9 @@ const mapDocToItem = (
   if (!doc) return null
   return {
     files: [],
-    previewUrls: doc.fileUrls || [],
-    existingFileUrls: doc.fileUrls || [],
+    previewUrls: doc.files?.map((f) => f.fileUrl) || [],
+    existingFiles: doc.files || [],
+    deletedFileIds: [],
     note: doc.documentNote || '',
     isSaved: true,
     hasPersistedDocument: true
@@ -94,59 +97,25 @@ export function useBrandOnboarding() {
 
   // Local state cho UI và Form
   const [currentStep, setCurrentStep] = useState(0)
-  const [selectedBrandId, setSelectedBrandId] = useState<
-    string | null | undefined
-  >(undefined)
   const [formData, setFormData] = useState<OnboardingFormData>(defaultFormData)
-  const [statusFilter, setStatusFilter] = useState<BrandStatus | undefined>(
-    undefined
-  )
+
+  /** Lỗi inline của bước hiện tại — reset khi chuyển bước hoặc thử lại. */
+  const [stepError, setStepError] = useState<string | null>(null)
 
   /**
-   * 1. Query lấy danh sách thương hiệu của tôi (Infinite Scroll)
+   * 1. Query lấy thương hiệu của tôi
    */
   const {
-    data: brandsData,
-    fetchNextPage: fetchMyBrandsNextPage,
-    hasNextPage: hasMore,
-    isFetchingNextPage: isFetchingMore,
-    isLoading: isLoadingList
-  } = useInfiniteQuery({
-    queryKey: QUERY_KEYS.brands.my({ status: statusFilter }),
-    queryFn: ({ pageParam = 0 }) => getMyBrands(pageParam, 10, statusFilter),
-    getNextPageParam: (lastPage) => {
-      if (!lastPage) return undefined
-      return lastPage.last ? undefined : lastPage.page + 1
-    },
-    initialPageParam: 0,
-    enabled: isAuthenticated
-  })
-
-  // Flatten dữ liệu từ các trang vào 1 mảng duy nhất
-  const myBrands = useMemo(() => {
-    return brandsData?.pages.flatMap((page) => page?.content ?? []) ?? []
-  }, [brandsData])
-
-  // Tính toán brandId ngay trong quá trình render
-  const brandId =
-    selectedBrandId === undefined
-      ? myBrands.length > 0
-        ? myBrands[myBrands.length - 1].brandId
-        : null
-      : selectedBrandId
-
-  /**
-   * 2. Query lấy chi tiết thương hiệu để điền vào Form
-   */
-  const { data: brandDetail, isFetching: isFetchingDetail } = useQuery({
-    queryKey: QUERY_KEYS.brands.detail(brandId || ''),
-    queryFn: async () => {
-      if (!brandId) return null
-      return await getBrandById(brandId)
-    },
-    enabled: !!brandId,
+    data: brandDetail,
+    isFetching: isLoadingBrand
+  } = useQuery({
+    queryKey: QUERY_KEYS.brands.my(),
+    queryFn: getMyBrand,
+    enabled: isAuthenticated,
     staleTime: 0
   })
+
+  const brandId = brandDetail?.brandId || null
 
   // State để đánh dấu brand nào đã được đồng bộ vào form
   const [syncedBrandId, setSyncedBrandId] = useState<string | null>(null)
@@ -176,19 +145,13 @@ export function useBrandOnboarding() {
   const createDraftMutation = useMutation({
     mutationFn: createBrandDraft,
     onSuccess: () => {
-      // Refresh danh sách khi tạo mới
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.brands.my() })
     }
   })
 
   // --- Event Handlers ---
 
-  const handleSelectBrand = useCallback((selectedBrandId: string) => {
-    setSelectedBrandId(selectedBrandId)
-  }, [])
-
   const handleCreateNew = useCallback(() => {
-    setSelectedBrandId(null)
     setSyncedBrandId(null)
     setFormData(defaultFormData)
     setCurrentStep(0)
@@ -199,51 +162,59 @@ export function useBrandOnboarding() {
       basicInfoValues: BrandBasicInfoValues,
       logoValues: BrandLogoValues
     ) => {
-      let activeBrandId = brandId
+      setStepError(null)
+      try {
+        let activeBrandId = brandId
 
-      const hasBasicInfoChanged =
-        basicInfoValues.name !== formData.basicInfo.name ||
-        basicInfoValues.description !== formData.basicInfo.description
+        const hasBasicInfoChanged =
+          basicInfoValues.name !== formData.basicInfo.name ||
+          basicInfoValues.description !== formData.basicInfo.description
 
-      const hasLogoChanged =
-        logoValues.logoFile !== formData.logo.logoFile ||
-        logoValues.logoPreviewUrl !== formData.logo.logoPreviewUrl
+        const hasLogoChanged =
+          logoValues.logoFile !== formData.logo.logoFile ||
+          logoValues.logoPreviewUrl !== formData.logo.logoPreviewUrl
 
-      if (brandId) {
-        if (hasBasicInfoChanged) {
-          await updateBrandDraft(brandId, {
+        if (brandId) {
+          if (hasBasicInfoChanged) {
+            await updateBrandDraft(brandId, {
+              name: basicInfoValues.name,
+              description: basicInfoValues.description || null
+            })
+            queryClient.invalidateQueries({ queryKey: QUERY_KEYS.brands.my() })
+          }
+        } else {
+          const brand = await createDraftMutation.mutateAsync({
             name: basicInfoValues.name,
             description: basicInfoValues.description || null
           })
-          // Invalidate để cập nhật tên trong list sidebar
+          activeBrandId = brand.brandId
+        }
+
+        if (activeBrandId && hasLogoChanged) {
+          if (logoValues.logoFile) {
+            await updateBrandWithLogo(activeBrandId, logoValues.logoFile)
+          } else if (logoValues.logoPreviewUrl === null) {
+            await updateBrandWithLogo(activeBrandId, null)
+          }
           queryClient.invalidateQueries({ queryKey: QUERY_KEYS.brands.my() })
         }
-      } else {
-        const brand = await createDraftMutation.mutateAsync({
-          name: basicInfoValues.name,
-          description: basicInfoValues.description || null
-        })
-        activeBrandId = brand.brandId
-        setSelectedBrandId(brand.brandId)
-      }
 
-      if (activeBrandId && hasLogoChanged) {
-        if (logoValues.logoFile) {
-          await updateBrandWithLogo(activeBrandId, logoValues.logoFile)
-        } else if (logoValues.logoPreviewUrl === null) {
-          await updateBrandWithLogo(activeBrandId, null)
+        setFormData((prev) => ({
+          ...prev,
+          basicInfo: basicInfoValues,
+          logo: logoValues
+        }))
+        setCurrentStep(1)
+      } catch (err: unknown) {
+        if (isNetworkError(err)) {
+          message.error(extractErrorMessage(err))
+        } else {
+          const apiErr = err as ApiError
+          const code = apiErr?.response?.data?.error?.code as ErrorCode
+          setStepError(getErrorMessage(code))
         }
-        queryClient.invalidateQueries({
-          queryKey: QUERY_KEYS.brands.detail(activeBrandId)
-        })
+        throw err
       }
-
-      setFormData((prev) => ({
-        ...prev,
-        basicInfo: basicInfoValues,
-        logo: logoValues
-      }))
-      setCurrentStep(1)
     },
     [
       brandId,
@@ -257,26 +228,50 @@ export function useBrandOnboarding() {
   const handleDocumentSave = useCallback(
     async (type: BrandDocumentType, item: DocumentUploadItem) => {
       if (!brandId) throw new Error('brandId không tồn tại.')
+      setStepError(null)
+      try {
+        // Lọc deletedIds để gửi lên server
+        const retainedIds = item.existingFiles
+          .filter((f) => !item.deletedFileIds.includes(f.id))
+          .map((f) => f.id)
+          
+        if (item.hasPersistedDocument) {
+          await updateBrandDocument(brandId, type, {
+            newFiles: item.files,
+            retainedIds: retainedIds,
+            deletedIds: item.deletedFileIds,
+            note: item.note
+          })
+        } else {
+          await uploadBrandDocument(brandId, type, {
+            newFiles: item.files,
+            note: item.note
+          })
+        }
 
-      await uploadBrandDocument(brandId, type, {
-        files: item.files,
-        existingFileUrls: item.existingFileUrls,
-        note: item.note
-      })
+        const updatedBrand = await getMyBrand()
+        if (updatedBrand) {
+          const documents = mapDocsToFormValues(updatedBrand.documents || [])
 
-      const updatedBrand = await getBrandById(brandId)
-      const documents = mapDocsToFormValues(updatedBrand.documents || [])
-
-      setFormData((prev) => ({
-        ...prev,
-        documents
-      }))
-      queryClient.setQueryData(QUERY_KEYS.brands.detail(brandId), updatedBrand)
-      queryClient.invalidateQueries({
-        queryKey: QUERY_KEYS.brands.detail(brandId)
-      })
-
-      return documents[documentTypeToFormKey[type]]
+          setFormData((prev) => ({
+            ...prev,
+            documents
+          }))
+          queryClient.setQueryData(QUERY_KEYS.brands.my(), updatedBrand)
+          
+          return documents[documentTypeToFormKey[type]]
+        }
+        return null
+      } catch (err: unknown) {
+        if (isNetworkError(err)) {
+          message.error(extractErrorMessage(err))
+        } else {
+          const apiErr = err as ApiError
+          const code = apiErr?.response?.data?.error?.code as ErrorCode
+          setStepError(getErrorMessage(code))
+        }
+        throw err
+      }
     },
     [brandId, queryClient]
   )
@@ -287,9 +282,21 @@ export function useBrandOnboarding() {
 
   const handleFinalSubmit = useCallback(async () => {
     if (!brandId) return
-    await submitBrand(brandId)
-    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.brands.all })
-    navigate(ROUTES.MANAGE.BRAND_ONBOARDING_STATUS)
+    setStepError(null)
+    try {
+      await submitBrand(brandId)
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.brands.my() })
+      navigate(ROUTES.MANAGE.BRAND_ONBOARDING_STATUS)
+    } catch (err: unknown) {
+      if (isNetworkError(err)) {
+        message.error(extractErrorMessage(err))
+      } else {
+        const apiErr = err as ApiError
+        const code = apiErr?.response?.data?.error?.code as ErrorCode
+        setStepError(getErrorMessage(code))
+      }
+      throw err
+    }
   }, [brandId, navigate, queryClient])
 
   const handleBack = useCallback(
@@ -298,25 +305,18 @@ export function useBrandOnboarding() {
   )
 
   const handleDiscardDraft = useCallback(() => {
-    setSelectedBrandId(undefined)
-    setSelectedBrandId(null)
     setFormData(defaultFormData)
+    setSyncedBrandId(null)
     setCurrentStep(0)
   }, [])
 
   return {
-    myBrands,
+    brandDetail,
     currentStep,
     brandId,
     formData,
-    isLoading: isLoadingList,
-    isFetchingDetail,
-    statusFilter,
-    setStatusFilter,
-    fetchMyBrandsNextPage,
-    hasMore,
-    isFetchingMore,
-    handleSelectBrand,
+    isLoading: isLoadingBrand,
+    stepError,
     handleCreateNew,
     handleBasicInfoNext,
     handleDocumentSave,
@@ -326,3 +326,4 @@ export function useBrandOnboarding() {
     handleDiscardDraft
   }
 }
+

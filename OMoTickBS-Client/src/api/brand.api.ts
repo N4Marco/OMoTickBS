@@ -1,14 +1,13 @@
 import { apiClient } from '@/lib/axios'
-import type { ApiResponse, PaginatedResponse } from '@/types/api.types'
+import type { ApiResponse } from '@/types/api.types'
 import type {
   BrandResponse,
-  BrandSummaryResponse,
   CheckNameResponse,
   CreateBrandDraftRequest,
   DocumentUploadResponse,
-  BrandStatus,
   UpdateBrandDraftRequest,
-  UploadBrandDocumentRequest
+  UploadBrandDocumentRequest,
+  UpdateBrandDocumentRequest
 } from '@/types/brand.types'
 import type { BrandDocumentType } from '@/types/brand.types'
 
@@ -23,7 +22,7 @@ export async function checkBrandName(
   brandId?: string | null
 ): Promise<CheckNameResponse> {
   const res = await apiClient.get<ApiResponse<CheckNameResponse>>(
-    '/brands/check-name',
+    '/brands/kyb/check-name',
     { params: { name, brandId } }
   )
   return res.data.data!
@@ -38,7 +37,7 @@ export async function createBrandDraft(
   data: CreateBrandDraftRequest
 ): Promise<BrandResponse> {
   const res = await apiClient.post<ApiResponse<BrandResponse>>(
-    '/brands/draft',
+    '/brands/kyb/draft',
     data
   )
   return res.data.data!
@@ -61,7 +60,7 @@ export async function updateBrandDraft(
   }
 
   const res = await apiClient.patch<ApiResponse<BrandResponse>>(
-    `/brands/${brandId}`,
+    `/brands/kyb/${brandId}/draft`,
     formData
   )
   return res.data.data!
@@ -86,17 +85,17 @@ export async function updateBrandWithLogo(
   }
 
   const res = await apiClient.patch<ApiResponse<BrandResponse>>(
-    `/brands/${brandId}`,
+    `/brands/kyb/${brandId}/draft`,
     formData
   )
   return res.data.data!
 }
 
 /**
- * Cập nhật tài liệu pháp lý cho đúng một loại document bằng multipart/form-data.
- * Payload đại diện cho trạng thái cuối của document type đó.
+ * Tạo mới tài liệu pháp lý cho đúng một loại document bằng multipart/form-data.
+ * Payload đại diện cho trạng thái tạo mới document type đó.
  * @param {string} brandId - ID của thương hiệu.
- * @param {BrandDocumentType} documentType - Loại tài liệu cần cập nhật.
+ * @param {BrandDocumentType} documentType - Loại tài liệu cần tạo mới.
  * @param {UploadBrandDocumentRequest} payload - Dữ liệu tài liệu gửi lên.
  * @returns {Promise<DocumentUploadResponse>} Danh sách ID tài liệu sau khi lưu.
  */
@@ -107,18 +106,50 @@ export async function uploadBrandDocument(
 ): Promise<DocumentUploadResponse> {
   const formData = new FormData()
 
-  payload.files?.forEach((file) => {
-    formData.append('files', file)
-  })
-
-  payload.existingFileUrls?.forEach((url) => {
-    formData.append('existingFileUrls', url)
+  payload.newFiles?.forEach((file) => {
+    formData.append('new_files', file)
   })
 
   formData.append('note', payload.note ?? '')
 
   const res = await apiClient.post<ApiResponse<DocumentUploadResponse>>(
-    `/brands/${brandId}/documents/${documentType}`,
+    `/brands/kyb/${brandId}/documents/${documentType}`,
+    formData
+  )
+  return res.data.data!
+}
+
+/**
+ * Cập nhật tài liệu pháp lý cho đúng một loại document bằng multipart/form-data.
+ * Payload đại diện cho trạng thái cập nhật của document type đó.
+ * @param {string} brandId - ID của thương hiệu.
+ * @param {BrandDocumentType} documentType - Loại tài liệu cần cập nhật.
+ * @param {UpdateBrandDocumentRequest} payload - Dữ liệu tài liệu gửi lên.
+ * @returns {Promise<DocumentUploadResponse>} Danh sách ID tài liệu sau khi lưu.
+ */
+export async function updateBrandDocument(
+  brandId: string,
+  documentType: BrandDocumentType,
+  payload: UpdateBrandDocumentRequest
+): Promise<DocumentUploadResponse> {
+  const formData = new FormData()
+
+  payload.newFiles?.forEach((file) => {
+    formData.append('new_files', file)
+  })
+
+  payload.retainedIds?.forEach((id) => {
+    formData.append('retained_ids', id)
+  })
+
+  payload.deletedIds?.forEach((id) => {
+    formData.append('deleted_ids', id)
+  })
+
+  formData.append('note', payload.note ?? '')
+
+  const res = await apiClient.patch<ApiResponse<DocumentUploadResponse>>(
+    `/brands/kyb/${brandId}/documents/${documentType}`,
     formData
   )
   return res.data.data!
@@ -131,37 +162,18 @@ export async function uploadBrandDocument(
  */
 export async function submitBrand(brandId: string): Promise<BrandResponse> {
   const res = await apiClient.post<ApiResponse<BrandResponse>>(
-    `/brands/${brandId}/submit`
+    `/brands/kyb/${brandId}/submit`
   )
   return res.data.data!
 }
 
 /**
- * Lấy danh sách toàn bộ hồ sơ đăng ký thương hiệu rút gọn của người dùng hiện tại.
- * @param {number} page - Trang hiện tại (0-indexed).
- * @param {number} size - Số lượng phần tử mỗi trang.
- * @param {BrandStatus} [status] - Lọc theo trạng thái.
- * @returns {Promise<PaginatedResponse<BrandSummaryResponse>>} Danh sách các hồ sơ rút gọn có phân trang.
+ * Lấy hồ sơ Brand của người dùng hiện tại.
+ * @returns {Promise<BrandResponse | null>} Thông tin chi tiết thương hiệu hoặc null nếu chưa có.
  */
-export async function getMyBrands(
-  page: number = 0,
-  size: number = 10,
-  status?: BrandStatus
-): Promise<PaginatedResponse<BrandSummaryResponse>> {
-  const res = await apiClient.get<
-    ApiResponse<PaginatedResponse<BrandSummaryResponse>>
-  >('/brands/my-requests', { params: { page, size, status } })
-  return res.data.data!
-}
-
-/**
- * Lấy thông tin chi tiết của một hồ sơ thương hiệu theo ID.
- * @param {string} brandId - ID của thương hiệu cần lấy.
- * @returns {Promise<BrandResponse>} Thông tin chi tiết thương hiệu.
- */
-export async function getBrandById(brandId: string): Promise<BrandResponse> {
-  const res = await apiClient.get<ApiResponse<BrandResponse>>(
-    `/brands/${brandId}`
+export async function getMyBrand(): Promise<BrandResponse | null> {
+  const res = await apiClient.get<ApiResponse<BrandResponse | null>>(
+    '/brands/kyb/my-brand'
   )
-  return res.data.data!
+  return res.data.data ?? null
 }

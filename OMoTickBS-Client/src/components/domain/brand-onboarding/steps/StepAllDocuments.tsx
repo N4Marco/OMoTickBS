@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Alert, Button, Divider } from 'antd'
 import DocumentUploader from './DocumentUploader'
+import { getErrorMessage, type ErrorCode } from '@/constants/error-codes.constants'
 import type { ApiError } from '@/lib/axios'
 import type {
   AllDocumentsFormValues,
@@ -47,13 +48,11 @@ export default function StepAllDocuments({
     setServerError(null)
     try {
       return await onSaveDocument(type, item)
-    } catch (err) {
+    } catch (err: unknown) {
       const apiErr = err as ApiError
-      setServerError(
-        apiErr.userMessage ??
-          'Có lỗi xảy ra khi lưu tài liệu. Vui lòng thử lại.'
-      )
-      throw err // Rethrow to let DocumentUploader know it failed
+      const code = apiErr?.response?.data?.error?.code as ErrorCode
+      setServerError(getErrorMessage(code))
+      throw err // Rethrow để DocumentUploader biết thao tác thất bại
     }
   }
 

@@ -30,6 +30,10 @@ export default function DocumentUploader({
   const [isSaving, setIsSaving] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
 
+  const activeExistingFiles = value?.existingFiles.filter((f) => !value.deletedFileIds.includes(f.id)) || []
+  const newFiles = value?.files || []
+  const currentTotal = activeExistingFiles.length + newFiles.length
+
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || [])
     if (!files.length) return
@@ -51,9 +55,8 @@ export default function DocumentUploader({
     setFileError(null)
 
     const nextFiles = maxFiles === 1 ? files.slice(-1) : files
-    const currentPreviewCount = value?.previewUrls.length ?? 0
 
-    if (maxFiles > 1 && currentPreviewCount + nextFiles.length > maxFiles) {
+    if (maxFiles > 1 && currentTotal + nextFiles.length > maxFiles) {
       setFileError(
         `Chỉ được lưu tối đa ${maxFiles} file cho loại tài liệu này.`
       )
@@ -61,18 +64,25 @@ export default function DocumentUploader({
     }
 
     const shouldReplace = maxFiles === 1
-    const newFiles = shouldReplace
+    const newAddedFiles = shouldReplace
       ? nextFiles
-      : [...(value?.files || []), ...nextFiles]
+      : [...newFiles, ...nextFiles]
     const newObjectUrls = nextFiles.map((f) => URL.createObjectURL(f))
     const newPreviewUrls = shouldReplace
       ? newObjectUrls
       : [...(value?.previewUrls || []), ...newObjectUrls]
 
+    let nextDeletedIds = value?.deletedFileIds || []
+    if (shouldReplace && value?.existingFiles) {
+      // If replacing and it's a single file upload, delete all existing files
+      nextDeletedIds = value.existingFiles.map((f) => f.id)
+    }
+
     onChange({
-      files: newFiles,
+      files: newAddedFiles,
       previewUrls: newPreviewUrls,
-      existingFileUrls: shouldReplace ? [] : (value?.existingFileUrls ?? []),
+      existingFiles: value?.existingFiles || [],
+      deletedFileIds: nextDeletedIds,
       note: value?.note ?? '',
       isSaved: false,
       hasPersistedDocument: value?.hasPersistedDocument ?? false
@@ -81,35 +91,41 @@ export default function DocumentUploader({
     if (inputRef.current) inputRef.current.value = ''
   }
 
-  const handleRemove = (indexToRemove: number) => {
+  const handleRemoveNewFile = (index: number) => {
     if (!value) return
-
-    const existingCount = value.existingFileUrls.length
-    const isExistingFile = indexToRemove < existingCount
-    const fileIndexToRemove = indexToRemove - existingCount
-    const removedPreviewUrl = value.previewUrls[indexToRemove]
-
-    const newExistingFileUrls = isExistingFile
-      ? value.existingFileUrls.filter((_, i) => i !== indexToRemove)
-      : value.existingFileUrls
-    const newFiles = isExistingFile
-      ? value.files
-      : value.files.filter((_, i) => i !== fileIndexToRemove)
-    const newPreviewUrls = value.previewUrls.filter(
-      (_, i) => i !== indexToRemove
-    )
-
-    if (!isExistingFile && removedPreviewUrl?.startsWith('blob:')) {
+    const removedPreviewUrl = value.previewUrls[index]
+    if (removedPreviewUrl?.startsWith('blob:')) {
       URL.revokeObjectURL(removedPreviewUrl)
     }
 
-    if (newPreviewUrls.length === 0) {
+    const updatedFiles = value.files.filter((_, i) => i !== index)
+    const updatedPreviewUrls = value.previewUrls.filter((_, i) => i !== index)
+
+    checkAndEmitChange(updatedFiles, updatedPreviewUrls, value.deletedFileIds)
+  }
+
+  const handleRemoveExistingFile = (fileId: string) => {
+    if (!value) return
+    const updatedDeletedIds = [...value.deletedFileIds, fileId]
+    checkAndEmitChange(value.files, value.previewUrls, updatedDeletedIds)
+  }
+
+  const checkAndEmitChange = (
+    updatedFiles: File[],
+    updatedPreviewUrls: string[],
+    updatedDeletedIds: string[]
+  ) => {
+    if (!value) return
+    
+    const remainingExistingCount = value.existingFiles.length - updatedDeletedIds.length
+    if (updatedFiles.length === 0 && remainingExistingCount === 0) {
       onChange(
         value.hasPersistedDocument
           ? {
               files: [],
               previewUrls: [],
-              existingFileUrls: [],
+              existingFiles: value.existingFiles,
+              deletedFileIds: value.existingFiles.map((f) => f.id),
               note: '',
               isSaved: false,
               hasPersistedDocument: true
@@ -119,9 +135,9 @@ export default function DocumentUploader({
     } else {
       onChange({
         ...value,
-        files: newFiles,
-        existingFileUrls: newExistingFileUrls,
-        previewUrls: newPreviewUrls,
+        files: updatedFiles,
+        previewUrls: updatedPreviewUrls,
+        deletedFileIds: updatedDeletedIds,
         isSaved: false
       })
     }
@@ -154,7 +170,7 @@ export default function DocumentUploader({
           <p className='text-xs text-gray-400'>{hint}</p>
         </div>
         {value &&
-          (value.previewUrls.length > 0 || value.hasPersistedDocument) && (
+          (currentTotal > 0 || value.hasPersistedDocument) && (
             <Button
               type={value.isSaved ? 'default' : 'primary'}
               onClick={handleSaveClick}
@@ -164,14 +180,14 @@ export default function DocumentUploader({
             >
               {value.isSaved
                 ? 'Đã lưu'
-                : value.previewUrls.length === 0
+                : currentTotal === 0
                   ? 'Lưu xóa'
                   : 'Lưu'}
             </Button>
           )}
       </div>
 
-      {!value || value.previewUrls.length === 0 ? (
+      {!value || currentTotal === 0 ? (
         <div
           className='flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-gray-300 bg-gray-50 py-8 transition-colors hover:border-blue-400 hover:bg-blue-50'
           onClick={() => inputRef.current?.click()}
@@ -185,14 +201,38 @@ export default function DocumentUploader({
       ) : (
         <div className='rounded-xl border border-gray-200 bg-white p-4 space-y-4'>
           <div className='grid grid-cols-2 gap-3 sm:grid-cols-4'>
+            {activeExistingFiles.map((f) => (
+              <div
+                key={f.id}
+                className='relative group rounded-lg border border-gray-200 p-1'
+              >
+                {f.fileType === 'PDF' ? (
+                  <div className='flex h-24 w-full items-center justify-center rounded bg-red-50'>
+                    <FileIcon className='h-8 w-8 text-red-400' />
+                  </div>
+                ) : (
+                  <img
+                    src={f.fileUrl}
+                    alt='preview existing'
+                    className='h-24 w-full rounded object-cover'
+                  />
+                )}
+                <button
+                  type='button'
+                  onClick={() => handleRemoveExistingFile(f.id)}
+                  className='absolute -right-2 -top-2 rounded-full bg-white p-1 text-gray-400 shadow hover:text-red-500'
+                >
+                  <Trash2Icon className='h-4 w-4' />
+                </button>
+              </div>
+            ))}
             {value.previewUrls.map((url, index) => {
-              const fileIndex = index - value.existingFileUrls.length
               const isPdf =
                 url.toLowerCase().endsWith('.pdf') ||
-                value.files[fileIndex]?.type === 'application/pdf'
+                value.files[index]?.type === 'application/pdf'
               return (
                 <div
-                  key={index}
+                  key={`new-${index}`}
                   className='relative group rounded-lg border border-gray-200 p-1'
                 >
                   {isPdf ? (
@@ -202,13 +242,13 @@ export default function DocumentUploader({
                   ) : (
                     <img
                       src={url}
-                      alt={`preview ${index}`}
+                      alt={`preview new ${index}`}
                       className='h-24 w-full rounded object-cover'
                     />
                   )}
                   <button
                     type='button'
-                    onClick={() => handleRemove(index)}
+                    onClick={() => handleRemoveNewFile(index)}
                     className='absolute -right-2 -top-2 rounded-full bg-white p-1 text-gray-400 shadow hover:text-red-500'
                   >
                     <Trash2Icon className='h-4 w-4' />
@@ -216,12 +256,14 @@ export default function DocumentUploader({
                 </div>
               )
             })}
-            <div
-              className='flex h-24 w-full cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-gray-300 bg-gray-50 transition-colors hover:border-blue-400 hover:bg-blue-50'
-              onClick={() => inputRef.current?.click()}
-            >
-              <span className='text-xl text-gray-400'>+</span>
-            </div>
+            {currentTotal < maxFiles && (
+              <div
+                className='flex h-24 w-full cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-gray-300 bg-gray-50 transition-colors hover:border-blue-400 hover:bg-blue-50'
+                onClick={() => inputRef.current?.click()}
+              >
+                <span className='text-xl text-gray-400'>+</span>
+              </div>
+            )}
           </div>
 
           <div className='mt-4'>

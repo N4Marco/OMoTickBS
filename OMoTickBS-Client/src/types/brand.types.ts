@@ -17,6 +17,17 @@ export type BrandDocumentType =
 export type VerificationStatus = 'DRAFT' | 'PENDING' | 'APPROVED'
 
 /**
+ * Loại phương tiện xác thực.
+ */
+export type MediaType = 'IMAGE' | 'PDF'
+
+export interface VerificationMediaDto {
+  id: string
+  fileUrl: string
+  fileType: MediaType
+}
+
+/**
  * Bản ghi rút gọn của một hồ sơ thương hiệu.
  */
 export interface BrandSummaryResponse {
@@ -24,8 +35,23 @@ export interface BrandSummaryResponse {
   name: string
   status: BrandStatus
   createdAt: string
-  hasLogo: boolean
+  submittedAt: string | null
   documentCount: number
+}
+
+/**
+ * Dữ liệu một tài liệu pháp lý đã lưu.
+ */
+export interface BrandDocumentDto {
+  id: string
+  documentType: BrandDocumentType
+  documentNumber: string | null
+  legalRepresentativeName: string | null
+  issueDate: string | null
+  expiryDate: string | null
+  documentNote: string | null
+  verificationStatus: VerificationStatus
+  files: VerificationMediaDto[]
 }
 
 /**
@@ -56,17 +82,6 @@ export interface DocumentUploadResponse {
 }
 
 /**
- * Dữ liệu một tài liệu pháp lý đã lưu.
- */
-export interface BrandDocumentDto {
-  id: string
-  documentType: BrandDocumentType
-  documentNote: string | null
-  verificationStatus: VerificationStatus
-  fileUrls: string[]
-}
-
-/**
  * Payload tạo mới bản nháp thương hiệu.
  */
 export interface CreateBrandDraftRequest {
@@ -84,11 +99,20 @@ export interface UpdateBrandDraftRequest {
 }
 
 /**
- * Payload upload/cập nhật một nhóm tài liệu theo loại.
+ * Payload tạo mới một nhóm tài liệu theo loại.
  */
 export interface UploadBrandDocumentRequest {
-  files?: File[]
-  existingFileUrls?: string[]
+  newFiles?: File[]
+  note?: string
+}
+
+/**
+ * Payload cập nhật một nhóm tài liệu theo loại.
+ */
+export interface UpdateBrandDocumentRequest {
+  newFiles?: File[]
+  retainedIds?: string[]
+  deletedIds?: string[]
   note?: string
 }
 
@@ -114,7 +138,8 @@ export interface BrandLogoValues {
 export interface DocumentUploadItem {
   files: File[]
   previewUrls: string[]
-  existingFileUrls: string[]
+  existingFiles: VerificationMediaDto[]
+  deletedFileIds: string[]
   note: string
   isSaved?: boolean
   hasPersistedDocument?: boolean

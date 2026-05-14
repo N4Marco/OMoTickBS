@@ -34,7 +34,9 @@ export const QUERY_KEYS = {
     rooms: (cinemaId: string) =>
       [...QUERY_KEYS.cinemas.all, cinemaId, 'rooms'] as const,
     kyb: (cinemaId: string) =>
-      [...QUERY_KEYS.cinemas.all, cinemaId, 'kyb'] as const
+      [...QUERY_KEYS.cinemas.all, cinemaId, 'kyb'] as const,
+    byBrand: (brandId: string) =>
+      [...QUERY_KEYS.cinemas.all, 'by-brand', brandId] as const
   },
 
   brands: {

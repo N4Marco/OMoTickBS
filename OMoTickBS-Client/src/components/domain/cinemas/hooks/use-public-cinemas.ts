@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useLocationStore } from '@/store'
 import { getPublicCinemas } from '@/api/cinema.api'
 import { QUERY_KEYS } from '@/constants/query-keys.constants'
+import { extractErrorMessage } from '@/lib/error-handler'
 import type { PublicCinemaResponse } from '@/types/cinema.types'
 
 const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN
@@ -25,9 +26,9 @@ function calculateDistance(
   const a =
     Math.sin(dLat / 2) * Math.sin(dLat / 2) +
     Math.cos(lat1 * (Math.PI / 180)) *
-      Math.cos(lat2 * (Math.PI / 180)) *
-      Math.sin(dLon / 2) *
-      Math.sin(dLon / 2)
+    Math.cos(lat2 * (Math.PI / 180)) *
+    Math.sin(dLon / 2) *
+    Math.sin(dLon / 2)
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
   return R * c
 }
@@ -164,7 +165,7 @@ export function usePublicCinemas() {
     lng,
     cinemas,
     isLoading,
-    error: error ? (error as Error).message : null,
+    error: error ? extractErrorMessage(error) : null,
     selectedCinemaId,
     routeCoordinates,
     isRouting,

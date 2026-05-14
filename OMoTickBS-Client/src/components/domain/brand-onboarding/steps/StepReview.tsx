@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Alert, Button, Checkbox, Modal } from 'antd'
 import { FileIcon } from 'lucide-react'
 import type { DocumentUploadItem } from '@/types/brand.types'
+import { getErrorMessage, type ErrorCode } from '@/constants/error-codes.constants'
 import type { ApiError } from '@/lib/axios'
 import type { OnboardingFormData } from '@/components/domain/brand-onboarding/hooks/use-brand-onboarding'
 
@@ -24,9 +25,8 @@ export default function StepReview({ formData, onBack, onSubmit }: Props) {
       await onSubmit()
     } catch (err: unknown) {
       const apiErr = err as ApiError
-      setServerError(
-        apiErr?.userMessage || apiErr?.message || 'Có lỗi xảy ra khi nộp hồ sơ.'
-      )
+      const code = apiErr?.response?.data?.error?.code as ErrorCode
+      setServerError(getErrorMessage(code))
     } finally {
       setIsSubmitting(false)
     }
@@ -36,16 +36,38 @@ export default function StepReview({ formData, onBack, onSubmit }: Props) {
     label: string,
     item: DocumentUploadItem | null
   ) => {
-    if (!item || !item.previewUrls || item.previewUrls.length === 0) return null
+    if (!item) return null
+    const activeExistingFiles = item.existingFiles.filter((f) => !item.deletedFileIds.includes(f.id))
+    const hasFiles = activeExistingFiles.length > 0 || item.previewUrls.length > 0
+
+    if (!hasFiles) return null
+
     return (
       <div className='mb-4 rounded-xl border border-gray-200 bg-gray-50 p-4'>
         <p className='mb-2 text-sm font-semibold text-gray-800'>{label}</p>
         <div className='grid grid-cols-2 gap-3 sm:grid-cols-4'>
+          {activeExistingFiles.map((f) => (
+            <div
+              key={f.id}
+              className='relative rounded-lg border border-gray-200 bg-white p-1'
+            >
+              {f.fileType === 'PDF' ? (
+                <div className='flex h-24 w-full items-center justify-center rounded bg-red-50'>
+                  <FileIcon className='h-8 w-8 text-red-400' />
+                </div>
+              ) : (
+                <img
+                  src={f.fileUrl}
+                  alt='existing file'
+                  className='h-24 w-full rounded object-cover'
+                />
+              )}
+            </div>
+          ))}
           {item.previewUrls.map((url, index) => {
-            const fileIndex = index - item.existingFileUrls.length
             const isPdf =
               url.toLowerCase().endsWith('.pdf') ||
-              item.files[fileIndex]?.type === 'application/pdf'
+              item.files[index]?.type === 'application/pdf'
             return (
               <div
                 key={index}

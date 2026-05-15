@@ -11,6 +11,7 @@ import BrandOnboardingPage from '@/pages/manage/brand-onboarding/BrandOnboarding
 import HomePage from '@/pages/home/HomePage'
 import ArtistDetailPage from '@/pages/artist/ArtistDetailPage'
 import PublicCinemasPage from '@/pages/cinemas/PublicCinemasPage'
+import { GuestRoute } from './GuestRoute'
 
 // ─── Placeholder pages (replace when implemented) ─────────────────────────
 const Placeholder = ({ name }: { name: string }) => (
@@ -23,14 +24,18 @@ const Placeholder = ({ name }: { name: string }) => (
 export const router = createBrowserRouter([
   // ─── Auth pages (no layout header) ───────────────────────────────────────
   {
-    path: ROUTES.AUTH.LOGIN,
-    element: <LoginPage />
+    element: <GuestRoute />,
+    children: [
+      {
+        path: ROUTES.AUTH.LOGIN,
+        element: <LoginPage />
+      },
+      {
+        path: ROUTES.AUTH.REGISTER,
+        element: <RegisterPage />
+      }
+    ]
   },
-  {
-    path: ROUTES.AUTH.REGISTER,
-    element: <RegisterPage />
-  },
-
   // ─── Main layout (header + content) ──────────────────────────────────────
   {
     element: <MainLayout />,

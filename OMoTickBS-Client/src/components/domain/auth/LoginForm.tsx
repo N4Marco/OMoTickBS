@@ -1,24 +1,13 @@
-import { useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { Alert, Button, Form, Input } from 'antd'
-import { login } from '@/api/auth.api'
 import { ROUTES } from '@/constants/routes.constants'
-import type { ApiError } from '@/lib/axios'
 import { loginSchema, type LoginFormValues } from '@/schemas/auth.schema'
-import { useAuthStore, selectIsAuthenticated } from '@/store'
-import type { UserRole } from '@/types/auth.types'
+import { useAuth } from './hooks/useAuth'
 
 export function LoginForm() {
-  const isAuthenticated = useAuthStore(selectIsAuthenticated)
-  const setAuth = useAuthStore((s) => s.setAuth)
-  const navigate = useNavigate()
-  const location = useLocation()
-  const from =
-    (location.state as { from?: Location })?.from?.pathname ?? ROUTES.HOME
-
-  const [serverError, setServerError] = useState<string | null>(null)
+  const { serverError, handleLogin } = useAuth()
 
   const {
     control,
@@ -32,23 +21,6 @@ export function LoginForm() {
     }
   })
 
-  if (isAuthenticated) {
-    return <Navigate to={from} replace />
-  }
-
-  const onSubmit = async (values: LoginFormValues) => {
-    setServerError(null)
-
-    try {
-      const { accessToken, user } = await login(values)
-      setAuth({ accessToken }, user)
-      navigate(resolveRedirect(user.role, from), { replace: true })
-    } catch (err) {
-      const apiErr = err as ApiError
-      setServerError(apiErr.userMessage ?? 'Đăng nhập thất bại.')
-    }
-  }
-
   return (
     <div className='flex min-h-screen items-center justify-center bg-gray-50 px-4'>
       <div className='w-full max-w-md rounded-2xl bg-white p-8 shadow-lg'>
@@ -57,11 +29,10 @@ export function LoginForm() {
         </h1>
 
         {serverError && (
-          <Alert className='mb-4' type='error' message={serverError} showIcon />
+          <Alert className='mb-4' type='error' title={serverError} showIcon />
         )}
-
         <form
-          onSubmit={handleSubmit(onSubmit)}
+          onSubmit={handleSubmit((data) => handleLogin(data))}
           noValidate
           className='space-y-4'
         >
@@ -127,25 +98,4 @@ export function LoginForm() {
       </div>
     </div>
   )
-}
-
-const DASHBOARD_ROLES: UserRole[] = [
-  'TICKET_STAFF',
-  'CINEMA_MANAGER',
-  'BRAND_ADMIN',
-  'SUPER_ADMIN'
-]
-
-function resolveRedirect(role: UserRole, from: string): string {
-  const isDefaultFrom = from === ROUTES.HOME || from === ROUTES.AUTH.LOGIN
-
-  if (isDefaultFrom && role === 'TICKET_STAFF') {
-    return ROUTES.MANAGE.POS
-  }
-
-  if (isDefaultFrom && DASHBOARD_ROLES.includes(role)) {
-    return ROUTES.MANAGE.ROOT
-  }
-
-  return from
 }

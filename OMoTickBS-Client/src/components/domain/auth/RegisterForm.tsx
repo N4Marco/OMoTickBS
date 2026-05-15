@@ -1,24 +1,19 @@
-import { useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { Alert, Button, Form, Input } from 'antd'
-import { login, register as registerUser } from '@/api/auth.api'
 import { ROUTES } from '@/constants/routes.constants'
-import type { ApiError } from '@/lib/axios'
 import { registerSchema, type RegisterFormValues } from '@/schemas/auth.schema'
-import { selectIsAuthenticated, useAuthStore } from '@/store'
+
+import { useAuth } from './hooks/useAuth'
 
 export function RegisterForm() {
-  const navigate = useNavigate()
-  const isAuthenticated = useAuthStore(selectIsAuthenticated)
-  const setAuth = useAuthStore((s) => s.setAuth)
-  const [serverError, setServerError] = useState<string | null>(null)
+  const { isLoading, serverError, handleRegister } = useAuth()
 
   const {
     control,
     handleSubmit,
-    formState: { errors, isSubmitting }
+    formState: { errors }
   } = useForm<RegisterFormValues>({
     resolver: zodResolver(registerSchema),
     defaultValues: {
@@ -30,30 +25,6 @@ export function RegisterForm() {
     }
   })
 
-  if (isAuthenticated) {
-    return <Navigate to={ROUTES.HOME} replace />
-  }
-
-  const onSubmit = async (values: RegisterFormValues) => {
-    try {
-      await registerUser({
-        fullName: values.fullName,
-        email: values.email,
-        password: values.password,
-        phoneNumber: values.phoneNumber || undefined
-      })
-      const { accessToken, user } = await login({
-        email: values.email,
-        password: values.password
-      })
-      setAuth({ accessToken }, user)
-      navigate(ROUTES.HOME, { replace: true })
-    } catch (err) {
-      const apiErr = err as ApiError
-      setServerError(apiErr.userMessage ?? 'Đăng ký thất bại.')
-    }
-  }
-
   return (
     <div className='flex min-h-screen items-center justify-center px-4'>
       <div className='w-full max-w-md rounded-2xl p-8 shadow-lg'>
@@ -62,11 +33,10 @@ export function RegisterForm() {
         </h1>
 
         {serverError && (
-          <Alert className='mb-4' type='error' message={serverError} showIcon />
+          <Alert className='mb-4' type='error' title={serverError} showIcon />
         )}
-
         <form
-          onSubmit={handleSubmit(onSubmit)}
+          onSubmit={handleSubmit((data) => handleRegister(data))}
           noValidate
           className='space-y-4'
         >
@@ -172,7 +142,7 @@ export function RegisterForm() {
             htmlType='submit'
             size='large'
             block
-            loading={isSubmitting}
+            loading={isLoading}
           >
             Đăng ký
           </Button>

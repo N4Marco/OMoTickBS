@@ -1,11 +1,6 @@
 import { useCallback, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import {
-  useQuery,
-  useMutation,
-  useQueryClient
-} from '@tanstack/react-query'
-import { message } from 'antd'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   createBrandDraft,
   updateBrandDraft,
@@ -18,9 +13,11 @@ import {
 import { ROUTES } from '@/constants/routes.constants'
 import { QUERY_KEYS } from '@/constants/query-keys.constants'
 import { useAuthStore, selectIsAuthenticated } from '@/store'
-import { isNetworkError, extractErrorMessage } from '@/lib/error-handler'
 import type { ApiError } from '@/lib/axios'
-import { getErrorMessage, type ErrorCode } from '@/constants/error-codes.constants'
+import {
+  getErrorMessage,
+  type ErrorCode
+} from '@/constants/error-codes.constants'
 import type {
   AllDocumentsFormValues,
   BrandBasicInfoValues,
@@ -105,10 +102,7 @@ export function useBrandOnboarding() {
   /**
    * 1. Query lấy thương hiệu của tôi
    */
-  const {
-    data: brandDetail,
-    isFetching: isLoadingBrand
-  } = useQuery({
+  const { data: brandDetail, isFetching: isLoadingBrand } = useQuery({
     queryKey: QUERY_KEYS.brands.my(),
     queryFn: getMyBrand,
     enabled: isAuthenticated,
@@ -206,13 +200,9 @@ export function useBrandOnboarding() {
         }))
         setCurrentStep(1)
       } catch (err: unknown) {
-        if (isNetworkError(err)) {
-          message.error(extractErrorMessage(err))
-        } else {
-          const apiErr = err as ApiError
-          const code = apiErr?.response?.data?.error?.code as ErrorCode
-          setStepError(getErrorMessage(code))
-        }
+        const apiErr = err as ApiError
+        const code = apiErr?.response?.data?.error?.code as ErrorCode
+        setStepError(getErrorMessage(code))
         throw err
       }
     },
@@ -234,7 +224,7 @@ export function useBrandOnboarding() {
         const retainedIds = item.existingFiles
           .filter((f) => !item.deletedFileIds.includes(f.id))
           .map((f) => f.id)
-          
+
         if (item.hasPersistedDocument) {
           await updateBrandDocument(brandId, type, {
             newFiles: item.files,
@@ -258,18 +248,14 @@ export function useBrandOnboarding() {
             documents
           }))
           queryClient.setQueryData(QUERY_KEYS.brands.my(), updatedBrand)
-          
+
           return documents[documentTypeToFormKey[type]]
         }
         return null
       } catch (err: unknown) {
-        if (isNetworkError(err)) {
-          message.error(extractErrorMessage(err))
-        } else {
-          const apiErr = err as ApiError
-          const code = apiErr?.response?.data?.error?.code as ErrorCode
-          setStepError(getErrorMessage(code))
-        }
+        const apiErr = err as ApiError
+        const code = apiErr?.response?.data?.error?.code as ErrorCode
+        setStepError(getErrorMessage(code))
         throw err
       }
     },
@@ -288,13 +274,9 @@ export function useBrandOnboarding() {
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.brands.my() })
       navigate(ROUTES.MANAGE.BRAND_ONBOARDING_STATUS)
     } catch (err: unknown) {
-      if (isNetworkError(err)) {
-        message.error(extractErrorMessage(err))
-      } else {
-        const apiErr = err as ApiError
-        const code = apiErr?.response?.data?.error?.code as ErrorCode
-        setStepError(getErrorMessage(code))
-      }
+      const apiErr = err as ApiError
+      const code = apiErr?.response?.data?.error?.code as ErrorCode
+      setStepError(getErrorMessage(code))
       throw err
     }
   }, [brandId, navigate, queryClient])
@@ -326,4 +308,3 @@ export function useBrandOnboarding() {
     handleDiscardDraft
   }
 }
-

@@ -1,13 +1,9 @@
 import { Button, Steps, Spin } from 'antd'
-import {
-  CheckCircle2Icon,
-  AlertCircleIcon,
-  ClockIcon
-} from 'lucide-react'
-import StepBasicInfo from './steps/StepBasicInfo'
-import StepAllDocuments from './steps/StepAllDocuments'
-import StepReview from './steps/StepReview'
-import CinemaKybContainer from '@/components/domain/cinema-kyb/CinemaKybContainer'
+import { CheckCircle2Icon, AlertCircleIcon, ClockIcon } from 'lucide-react'
+import StepBasicInfo from './StepBasicInfo'
+import StepAllDocuments from './StepAllDocuments'
+import StepReview from './StepReview'
+import CinemaKybContainer from '@/components/domain/cinema/kyb/CinemaKybContainer'
 import { useBrandOnboarding } from './hooks/use-brand-onboarding'
 import { useAuthStore, selectIsAuthenticated } from '@/store'
 import { Link } from 'react-router-dom'
@@ -107,8 +103,8 @@ export default function BrandOnboardingContainer() {
             )}
           </div>
           <p className='text-base text-gray-500'>
-            Cung cấp các thông tin pháp lý cần thiết để vận hành chuỗi rạp
-            chiếu phim trên hệ thống OMoTick.
+            Cung cấp các thông tin pháp lý cần thiết để vận hành chuỗi rạp chiếu
+            phim trên hệ thống OMoTick.
           </p>
         </header>
 
@@ -149,10 +145,7 @@ export default function BrandOnboardingContainer() {
 
           {/* Bước 2: Đăng ký rạp chiếu phim chính */}
           {currentStep === 2 && brandId && (
-            <CinemaKybContainer
-              brandId={brandId}
-              brandStatus={brandDetail?.status}
-            />
+            <CinemaKybContainer brandId={brandId} />
           )}
 
           {currentStep === 3 && (

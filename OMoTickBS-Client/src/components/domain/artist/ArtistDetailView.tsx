@@ -16,7 +16,7 @@ export function ArtistDetailView() {
         </button>
 
         <div className='flex flex-col md:flex-row gap-8 items-start'>
-          <div className='w-48 h-48 md:w-64 md:h-64 bg-pink-100 rounded-full flex-shrink-0 border-4 border-white shadow-lg flex items-center justify-center text-pink-400 font-bold text-2xl'>
+          <div className='w-48 h-48 md:w-64 md:h-64 bg-pink-100 rounded-full shrink-0 border-4 border-white shadow-lg flex items-center justify-center text-pink-400 font-bold text-2xl'>
             Avatar
           </div>
 

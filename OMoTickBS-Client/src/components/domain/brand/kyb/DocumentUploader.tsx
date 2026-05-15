@@ -30,7 +30,9 @@ export default function DocumentUploader({
   const [isSaving, setIsSaving] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
 
-  const activeExistingFiles = value?.existingFiles.filter((f) => !value.deletedFileIds.includes(f.id)) || []
+  const activeExistingFiles =
+    value?.existingFiles.filter((f) => !value.deletedFileIds.includes(f.id)) ||
+    []
   const newFiles = value?.files || []
   const currentTotal = activeExistingFiles.length + newFiles.length
 
@@ -116,8 +118,9 @@ export default function DocumentUploader({
     updatedDeletedIds: string[]
   ) => {
     if (!value) return
-    
-    const remainingExistingCount = value.existingFiles.length - updatedDeletedIds.length
+
+    const remainingExistingCount =
+      value.existingFiles.length - updatedDeletedIds.length
     if (updatedFiles.length === 0 && remainingExistingCount === 0) {
       onChange(
         value.hasPersistedDocument
@@ -169,22 +172,17 @@ export default function DocumentUploader({
           <p className='mb-1 text-sm font-medium text-gray-700'>{label}</p>
           <p className='text-xs text-gray-400'>{hint}</p>
         </div>
-        {value &&
-          (currentTotal > 0 || value.hasPersistedDocument) && (
-            <Button
-              type={value.isSaved ? 'default' : 'primary'}
-              onClick={handleSaveClick}
-              loading={isSaving}
-              disabled={value.isSaved || isSaving}
-              icon={<UploadCloudIcon className='h-4 w-4' />}
-            >
-              {value.isSaved
-                ? 'Đã lưu'
-                : currentTotal === 0
-                  ? 'Lưu xóa'
-                  : 'Lưu'}
-            </Button>
-          )}
+        {value && (currentTotal > 0 || value.hasPersistedDocument) && (
+          <Button
+            type={value.isSaved ? 'default' : 'primary'}
+            onClick={handleSaveClick}
+            loading={isSaving}
+            disabled={value.isSaved || isSaving}
+            icon={<UploadCloudIcon className='h-4 w-4' />}
+          >
+            {value.isSaved ? 'Đã lưu' : currentTotal === 0 ? 'Lưu xóa' : 'Lưu'}
+          </Button>
+        )}
       </div>
 
       {!value || currentTotal === 0 ? (

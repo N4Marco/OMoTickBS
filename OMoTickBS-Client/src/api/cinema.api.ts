@@ -15,49 +15,63 @@ import type { DocumentUploadResponse } from '@/types/brand.types'
 
 /**
  * Lấy danh sách rạp public theo tọa độ để backend xác định tỉnh thành.
+ * @param params - Tham số bao gồm lat và lng.
+ * @returns Danh sách rạp public cùng tỉnh với tọa độ đã cho.
  */
 export async function getPublicCinemas({
   lat,
   lng
-}: GetPublicCinemasParams): Promise<ApiResponse<PublicCinemaResponse[]>> {
-  return apiClient
-    .get<ApiResponse<PublicCinemaResponse[]>>('/cinemas', {
-      params: { lat, lng }
-    })
-    .then((response) => response.data)
+}: GetPublicCinemasParams): Promise<PublicCinemaResponse[]> {
+  const res = await apiClient.get<ApiResponse<PublicCinemaResponse[]>>(
+    '/cinemas',
+    { params: { lat, lng } }
+  )
+  return res.data.data!
 }
 
 // ─── KYB Endpoints ───────────────────────────────────────────────────────────
 
 /**
  * Tạo mới hồ sơ rạp (Cinema Draft) cho một brand.
- * POST /api/v1/cinemas/kyb/{brandId}/draft
+ * @param brandId - ID của thương hiệu sở hữu rạp này.
+ * @param request - Dữ liệu cần thiết để tạo rạp mới.
+ * @returns Thông tin của rạp vừa được tạo.
  */
 export async function createCinemaDraft(
   brandId: string,
   request: CreateCinemaRequest
 ): Promise<CreateCinemaResponse> {
-  return apiClient
-    .post<ApiResponse<CreateCinemaResponse>>(`/cinemas/kyb/${brandId}/draft`, request)
-    .then((res) => res.data.data)
+  const res = await apiClient.post<ApiResponse<CreateCinemaResponse>>(
+    `/cinemas/kyb/${brandId}/draft`,
+    request
+  )
+  return res.data.data!
 }
 
 /**
  * Cập nhật thông tin cơ bản cho rạp.
- * PATCH /api/v1/cinemas/kyb/{cinemaId}/draft
+ * @param cinemaId - ID của rạp cần cập nhật.
+ * @param request - Dữ liệu cập nhật.
+ * @returns Thông tin của rạp sau khi được cập nhật.
  */
 export async function updateCinemaDraft(
   cinemaId: string,
   request: UpdateCinemaRequest
 ): Promise<CinemaResponse> {
-  return apiClient
-    .patch<ApiResponse<CinemaResponse>>(`/cinemas/kyb/${cinemaId}/draft`, request)
-    .then((res) => res.data.data)
+  const res = await apiClient.patch<ApiResponse<CinemaResponse>>(
+    `/cinemas/kyb/${cinemaId}/draft`,
+    request
+  )
+  return res.data.data!
 }
 
 /**
  * Tải lên tài liệu mới cho Cinema (lần đầu cho loại đó).
- * POST /api/v1/cinemas/kyb/{cinemaId}/documents/{documentType}
+ * @param cinemaId - ID của rạp cần tải lên tài liệu.
+ * @param documentType - Loại tài liệu cần tải lên.
+ * @param files - Các tệp tin cần tải lên.
+ * @param note - Ghi chú (tùy chọn).
+ * @returns Thông tin về tài liệu đã được tải lên.
  */
 export async function uploadCinemaDocuments(
   cinemaId: string,
@@ -69,17 +83,22 @@ export async function uploadCinemaDocuments(
   files.forEach((file) => formData.append('new_files', file))
   if (note) formData.append('note', note)
 
-  return apiClient
-    .post<ApiResponse<DocumentUploadResponse>>(
-      `/cinemas/kyb/${cinemaId}/documents/${documentType}`,
-      formData
-    )
-    .then((res) => res.data.data)
+  const res = await apiClient.post<ApiResponse<DocumentUploadResponse>>(
+    `/cinemas/kyb/${cinemaId}/documents/${documentType}`,
+    formData
+  )
+  return res.data.data!
 }
 
 /**
- * Cập nhật tài liệu Cinema (3-flow: new/retained/deleted).
- * PATCH /api/v1/cinemas/kyb/{cinemaId}/documents/{documentType}
+ * Cập nhật tài liệu Cinema.
+ * @param cinemaId - ID của rạp cần cập nhật tài liệu.
+ * @param documentType - Loại tài liệu cần cập nhật.
+ * @param newFiles - Các tệp tin mới (tùy chọn).
+ * @param retainedIds - ID của các tệp tin giữ lại (tùy chọn).
+ * @param deletedIds - ID của các tệp tin bị xóa (tùy chọn).
+ * @param note - Ghi chú (tùy chọn).
+ * @returns Thông tin về tài liệu đã được cập nhật.
  */
 export async function updateCinemaDocument(
   cinemaId: string,
@@ -104,30 +123,35 @@ export async function updateCinemaDocument(
     formData.append('note', note)
   }
 
-  return apiClient
-    .patch<ApiResponse<DocumentUploadResponse>>(
-      `/cinemas/kyb/${cinemaId}/documents/${documentType}`,
-      formData
-    )
-    .then((res) => res.data.data)
+  const res = await apiClient.patch<ApiResponse<DocumentUploadResponse>>(
+    `/cinemas/kyb/${cinemaId}/documents/${documentType}`,
+    formData
+  )
+  return res.data.data!
 }
 
 /**
  * Nộp hồ sơ Cinema để chờ phê duyệt.
- * POST /api/v1/cinemas/kyb/{cinemaId}/submit
+ * @param cinemaId - ID của rạp cần nộp hồ sơ.
+ * @returns Thông tin của rạp sau khi được nộp hồ sơ.
  */
 export async function submitCinema(cinemaId: string): Promise<CinemaResponse> {
-  return apiClient
-    .post<ApiResponse<CinemaResponse>>(`/cinemas/kyb/${cinemaId}/submit`)
-    .then((res) => res.data.data)
+  const res = await apiClient.post<ApiResponse<CinemaResponse>>(
+    `/cinemas/kyb/${cinemaId}/submit`
+  )
+  return res.data.data!
 }
 
 /**
  * Lấy danh sách tất cả rạp của một brand.
- * GET /api/v1/cinemas/kyb/{brandId}/cinemas
+ * @param brandId - ID của thương hiệu.
+ * @returns Danh sách rạp thuộc thương hiệu đó.
  */
-export async function getCinemasByBrand(brandId: string): Promise<CinemaResponse[]> {
-  return apiClient
-    .get<ApiResponse<CinemaResponse[]>>(`/cinemas/kyb/${brandId}/cinemas`)
-    .then((res) => res.data.data)
+export async function getCinemasByBrand(
+  brandId: string
+): Promise<CinemaResponse[]> {
+  const res = await apiClient.get<ApiResponse<CinemaResponse[]>>(
+    `/cinemas/kyb/${brandId}/cinemas`
+  )
+  return res.data.data!
 }

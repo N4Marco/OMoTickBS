@@ -2,9 +2,12 @@ import { useState } from 'react'
 import { Alert, Button, Checkbox, Modal } from 'antd'
 import { FileIcon } from 'lucide-react'
 import type { DocumentUploadItem } from '@/types/brand.types'
-import { getErrorMessage, type ErrorCode } from '@/constants/error-codes.constants'
+import {
+  getErrorMessage,
+  type ErrorCode
+} from '@/constants/error-codes.constants'
 import type { ApiError } from '@/lib/axios'
-import type { OnboardingFormData } from '@/components/domain/brand-onboarding/hooks/use-brand-onboarding'
+import type { OnboardingFormData } from './hooks/use-brand-onboarding'
 
 interface Props {
   formData: OnboardingFormData
@@ -23,7 +26,7 @@ export default function StepReview({ formData, onBack, onSubmit }: Props) {
     setIsSubmitting(true)
     try {
       await onSubmit()
-    } catch (err: unknown) {
+    } catch (err) {
       const apiErr = err as ApiError
       const code = apiErr?.response?.data?.error?.code as ErrorCode
       setServerError(getErrorMessage(code))
@@ -37,8 +40,11 @@ export default function StepReview({ formData, onBack, onSubmit }: Props) {
     item: DocumentUploadItem | null
   ) => {
     if (!item) return null
-    const activeExistingFiles = item.existingFiles.filter((f) => !item.deletedFileIds.includes(f.id))
-    const hasFiles = activeExistingFiles.length > 0 || item.previewUrls.length > 0
+    const activeExistingFiles = item.existingFiles.filter(
+      (f) => !item.deletedFileIds.includes(f.id)
+    )
+    const hasFiles =
+      activeExistingFiles.length > 0 || item.previewUrls.length > 0
 
     if (!hasFiles) return null
 

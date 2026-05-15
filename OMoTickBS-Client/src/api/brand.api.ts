@@ -29,7 +29,7 @@ export async function checkBrandName(
 }
 
 /**
- * Tạo mới một bản nháp hồ sơ thương hiệu (Bước 1).
+ * Tạo mới một bản nháp hồ sơ thương hiệu.
  * @param {CreateBrandDraftRequest} data - Thông tin cơ bản của thương hiệu.
  * @returns {Promise<BrandResponse>} Thông tin hồ sơ vừa được tạo.
  */
@@ -92,8 +92,7 @@ export async function updateBrandWithLogo(
 }
 
 /**
- * Tạo mới tài liệu pháp lý cho đúng một loại document bằng multipart/form-data.
- * Payload đại diện cho trạng thái tạo mới document type đó.
+ * Tạo mới tài liệu pháp lý cho đúng một loại document.
  * @param {string} brandId - ID của thương hiệu.
  * @param {BrandDocumentType} documentType - Loại tài liệu cần tạo mới.
  * @param {UploadBrandDocumentRequest} payload - Dữ liệu tài liệu gửi lên.
@@ -120,8 +119,7 @@ export async function uploadBrandDocument(
 }
 
 /**
- * Cập nhật tài liệu pháp lý cho đúng một loại document bằng multipart/form-data.
- * Payload đại diện cho trạng thái cập nhật của document type đó.
+ * Cập nhật tài liệu pháp lý cho đúng một loại document.
  * @param {string} brandId - ID của thương hiệu.
  * @param {BrandDocumentType} documentType - Loại tài liệu cần cập nhật.
  * @param {UpdateBrandDocumentRequest} payload - Dữ liệu tài liệu gửi lên.
@@ -156,7 +154,7 @@ export async function updateBrandDocument(
 }
 
 /**
- * Gửi hồ sơ thương hiệu để phê duyệt chính thức (Bước cuối).
+ * Gửi hồ sơ thương hiệu để phê duyệt chính thức.
  * @param {string} brandId - ID của thương hiệu.
  * @returns {Promise<BrandResponse>} Thông tin hồ sơ sau khi gửi.
  */
@@ -175,5 +173,5 @@ export async function getMyBrand(): Promise<BrandResponse | null> {
   const res = await apiClient.get<ApiResponse<BrandResponse | null>>(
     '/brands/kyb/my-brand'
   )
-  return res.data.data ?? null
+  return res.data.data!
 }

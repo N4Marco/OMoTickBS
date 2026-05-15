@@ -6,7 +6,10 @@ import { CameraIcon, Trash2Icon } from 'lucide-react'
 import { checkBrandName } from '@/api/brand.api'
 import { brandBasicInfoSchema, validateLogoFile } from '@/schemas/brand.schema'
 import type { BrandBasicInfoValues, BrandLogoValues } from '@/types/brand.types'
-import { getErrorMessage, type ErrorCode } from '@/constants/error-codes.constants'
+import {
+  getErrorMessage,
+  type ErrorCode
+} from '@/constants/error-codes.constants'
 import type { ApiError } from '@/lib/axios'
 
 interface Props {
@@ -130,10 +133,11 @@ export default function StepBasicInfo({
         <div className='flex flex-col items-center justify-center'>
           <div className='relative group'>
             <div
-              className={`flex h-32 w-32 cursor-pointer flex-col items-center justify-center overflow-hidden rounded-full border-2 border-dashed transition-colors ${fileError
+              className={`flex h-32 w-32 cursor-pointer flex-col items-center justify-center overflow-hidden rounded-full border-2 border-dashed transition-colors ${
+                fileError
                   ? 'border-red-300 bg-red-50'
                   : 'border-gray-300 bg-gray-50 hover:border-blue-400 hover:bg-blue-50'
-                }`}
+              }`}
               onClick={() => logoInputRef.current?.click()}
             >
               {previewUrl ? (

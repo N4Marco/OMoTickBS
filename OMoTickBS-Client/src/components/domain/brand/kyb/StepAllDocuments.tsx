@@ -1,7 +1,10 @@
 import { useState, useEffect } from 'react'
 import { Alert, Button, Divider } from 'antd'
 import DocumentUploader from './DocumentUploader'
-import { getErrorMessage, type ErrorCode } from '@/constants/error-codes.constants'
+import {
+  getErrorMessage,
+  type ErrorCode
+} from '@/constants/error-codes.constants'
 import type { ApiError } from '@/lib/axios'
 import type {
   AllDocumentsFormValues,

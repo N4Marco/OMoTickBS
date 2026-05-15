@@ -4,16 +4,11 @@ import axios, {
   type InternalAxiosRequestConfig
 } from 'axios'
 import { getErrorMessage } from '@/constants/error-codes.constants'
-import type { ApiResponse } from '@/types/api.types'
+import { refreshToken } from '@/api/auth.api'
 
 /** Shape của auth state được Zustand persist lưu vào localStorage */
 interface PersistedAuthState {
   state?: { accessToken?: string }
-}
-
-/** Response trả về từ POST /auth/refresh */
-interface RefreshTokenResponse {
-  accessToken: string
 }
 
 /** Request config mở rộng để đánh dấu request đã retry tránh vòng lặp */
@@ -43,7 +38,7 @@ export interface ApiError extends AxiosError<{
  * - Response interceptor: silent refresh khi 401, gắn userMessage cho UI
  */
 export const apiClient = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080/api/v1',
+  baseURL: import.meta.env.VITE_API_BASE_URL,
   timeout: 15_000,
   headers: { 'Content-Type': 'application/json' },
   withCredentials: true
@@ -136,18 +131,15 @@ apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
  */
 apiClient.interceptors.response.use(
   (res) => res,
-  async (
-    error: AxiosError<{ error?: { code?: string; message?: string } }>
-  ) => {
+  async (error: AxiosError<{ error?: { code?: string } }>) => {
     const originalRequest = error.config as RetryableRequestConfig | undefined
     const status = error.response?.status
-    const errorCode = error.response?.data?.error?.code
 
     if (status === 401 && originalRequest && !originalRequest._retry) {
       // Tránh vòng lặp vô hạn nếu chính /auth/refresh trả 401
       if (originalRequest.url?.includes('/auth/refresh')) {
         forceLogout()
-        return Promise.reject(buildApiError(error, errorCode))
+        return Promise.reject(buildApiError(error))
       }
 
       // Đang refresh → xếp hàng chờ token mới
@@ -168,15 +160,8 @@ apiClient.interceptors.response.use(
       isRefreshing = true
 
       try {
-        const refreshResponse =
-          await apiClient.post<ApiResponse<RefreshTokenResponse>>(
-            '/auth/refresh'
-          )
-        const refreshedToken = refreshResponse.data.data?.accessToken
-
-        if (!refreshedToken) {
-          throw new Error('Refresh response không chứa accessToken.')
-        }
+        const refreshResponse = await refreshToken()
+        const refreshedToken = refreshResponse.accessToken
 
         writeAccessToken(refreshedToken)
         drainQueue(null, refreshedToken)
@@ -193,7 +178,7 @@ apiClient.interceptors.response.use(
       }
     }
 
-    return Promise.reject(buildApiError(error, errorCode))
+    return Promise.reject(buildApiError(error))
   }
 )
 
@@ -203,13 +188,12 @@ apiClient.interceptors.response.use(
  * Gắn userMessage tiếng Việt vào AxiosError để component UI hiển thị.
  */
 function buildApiError(
-  error: AxiosError<{ error?: { code?: string; message?: string } }>,
-  errorCode: string | undefined
+  error: AxiosError<{ error?: { code?: string } }>
 ): ApiError {
-  const fallbackMessage = error.response?.data.error?.message
+  const errorCode = error.response?.data.error?.code
   const userMessage = errorCode
-    ? getErrorMessage(errorCode, fallbackMessage)
-    : (fallbackMessage ?? 'Đã xảy ra lỗi. Vui lòng thử lại.')
+    ? getErrorMessage(errorCode)
+    : 'Đã có lỗi xảy ra. Vui lòng thử lại.'
 
   return Object.assign(error, { userMessage }) as ApiError
 }

@@ -22,8 +22,7 @@ export const registerSchema = z
     phoneNumber: z
       .string()
       .regex(/^(\d{10,11})?$/, 'Số điện thoại phải có 10–11 chữ số.')
-      .optional()
-      .or(z.literal('')),
+      .optional(),
     password: z
       .string()
       .min(8, 'Mật khẩu phải từ 8 ký tự trở lên.')

@@ -1,95 +1,72 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Modal, Button, Input } from 'antd'
-import { MapPin, Navigation, Search, CheckCircle2 } from 'lucide-react'
+import { MapPin, Navigation, Search } from 'lucide-react'
 import { useLocationStore } from '@/store'
 import { hanoiPict, danangPict, huePict, tphcmPict } from '@/assets'
-import { PROVINCES } from '@/constants/provinces.constants'
+import {
+  ALPHABET_LIST,
+  getLocationByName,
+  searchWithActiveLetter
+} from '@/constants/locations.constants'
 import { useReverseGeocode } from './hooks/use-reverse-geocode'
+import type { Location } from '@/types/location.types'
+import { LetterButton } from '@/components/ui/LetterButton'
+import { FamousLocCard } from '@/components/ui/FamousLocCard'
 
 const FAMOUS_LOCATIONS = [
   {
-    id: 'hanoi',
     name: 'Hà Nội',
-    subDivision: 'Quận Hoàn Kiếm',
-    image: hanoiPict,
-    lat: 21.028511,
-    lng: 105.804817
+    image: hanoiPict
   },
   {
-    id: 'hcm',
     name: 'TP. Hồ Chí Minh',
-    subDivision: 'Quận 1',
-    image: tphcmPict,
-    lat: 10.762622,
-    lng: 106.660172
+    image: tphcmPict
   },
   {
-    id: 'danang',
     name: 'Đà Nẵng',
-    subDivision: 'Quận Hải Châu',
-    image: danangPict,
-    lat: 16.054407,
-    lng: 108.202167
+    image: danangPict
   },
   {
-    id: 'hue',
     name: 'Thừa Thiên Huế',
-    subDivision: 'Phường Vĩnh Ninh',
-    displayName: 'Huế',
-    image: huePict,
-    lat: 16.4637,
-    lng: 107.5909
+    image: huePict
   }
 ]
-
-const ALPHABET = [...new Set(PROVINCES.map((p) => p.letter))].sort((a, b) =>
-  a.localeCompare(b, 'vi')
-)
 
 export function LocationSelector() {
   const [isOpen, setIsOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [activeLetter, setActiveLetter] = useState<string | null>(null)
-  const { province, subDivision, setLocation } = useLocationStore()
+
+  const { location: loc, setLocation } = useLocationStore()
   const { isLoadingLocation, handleUseCurrentLocation } = useReverseGeocode({
     setLocation,
     onCompleted: () => setIsOpen(false)
   })
 
-  const handleOpen = () => setIsOpen(true)
-  const handleClose = () => setIsOpen(false)
+  const filteredProvinces = useMemo(() => {
+    return searchWithActiveLetter(search, activeLetter)
+  }, [search, activeLetter])
 
-  const handleSelectLocation = (
-    name: string,
-    subDivision: string,
-    lat: number,
-    lng: number
-  ) => {
-    setLocation(name, subDivision, lat, lng)
-    handleClose()
+  const handleSelectLocation = (selected: Location) => {
+    setLocation(selected)
+    setIsOpen(false)
   }
-
-  const filteredProvinces = PROVINCES.filter((p) => {
-    const matchSearch = p.name.toLowerCase().includes(search.toLowerCase())
-    const matchLetter = activeLetter ? p.letter === activeLetter : true
-    return matchSearch && matchLetter
-  })
 
   return (
     <>
       <div
         className='flex items-center gap-2 cursor-pointer rounded-lg hover:bg-gray-50 px-2 py-1 transition-colors'
-        onClick={handleOpen}
+        onClick={() => setIsOpen(true)}
       >
         <div className='flex h-8 w-8 items-center justify-center rounded-full bg-blue-50 text-blue-600'>
           <MapPin size={18} />
         </div>
         <div className='flex flex-col text-sm'>
           <span className='font-bold text-gray-900 leading-tight'>
-            {province}
+            {loc.province}
           </span>
           <span className='text-gray-500 text-xs leading-tight'>
-            {subDivision}
+            {loc.subDivision}
           </span>
         </div>
       </div>
@@ -99,7 +76,7 @@ export function LocationSelector() {
           <div className='text-lg font-bold text-gray-900'>Chọn Địa Điểm</div>
         }
         open={isOpen}
-        onCancel={handleClose}
+        onCancel={() => setIsOpen(false)}
         footer={null}
         width={700}
         centered
@@ -127,39 +104,14 @@ export function LocationSelector() {
               Địa điểm phổ biến
             </h3>
             <div className='grid grid-cols-2 sm:grid-cols-4 gap-3'>
-              {FAMOUS_LOCATIONS.map((loc) => (
-                <div
-                  key={loc.id}
-                  className={`relative group cursor-pointer overflow-hidden rounded-xl border-2 transition-all ${
-                    province === loc.name
-                      ? 'border-blue-500 shadow-sm'
-                      : 'border-transparent hover:shadow-md'
-                  }`}
-                  onClick={() =>
-                    handleSelectLocation(
-                      loc.name,
-                      loc.subDivision,
-                      loc.lat,
-                      loc.lng
-                    )
-                  }
-                >
-                  <img
-                    src={loc.image}
-                    alt={loc.name}
-                    className='w-full aspect-square object-cover group-hover:scale-105 transition-transform duration-500'
-                  />
-                  <div className='absolute inset-0 bg-linear-to-t from-black/80 via-black/20 to-transparent flex items-end p-3'>
-                    <span className='text-white font-bold text-sm z-10'>
-                      {loc.displayName ?? loc.name}
-                    </span>
-                  </div>
-                  {province === loc.name && (
-                    <div className='absolute top-2 right-2 bg-blue-500 text-white rounded-full p-0.5 shadow-sm'>
-                      <CheckCircle2 size={16} />
-                    </div>
-                  )}
-                </div>
+              {FAMOUS_LOCATIONS.map((l) => (
+                <FamousLocCard
+                  key={l.name + l.image}
+                  loc={getLocationByName(l.name)}
+                  locImage={l.image}
+                  active={l.name === loc.province}
+                  onSelect={handleSelectLocation}
+                />
               ))}
             </div>
           </section>
@@ -182,35 +134,19 @@ export function LocationSelector() {
 
             {/* Filter Alphabet */}
             <div className='flex flex-wrap gap-1 mb-4 p-2 bg-gray-50 rounded-lg'>
-              <div
-                className={`cursor-pointer px-2 py-1 text-xs font-semibold rounded transition-colors ${
-                  activeLetter === null
-                    ? 'bg-blue-100 text-blue-600'
-                    : 'text-gray-600 hover:bg-gray-200'
-                }`}
+              <LetterButton
+                label='TẤT CẢ'
+                active={activeLetter === null}
                 onClick={() => setActiveLetter(null)}
-              >
-                TẤT CẢ
-              </div>
-              {ALPHABET.map((letter) => {
-                const hasItems = PROVINCES.some((p) => p.letter === letter)
-                if (!hasItems) return null
-                return (
-                  <div
-                    key={letter}
-                    className={`cursor-pointer px-2 py-1 text-xs font-semibold rounded transition-colors ${
-                      activeLetter === letter
-                        ? 'bg-blue-100 text-blue-600'
-                        : 'text-gray-600 hover:bg-gray-200'
-                    }`}
-                    onClick={() =>
-                      setActiveLetter(activeLetter === letter ? null : letter)
-                    }
-                  >
-                    {letter}
-                  </div>
-                )
-              })}
+              />
+              {ALPHABET_LIST.map((l) => (
+                <LetterButton
+                  key={l}
+                  label={l}
+                  active={activeLetter === l}
+                  onClick={() => setActiveLetter(l)}
+                />
+              ))}
             </div>
 
             {/* List */}
@@ -218,17 +154,15 @@ export function LocationSelector() {
               {filteredProvinces.length > 0 ? (
                 filteredProvinces.map((p) => (
                   <div
-                    key={p.name}
+                    key={p.province}
                     className={`cursor-pointer px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                      province === p.name
+                      loc.province === p.province
                         ? 'bg-blue-50 text-blue-600 font-bold'
                         : 'text-gray-700 hover:bg-gray-100'
                     }`}
-                    onClick={() =>
-                      handleSelectLocation(p.name, p.subDivision, p.lat, p.lng)
-                    }
+                    onClick={() => handleSelectLocation(p)}
                   >
-                    {p.name}
+                    {p.province}
                   </div>
                 ))
               ) : (

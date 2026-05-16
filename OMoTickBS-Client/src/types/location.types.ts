@@ -12,3 +12,13 @@ export interface ReverseGeocodeParams {
   lat: number
   lng: number
 }
+
+/*
+ * Kiểu dữ liệu cho vị trí địa lý.
+ */
+export type Location = {
+  province: string
+  subDivision: string
+  lat: number
+  lng: number
+}

@@ -44,7 +44,9 @@ const ARTISTS = Array.from({ length: 10 }).map((_, i) => ({
 
 export function HomeView() {
   const navigate = useNavigate()
-  const { province, subDivision } = useLocationStore()
+  const {
+    location: { province, subDivision }
+  } = useLocationStore()
 
   return (
     <div className='grid grid-cols-[1fr_min(100%,64rem)_1fr] gap-y-12 px-4 py-8 *:col-start-2'>

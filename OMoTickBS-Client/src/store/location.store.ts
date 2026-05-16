@@ -1,29 +1,38 @@
+import { DEFAULT_LOCATION } from '@/constants/locations.constants'
+import type { Location, ReverseGeocodeParams } from '@/types/location.types'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
+/**
+ * Store quản lý trạng thái vị trí người dùng.
+ */
 interface LocationState {
-  province: string
-  subDivision: string
-  lat: number
-  lng: number
-  setLocation: (
-    province: string,
-    subDivision: string,
-    lat: number,
-    lng: number
-  ) => void
+  location: Location
+
+  setLocation: (location: Location) => void
 }
 
+/**
+ * Lưu tỉnh, thành phố và vị trí cụ thể.
+ */
 export const useLocationStore = create<LocationState>()(
   persist(
     (set) => ({
-      province: 'Hà Nội',
-      subDivision: 'Quận Hoàn Kiếm',
-      lat: 21.028511,
-      lng: 105.804817,
-      setLocation: (province, subDivision, lat, lng) =>
-        set({ province, subDivision, lat, lng })
+      location: DEFAULT_LOCATION,
+
+      setLocation: (location: Location) => set({ location })
     }),
     { name: 'location-storage' }
   )
 )
+
+// Selector helpers
+export const selectLocProvince = (state: LocationState) =>
+  state.location.province
+export const selectSubdivision = (state: LocationState) =>
+  state.location.subDivision
+export const selectParams = (state: LocationState) =>
+  ({
+    lat: state.location.lat,
+    lng: state.location.lng
+  }) as ReverseGeocodeParams

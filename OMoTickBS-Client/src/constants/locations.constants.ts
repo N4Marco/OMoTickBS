@@ -1,456 +1,412 @@
-export type ProvinceOption = {
-  name: string
-  subDivision: string
-  letter: string
-  lat: number
-  lng: number
-}
+import type { Location } from '@/types/location.types'
 
-export const PROVINCES: ProvinceOption[] = [
-  {
-    name: 'An Giang',
+export const LOCATIONS: Record<string, Location> = {
+  'An Giang': {
+    province: 'An Giang',
     subDivision: 'TP. Long Xuyên',
-    letter: 'A',
     lat: 10.3711,
     lng: 105.4326
   },
-  {
-    name: 'Bà Rịa - Vũng Tàu',
+  'Bà Rịa - Vũng Tàu': {
+    province: 'Bà Rịa - Vũng Tàu',
     subDivision: 'TP. Bà Rịa',
-    letter: 'B',
     lat: 10.4952,
     lng: 107.1685
   },
-  {
-    name: 'Bạc Liêu',
+  'Bạc Liêu': {
+    province: 'Bạc Liêu',
     subDivision: 'TP. Bạc Liêu',
-    letter: 'B',
     lat: 9.294,
     lng: 105.727
   },
-  {
-    name: 'Bắc Giang',
+  'Bắc Giang': {
+    province: 'Bắc Giang',
     subDivision: 'TP. Bắc Giang',
-    letter: 'B',
     lat: 21.2726,
     lng: 106.1953
   },
-  {
-    name: 'Bắc Kạn',
+  'Bắc Kạn': {
+    province: 'Bắc Kạn',
     subDivision: 'TP. Bắc Kạn',
-    letter: 'B',
     lat: 22.147,
     lng: 105.834
   },
-  {
-    name: 'Bắc Ninh',
+  'Bắc Ninh': {
+    province: 'Bắc Ninh',
     subDivision: 'TP. Bắc Ninh',
-    letter: 'B',
     lat: 21.186,
     lng: 106.076
   },
-  {
-    name: 'Bến Tre',
+  'Bến Tre': {
+    province: 'Bến Tre',
     subDivision: 'TP. Bến Tre',
-    letter: 'B',
     lat: 10.24,
     lng: 106.375
   },
-  {
-    name: 'Bình Dương',
+  'Bình Dương': {
+    province: 'Bình Dương',
     subDivision: 'TP. Thủ Dầu Một',
-    letter: 'B',
     lat: 11.166,
     lng: 106.629
   },
-  {
-    name: 'Bình Định',
+  'Bình Định': {
+    province: 'Bình Định',
     subDivision: 'TP. Quy Nhơn',
-    letter: 'B',
     lat: 13.776,
     lng: 109.223
   },
-  {
-    name: 'Bình Phước',
+  'Bình Phước': {
+    province: 'Bình Phước',
     subDivision: 'TP. Đồng Xoài',
-    letter: 'B',
     lat: 11.75,
     lng: 106.916
   },
-  {
-    name: 'Bình Thuận',
+  'Bình Thuận': {
+    province: 'Bình Thuận',
     subDivision: 'TP. Phan Thiết',
-    letter: 'B',
     lat: 11.75,
     lng: 106.916
   },
-  {
-    name: 'Cà Mau',
+  'Cà Mau': {
+    province: 'Cà Mau',
     subDivision: 'TP. Cà Mau',
-    letter: 'C',
     lat: 9.1769,
     lng: 105.1524
   },
-  {
-    name: 'Cần Thơ',
+  'Cần Thơ': {
+    province: 'Cần Thơ',
     subDivision: 'Quận Ninh Kiều',
-    letter: 'C',
     lat: 10.0452,
     lng: 105.7469
   },
-  {
-    name: 'Cao Bằng',
+  'Cao Bằng': {
+    province: 'Cao Bằng',
     subDivision: 'TP. Cao Bằng',
-    letter: 'C',
     lat: 22.333,
     lng: 105.833
   },
-  {
-    name: 'Đà Nẵng',
+  'Đà Nẵng': {
+    province: 'Đà Nẵng',
     subDivision: 'Quận Hải Châu',
-    letter: 'Đ',
     lat: 16.0544,
     lng: 108.2022
   },
-  {
-    name: 'Đắk Lắk',
+  'Đắk Lắk': {
+    province: 'Đắk Lắk',
     subDivision: 'TP. Buôn Ma Thuột',
-    letter: 'Đ',
     lat: 12.6667,
     lng: 108.0382
   },
-  {
-    name: 'Đắk Nông',
+  'Đắk Nông': {
+    province: 'Đắk Nông',
     subDivision: 'TP. Gia Nghĩa',
-    letter: 'Đ',
     lat: 11.899,
     lng: 107.721
   },
-  {
-    name: 'Điện Biên',
+  'Điện Biên': {
+    province: 'Điện Biên',
     subDivision: 'TP. Điện Biên Phủ',
-    letter: 'Đ',
     lat: 21.386,
     lng: 103.016
   },
-  {
-    name: 'Đồng Nai',
+  'Đồng Nai': {
+    province: 'Đồng Nai',
     subDivision: 'TP. Biên Hòa',
-    letter: 'Đ',
     lat: 11.096,
     lng: 108.082
   },
-  {
-    name: 'Đồng Tháp',
+  'Đồng Tháp': {
+    province: 'Đồng Tháp',
     subDivision: 'TP. Cao Lãnh',
-    letter: 'Đ',
     lat: 10.457,
     lng: 105.632
   },
-  {
-    name: 'Gia Lai',
+  'Gia Lai': {
+    province: 'Gia Lai',
     subDivision: 'TP. Pleiku',
-    letter: 'G',
     lat: 12.261,
     lng: 108.006
   },
-  {
-    name: 'Hà Giang',
+  'Hà Giang': {
+    province: 'Hà Giang',
     subDivision: 'TP. Hà Giang',
-    letter: 'H',
     lat: 22.666,
-    lng: 105.0
+    lng: 105
   },
-  {
-    name: 'Hà Nam',
+  'Hà Nam': {
+    province: 'Hà Nam',
     subDivision: 'TP. Phủ Lý',
-    letter: 'H',
     lat: 22.823,
     lng: 104.98
   },
-  {
-    name: 'Hà Nội',
+  'Hà Nội': {
+    province: 'Hà Nội',
     subDivision: 'Quận Hoàn Kiếm',
-    letter: 'H',
     lat: 21.0285,
     lng: 105.8048
   },
-  {
-    name: 'Hà Tĩnh',
+  'Hà Tĩnh': {
+    province: 'Hà Tĩnh',
     subDivision: 'TP. Hà Tĩnh',
-    letter: 'H',
     lat: 18.333,
     lng: 105.883
   },
-  {
-    name: 'Hải Dương',
+  'Hải Dương': {
+    province: 'Hải Dương',
     subDivision: 'TP. Hải Dương',
-    letter: 'H',
     lat: 20.938,
     lng: 106.315
   },
-  {
-    name: 'Hải Phòng',
+  'Hải Phòng': {
+    province: 'Hải Phòng',
     subDivision: 'Quận Hồng Bàng',
-    letter: 'H',
     lat: 20.8449,
     lng: 106.6881
   },
-  {
-    name: 'Hậu Giang',
+  'Hậu Giang': {
+    province: 'Hậu Giang',
     subDivision: 'TP. Vị Thanh',
-    letter: 'H',
     lat: 10.584,
     lng: 105.659
   },
-  {
-    name: 'Hòa Bình',
+  'Hòa Bình': {
+    province: 'Hòa Bình',
     subDivision: 'TP. Hòa Bình',
-    letter: 'H',
     lat: 20.5,
     lng: 105.333
   },
-  {
-    name: 'Hưng Yên',
+  'Hưng Yên': {
+    province: 'Hưng Yên',
     subDivision: 'TP. Hưng Yên',
-    letter: 'H',
     lat: 20.95,
     lng: 106.333
   },
-  {
-    name: 'Khánh Hòa',
+  'Khánh Hòa': {
+    province: 'Khánh Hòa',
     subDivision: 'TP. Nha Trang',
-    letter: 'K',
     lat: 12.2388,
     lng: 109.1967
   },
-  {
-    name: 'Kiên Giang',
+  'Kiên Giang': {
+    province: 'Kiên Giang',
     subDivision: 'TP. Rạch Giá',
-    letter: 'K',
     lat: 9.769,
     lng: 105.148
   },
-  {
-    name: 'Kon Tum',
+  'Kon Tum': {
+    province: 'Kon Tum',
     subDivision: 'TP. Kon Tum',
-    letter: 'K',
     lat: 13.916,
-    lng: 108.0
+    lng: 108
   },
-  {
-    name: 'Lai Châu',
+  'Lai Châu': {
+    province: 'Lai Châu',
     subDivision: 'TP. Lai Châu',
-    letter: 'L',
     lat: 21.823,
     lng: 103.25
   },
-  {
-    name: 'Lâm Đồng',
+  'Lâm Đồng': {
+    province: 'Lâm Đồng',
     subDivision: 'TP. Đà Lạt',
-    letter: 'L',
     lat: 11.95,
     lng: 108.4333
   },
-  {
-    name: 'Lạng Sơn',
+  'Lạng Sơn': {
+    province: 'Lạng Sơn',
     subDivision: 'TP. Lạng Sơn',
-    letter: 'L',
     lat: 22.333,
     lng: 106.25
   },
-  {
-    name: 'Lào Cai',
+  'Lào Cai': {
+    province: 'Lào Cai',
     subDivision: 'TP. Lào Cai',
-    letter: 'L',
     lat: 22.333,
-    lng: 104.0
+    lng: 104
   },
-  {
-    name: 'Long An',
+  'Long An': {
+    province: 'Long An',
     subDivision: 'TP. Tân An',
-    letter: 'L',
     lat: 10.95,
     lng: 106.1
   },
-  {
-    name: 'Nam Định',
+  'Nam Định': {
+    province: 'Nam Định',
     subDivision: 'TP. Nam Định',
-    letter: 'N',
     lat: 20.433,
     lng: 106.166
   },
-  {
-    name: 'Nghệ An',
+  'Nghệ An': {
+    province: 'Nghệ An',
     subDivision: 'TP. Vinh',
-    letter: 'N',
     lat: 19.3409,
     lng: 104.8569
   },
-  {
-    name: 'Ninh Bình',
+  'Ninh Bình': {
+    province: 'Ninh Bình',
     subDivision: 'TP. Ninh Bình',
-    letter: 'N',
     lat: 20.25,
     lng: 106.166
   },
-  {
-    name: 'Ninh Thuận',
+  'Ninh Thuận': {
+    province: 'Ninh Thuận',
     subDivision: 'TP. Phan Rang - Tháp Chàm',
-    letter: 'N',
     lat: 20.25,
     lng: 105.983
   },
-  {
-    name: 'Phú Thọ',
+  'Phú Thọ': {
+    province: 'Phú Thọ',
     subDivision: 'TP. Việt Trì',
-    letter: 'P',
     lat: 20.416,
     lng: 105.25
   },
-  {
-    name: 'Phú Yên',
+  'Phú Yên': {
+    province: 'Phú Yên',
     subDivision: 'TP. Tuy Hòa',
-    letter: 'P',
     lat: 11.083,
     lng: 108.916
   },
-  {
-    name: 'Quảng Bình',
+  'Quảng Bình': {
+    province: 'Quảng Bình',
     subDivision: 'TP. Đồng Hới',
-    letter: 'Q',
     lat: 13.083,
     lng: 109.333
   },
-  {
-    name: 'Quảng Nam',
+  'Quảng Nam': {
+    province: 'Quảng Nam',
     subDivision: 'TP. Tam Kỳ',
-    letter: 'Q',
     lat: 15.583,
-    lng: 108.0
+    lng: 108
   },
-  {
-    name: 'Quảng Ngãi',
+  'Quảng Ngãi': {
+    province: 'Quảng Ngãi',
     subDivision: 'TP. Quảng Ngãi',
-    letter: 'Q',
     lat: 15.55,
-    lng: 108.0
+    lng: 108
   },
-  {
-    name: 'Quảng Ninh',
+  'Quảng Ninh': {
+    province: 'Quảng Ninh',
     subDivision: 'TP. Hạ Long',
-    letter: 'Q',
     lat: 20.9505,
     lng: 107.0733
   },
-  {
-    name: 'Quảng Trị',
+  'Quảng Trị': {
+    province: 'Quảng Trị',
     subDivision: 'TP. Đông Hà',
-    letter: 'Q',
     lat: 17.5,
     lng: 106.5
   },
-  {
-    name: 'Sóc Trăng',
+  'Sóc Trăng': {
+    province: 'Sóc Trăng',
     subDivision: 'TP. Sóc Trăng',
-    letter: 'S',
     lat: 9.6,
     lng: 105.983
   },
-  {
-    name: 'Sơn La',
+  'Sơn La': {
+    province: 'Sơn La',
     subDivision: 'TP. Sơn La',
-    letter: 'S',
     lat: 22.333,
-    lng: 104.0
+    lng: 104
   },
-  {
-    name: 'Tây Ninh',
+  'Tây Ninh': {
+    province: 'Tây Ninh',
     subDivision: 'TP. Tây Ninh',
-    letter: 'T',
     lat: 11.55,
     lng: 106.1
   },
-  {
-    name: 'Thái Bình',
+  'Thái Bình': {
+    province: 'Thái Bình',
     subDivision: 'TP. Thái Bình',
-    letter: 'T',
     lat: 20.45,
     lng: 106.333
   },
-  {
-    name: 'Thái Nguyên',
+  'Thái Nguyên': {
+    province: 'Thái Nguyên',
     subDivision: 'TP. Thái Nguyên',
-    letter: 'T',
     lat: 20.5,
     lng: 106.333
   },
-  {
-    name: 'Thanh Hóa',
+  'Thanh Hóa': {
+    province: 'Thanh Hóa',
     subDivision: 'TP. Thanh Hóa',
-    letter: 'T',
     lat: 19.8067,
     lng: 105.7764
   },
-  {
-    name: 'Thừa Thiên Huế',
+  'Thừa Thiên Huế': {
+    province: 'Thừa Thiên Huế',
     subDivision: 'Phường Vĩnh Ninh',
-    letter: 'T',
     lat: 16.466,
     lng: 107.583
   },
-  {
-    name: 'Tiền Giang',
+  'Tiền Giang': {
+    province: 'Tiền Giang',
     subDivision: 'TP. Mỹ Tho',
-    letter: 'T',
     lat: 10.45,
     lng: 105.633
   },
-  {
-    name: 'TP. Hồ Chí Minh',
+  'TP. Hồ Chí Minh': {
+    province: 'TP. Hồ Chí Minh',
     subDivision: 'Quận 1',
-    letter: 'H',
     lat: 10.7626,
     lng: 106.6602
   },
-  {
-    name: 'Trà Vinh',
+  'Trà Vinh': {
+    province: 'Trà Vinh',
     subDivision: 'TP. Trà Vinh',
-    letter: 'T',
     lat: 10.416,
     lng: 106.333
   },
-  {
-    name: 'Tuyên Quang',
+  'Tuyên Quang': {
+    province: 'Tuyên Quang',
     subDivision: 'TP. Tuyên Quang',
-    letter: 'T',
     lat: 21.666,
     lng: 105.75
   },
-  {
-    name: 'Vĩnh Long',
+  'Vĩnh Long': {
+    province: 'Vĩnh Long',
     subDivision: 'TP. Vĩnh Long',
-    letter: 'V',
     lat: 10.25,
-    lng: 106.0
+    lng: 106
   },
-  {
-    name: 'Vĩnh Phúc',
+  'Vĩnh Phúc': {
+    province: 'Vĩnh Phúc',
     subDivision: 'TP. Vĩnh Yên',
-    letter: 'V',
     lat: 21.333,
     lng: 105.6
   },
-  {
-    name: 'Yên Bái',
+  'Yên Bái': {
+    province: 'Yên Bái',
     subDivision: 'TP. Yên Bái',
-    letter: 'Y',
     lat: 21.75,
     lng: 105.25
   }
-]
+}
 
-export const DEFAULT_LOCATION = PROVINCES.find((p) => p.name === 'Hà Nội')!
+export const DEFAULT_LOCATION = LOCATIONS['Hà Nội']
+export const ALPHABET_LIST = [
+  ...new Set(Object.values(LOCATIONS).map((p) => p.province.charAt(0)))
+].sort((a, b) => a.localeCompare(b, 'vi'))
 
-export const getProvinceByName = (name: string) =>
-  PROVINCES.find((province) => province.name === name)
+/**
+ * Hàm lấy thông tin địa điểm theo tên tỉnh thành. Trả về undefined nếu không tìm thấy.
+ * @param name - Tên tỉnh thành (ví dụ: "Hà Nội", "TP. Hồ Chí Minh").
+ * @returns Thông tin địa điểm hoặc undefined nếu không tìm thấy.
+ */
+export const getLocationByName = (name: string) => LOCATIONS[name]
+
+/**
+ * Hàm tìm kiếm địa điểm theo search input và filter chữ cái đầu
+ * @param search - Chuỗi tìm kiếm (theo tên tỉnh thành), không phân biệt hoa thường.
+ * @param activeLetter - Chữ cái đầu đang được filter, hoặc null nếu không filter theo chữ cái.
+ * @returns Danh sách địa điểm phù hợp
+ */
+export const searchWithActiveLetter = (
+  search: string,
+  activeLetter: string | null
+) =>
+  Object.values(LOCATIONS).filter((p) => {
+    const matchSearch = p.province.toLowerCase().includes(search.toLowerCase())
+    const matchLetter = activeLetter
+      ? p.province.charAt(0) === activeLetter
+      : true
+    return matchSearch && matchLetter
+  })

@@ -40,6 +40,9 @@ export const ERROR_CODES = {
   ERR_BAD_GATEWAY: 'ERR_BAD_GATEWAY',
   ERR_SERVICE_UNAVAILABLE: 'ERR_SERVICE_UNAVAILABLE',
 
+  // Map / Mapbox
+  ERR_ROUTE_NOT_FOUND: 'ERR_ROUTE_NOT_FOUND',
+
   // Common
   ERR_VALIDATION: 'ERR_VALIDATION',
   ERR_NOT_FOUND: 'ERR_NOT_FOUND',
@@ -92,6 +95,9 @@ const ERROR_MESSAGES: Record<ErrorCode, string> = {
     'Gửi yêu cầu quá nhiều. Vui lòng đợi một lát.',
   [ERROR_CODES.ERR_BAD_GATEWAY]: 'Lỗi cổng kết nối (Bad Gateway).',
   [ERROR_CODES.ERR_SERVICE_UNAVAILABLE]: 'Dịch vụ hiện không khả dụng.',
+
+  [ERROR_CODES.ERR_ROUTE_NOT_FOUND]:
+    'Không thể tìm thấy tuyến đường đến rạp chiếu phim này.',
 
   [ERROR_CODES.ERR_VALIDATION]: 'Dữ liệu không hợp lệ. Vui lòng kiểm tra lại.',
   [ERROR_CODES.ERR_NOT_FOUND]: 'Không tìm thấy dữ liệu.',

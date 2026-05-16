@@ -5,6 +5,7 @@ import axios, {
 } from 'axios'
 import { getErrorMessage } from '@/constants/error-codes.constants'
 import { refreshToken } from '@/api/auth.api'
+import { API_BASE_URL } from '@/constants/env.constants'
 
 /** Shape của auth state được Zustand persist lưu vào localStorage */
 interface PersistedAuthState {
@@ -38,7 +39,7 @@ export interface ApiError extends AxiosError<{
  * - Response interceptor: silent refresh khi 401, gắn userMessage cho UI
  */
 export const apiClient = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL,
+  baseURL: API_BASE_URL,
   timeout: 15_000,
   headers: { 'Content-Type': 'application/json' },
   withCredentials: true

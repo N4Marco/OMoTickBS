@@ -17,7 +17,7 @@ interface AuthState {
 }
 
 /**
- * Store Zustand persist lưu accessToken và user vào localStorage.
+ * Lưu accessToken và user.
  */
 export const useAuthStore = create<AuthState>()(
   persist(

@@ -42,9 +42,7 @@ export function useAuth() {
       setAuth({ accessToken }, user)
       navigate(resolveRedirect(user.role, from), { replace: true })
     },
-    onError: (err) => {
-      setError(err)
-    }
+    onError: setError
   })
 
   const registerMutation = useMutation({
@@ -64,9 +62,7 @@ export function useAuth() {
         password: variables.password
       })
     },
-    onError: (err) => {
-      setError(err)
-    }
+    onError: setError
   })
 
   const handleLogin = async (values: LoginFormValues) => {

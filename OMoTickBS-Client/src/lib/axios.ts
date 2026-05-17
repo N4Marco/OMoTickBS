@@ -3,9 +3,9 @@ import axios, {
   type AxiosError,
   type InternalAxiosRequestConfig
 } from 'axios'
-import { getErrorMessage } from '@/constants/error-codes.constants'
 import { refreshToken } from '@/api/auth.api'
 import { API_BASE_URL } from '@/constants/env.constants'
+import { buildApiError } from './error-handler'
 
 /** Shape của auth state được Zustand persist lưu vào localStorage */
 interface PersistedAuthState {
@@ -21,13 +21,6 @@ interface RetryableRequestConfig extends InternalAxiosRequestConfig {
 interface QueuedRequest {
   resolve: (token: string) => void
   reject: (err: unknown) => void
-}
-
-/** Lỗi API có gắn thêm thông điệp hiển thị cho người dùng */
-export interface ApiError extends AxiosError<{
-  error?: { code?: string; message?: string }
-}> {
-  userMessage: string
 }
 
 // ─── Khởi tạo axios instance ──────────────────────────────────────────────
@@ -173,7 +166,7 @@ apiClient.interceptors.response.use(
       } catch (refreshErr: unknown) {
         drainQueue(refreshErr, null)
         forceLogout()
-        return Promise.reject(refreshErr)
+        return Promise.reject(buildApiError(refreshErr))
       } finally {
         isRefreshing = false
       }
@@ -182,19 +175,3 @@ apiClient.interceptors.response.use(
     return Promise.reject(buildApiError(error))
   }
 )
-
-// ─── Helper nội bộ ────────────────────────────────────────────────────────
-
-/**
- * Gắn userMessage tiếng Việt vào AxiosError để component UI hiển thị.
- */
-function buildApiError(
-  error: AxiosError<{ error?: { code?: string } }>
-): ApiError {
-  const errorCode = error.response?.data.error?.code
-  const userMessage = errorCode
-    ? getErrorMessage(errorCode)
-    : 'Đã có lỗi xảy ra. Vui lòng thử lại.'
-
-  return Object.assign(error, { userMessage }) as ApiError
-}

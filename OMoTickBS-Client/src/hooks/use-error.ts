@@ -1,18 +1,22 @@
-import { parseApiError } from '@/lib/error-handler'
+import type { ApiError } from '@/lib/error-handler'
 import { useState, useCallback } from 'react'
 
 /**
- * Custom hook xử lý error nghiệp vụ trả về từ backend.
+ * Custom hook xử lý error nghiệp vụ sau khi đã parse từ axios.
  */
 export function useError() {
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<ApiError | null>(null)
 
-  const handleSetError = useCallback((err: unknown) => {
-    const message = parseApiError(err)
-    setError(message)
+  const handleSetError = useCallback((err: ApiError | null) => {
+    setError(err)
   }, [])
 
   const clearError = useCallback(() => setError(null), [])
 
-  return { error, setError: handleSetError, clearError, rawError: error }
+  return {
+    error: error?.userMessage ?? null,
+    rawError: error,
+    setError: handleSetError,
+    clearError
+  }
 }

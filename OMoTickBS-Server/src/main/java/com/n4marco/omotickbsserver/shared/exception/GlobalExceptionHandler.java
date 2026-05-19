@@ -7,17 +7,12 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
-import org.springframework.validation.FieldError;
-import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
-
-import java.util.Map;
-import java.util.stream.Collectors;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -94,27 +89,13 @@ public class GlobalExceptionHandler {
         );
     }
 
-    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
-    public ResponseEntity<ApiResponse<Void>> handleUnsupportedMediaType(
-            HttpMediaTypeNotSupportedException ex,
-            HttpServletRequest request
-    ) {
-        return buildErrorResponse(
-                request,
-                HttpStatus.UNSUPPORTED_MEDIA_TYPE,
-                ErrorCode.UNSUPPORTED_MEDIA_TYPE.name(),
-                buildDiagnosticMessage(ex)
-        );
-    }
-
     @ExceptionHandler(AppException.class)
     public ResponseEntity<ApiResponse<Void>> handleAppException(AppException ex, HttpServletRequest request) {
         return buildErrorResponseWithParams(
                 request,
                 ex.getErrorCode().getHttpStatus(),
                 ex.getErrorCode().getCode(),
-                buildDiagnosticMessage(ex),
-                ex.getParams()
+                buildDiagnosticMessage(ex)
         );
     }
 
@@ -134,18 +115,17 @@ public class GlobalExceptionHandler {
             String code,
             String logMessage
     ) {
-        return buildErrorResponseWithParams(request, status, code, logMessage, null);
+        return buildErrorResponseWithParams(request, status, code, logMessage);
     }
 
     private ResponseEntity<ApiResponse<Void>> buildErrorResponseWithParams(
             HttpServletRequest request,
             HttpStatus status,
             String code,
-            String logMessage,
-            Map<String, Object> params
+            String logMessage
     ) {
         request.setAttribute("errorMessage", logMessage);
-        return ResponseEntity.status(status).body(ApiResponse.failure(code, params));
+        return ResponseEntity.status(status).body(ApiResponse.failure(code));
     }
 
     /**

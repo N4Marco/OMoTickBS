@@ -33,7 +33,7 @@ public class AdminCinemaController {
      */
     @GetMapping("/kyb")
     @PreAuthorize("hasAuthority('kyb:read')")
-    public ResponseEntity<ApiResponse<Page<CinemaKybSummaryResponse>>> getKybQueue(
+    public ResponseEntity<ApiResponse<Page<CinemaReviewSummaryResponse>>> getKybQueue(
             @RequestParam(defaultValue = "PENDING") CinemaStatus status,
             @PageableDefault(size = 20, sort = "submittedAt", direction = Sort.Direction.ASC) Pageable pageable
     ) {
@@ -48,7 +48,7 @@ public class AdminCinemaController {
      */
     @GetMapping("/kyb/{cinemaId}")
     @PreAuthorize("hasAuthority('kyb:read')")
-    public ResponseEntity<ApiResponse<CinemaKybDetailResponse>> getKybDetail(@PathVariable UUID cinemaId) {
+    public ResponseEntity<ApiResponse<CinemaKybOwnerDetailResponse>> getKybDetail(@PathVariable UUID cinemaId) {
         return ResponseEntity.ok(ApiResponse.success(adminCinemaService.getKybDetail(cinemaId)));
     }
 

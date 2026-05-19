@@ -35,17 +35,14 @@ import java.util.*;
 @RequiredArgsConstructor
 public class BrandKybService {
 
-    private static final String BRAND_DOCS_FOLDER  = "brands/documents";
-    private static final String BRAND_LOGOS_FOLDER = "brands/logos";
-
     private final BrandRepository brandRepository;
     private final BrandDocumentRepository brandDocumentRepository;
     private final CinemaRepository cinemaRepository;
     private final CinemaDocumentRepository cinemaDocumentRepository;
     private final VerificationMediaRepository verificationMediaRepository;
+    private final UserRoleScopeRepository userRoleScopeRepository;
 
     private final StorageService storageService;
-    private final UserRoleScopeRepository userRoleScopeRepository;
 
     /**
      * Kiểm tra tên brand bị trùng trong danh sách các brand đang active.
@@ -60,11 +57,11 @@ public class BrandKybService {
         if (brandId != null) {
             Brand brand = brandRepository.findById(brandId).orElse(null);
             if (brand != null && brand.getStatus() != BrandStatus.ACTIVE) {
-                exists = brandRepository.existsByNameIgnoreCaseAndStatusInAndBrandIdNot(
+                exists = brandRepository.existsByNameIgnoreCaseAndStatusInAndIdNot(
                         name, List.of(BrandStatus.PENDING, BrandStatus.ACTIVE), brandId
                 );
             } else {
-                exists = brandRepository.existsByNameIgnoreCaseAndBrandIdNot(name, brandId);
+                exists = brandRepository.existsByNameIgnoreCaseAndIdNot(name, brandId);
             }
         } else {
             exists = brandRepository.existsByNameIgnoreCaseAndStatus(name, BrandStatus.ACTIVE);
@@ -83,38 +80,33 @@ public class BrandKybService {
      * @throws AppException nếu tên Brand đã tồn tại và đang hoạt động
      */
     @Transactional
-    public BrandResponse createInfoDraft(CreateBrandRequest request, User currentUser, MultipartFile logoFile) {
-        // Ràng buộc: tài khoản chỉ được thuộc 1 scope brand hoặc cinema
-        if (userRoleScopeRepository.existsByUserAndBrandIsNotNull(currentUser)
-                || userRoleScopeRepository.existsByUserAndCinemaIsNotNull(currentUser)) {
-            throw new AppException(ErrorCode.ALREADY_EXISTS);
+    public BrandKybCreateResponse createInfoDraft(BrandKybCreateRequest request, User currentUser, MultipartFile logoFile) {
+        // Ràng buộc: tài khoản chỉ được thuộc 1 scope brand
+        if (userRoleScopeRepository.existsByUserAndBrandIsNotNull(currentUser)) {
+            throw new AppException(ErrorCode.CONFLICT);
         }
 
         // Ràng buộc: tài khoản chỉ được tạo 1 brand (không phân biệt trạng thái)
         if (brandRepository.existsByOwner(currentUser)) {
-            throw new AppException(ErrorCode.ALREADY_EXISTS);
+            throw new AppException(ErrorCode.CONFLICT);
         }
 
         if (brandRepository.existsByNameIgnoreCaseAndStatusIn(
                 request.name(), List.of(BrandStatus.PENDING, BrandStatus.ACTIVE))
         ) {
-            throw new AppException(ErrorCode.ALREADY_EXISTS);
-        }
-
-        String logoUrl = null;
-        if (logoFile != null && !logoFile.isEmpty()) {
-            logoUrl = storageService.uploadFile(logoFile, BRAND_LOGOS_FOLDER);
+            throw new AppException(ErrorCode.CONFLICT);
         }
 
         Brand brand = Brand.builder()
                 .name(request.name())
                 .description(request.description())
+                .hotline(request.hotline())
                 .owner(currentUser)
                 .status(BrandStatus.DRAFT)
-                .logoUrl(logoUrl)
+                .logoUrl(storageService.uploadFile(logoFile, StorageService.BRAND_DOCS_FOLDER))
                 .build();
 
-        return BrandResponse.from(brandRepository.save(brand));
+        return BrandKybCreateResponse.from(brandRepository.save(brand));
     }
 
     /**
@@ -128,16 +120,16 @@ public class BrandKybService {
      * @throws AppException nếu Brand không tồn tại, không ở trạng thái ACTIVE hoặc tên Brand mới đã bị trùng
      */
     @Transactional
-    public BrandResponse updateBrand(
+    public BrandKybUpdateResponse updateBrand(
             UUID brandId,
-            UpdateBrandRequest request,
+            BrandKybUpdateRequest request,
             MultipartFile logoFile,
             User currentUser
     ) {
         Brand brand = brandRepository.findById(brandId)
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
         // Trong trường hợp update draft, chỉ owner có quyền. Nếu là active thì check bằng permission brand:update.
-        if (brand.getStatus() == BrandStatus.DRAFT && brand.getOwner().getUserId() != currentUser.getUserId()) {
+        if (brand.getStatus() == BrandStatus.DRAFT && !brand.getOwner().getId().equals(currentUser.getId())) {
             throw new AppException(ErrorCode.FORBIDDEN);
         }
         if (brand.getStatus() == BrandStatus.PENDING) {
@@ -150,21 +142,21 @@ public class BrandKybService {
             }
             // Nếu là draft muốn đổi thông tin thì phải check trùng cả trong pending và active
             if (brand.getStatus() != BrandStatus.ACTIVE) {
-                if (brandRepository.existsByNameIgnoreCaseAndStatusInAndBrandIdNot(
-                        request.name(), List.of(BrandStatus.PENDING, BrandStatus.ACTIVE), brand.getBrandId())
+                if (brandRepository.existsByNameIgnoreCaseAndStatusInAndIdNot(
+                        request.name(), List.of(BrandStatus.PENDING, BrandStatus.ACTIVE), brand.getId())
                 ) {
-                    throw new AppException(ErrorCode.ALREADY_EXISTS);
+                    throw new AppException(ErrorCode.CONFLICT);
                 }
             } else {
-                if (brandRepository.existsByNameIgnoreCaseAndBrandIdNot(request.name(), brand.getBrandId())) {
-                    throw new AppException(ErrorCode.ALREADY_EXISTS);
+                if (brandRepository.existsByNameIgnoreCaseAndIdNot(request.name(), brand.getId())) {
+                    throw new AppException(ErrorCode.CONFLICT);
                 }
             }
             brand.setName(request.name());
         }
 
         if (logoFile != null && !logoFile.isEmpty()) {
-            String logoUrl = storageService.uploadFile(logoFile, BRAND_LOGOS_FOLDER);
+            String logoUrl = storageService.uploadFile(logoFile, StorageService.BRAND_LOGOS_FOLDER);
             brand.setLogoUrl(logoUrl);
         } else if (request.removeLogo() == true) {
             brand.setLogoUrl(null);
@@ -173,7 +165,10 @@ public class BrandKybService {
         if (request.description() != null) {
             brand.setDescription(request.description());
         }
-        return BrandResponse.from(brandRepository.save(brand));
+        if (request.hotline() != null) {
+            brand.setHotline(request.hotline());
+        }
+        return BrandKybUpdateResponse.from(brandRepository.save(brand));
     }
 
     /**
@@ -188,14 +183,49 @@ public class BrandKybService {
      * @throws AppException nếu ID không hợp lệ hoặc tải file thất bại
      */
     @Transactional
-    public DocumentUploadResponse uploadDocumentsDraft(
+    public BrandDocKybUploadResponse uploadDocumentsDraft(
             UUID brandId,
             String documentType,
             List<MultipartFile> files,
             String note,
             User currentUser
     ) {
-        return handleDocumentUpdate(brandId, documentType, files, List.of(), List.of(), note, currentUser);
+        Brand brand = brandRepository.findById(brandId)
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
+        // Nếu đang draft thì chỉ owner được upload/update document
+        if (brand.getStatus() == BrandStatus.DRAFT && !brand.getOwner().getId().equals(currentUser.getId())) {
+            throw new AppException(ErrorCode.FORBIDDEN);
+        }
+        BrandDocumentType docType = BrandDocumentType.valueOf(documentType);
+
+        // Không cho upload nếu đã tồn tại
+        if (brandDocumentRepository.existsByBrandAndDocumentType(brand, docType)) {
+            throw new AppException(ErrorCode.CONFLICT);
+        }
+
+        // Normalize
+        List<MultipartFile> newFiles = files == null ? List.of() : files.stream()
+                .filter(file -> file != null && !file.isEmpty())
+                .toList();
+
+        validateFileLimit(docType, newFiles.size());
+
+        // Lưu doc
+        BrandDocument doc = BrandDocument.builder()
+                .brand(brand)
+                .documentType(docType)
+                .build();
+
+        // Set document note
+        if (note != null) {
+            doc.setDocumentNote(note.isBlank() ? null : note);
+        }
+        brandDocumentRepository.save(doc);
+        brand.getDocuments().add(doc);
+
+        uploadAndAttachFiles(doc, newFiles);
+
+        return BrandDocKybUploadResponse.from(brandDocumentRepository.save(doc));
     }
 
     /**
@@ -212,19 +242,7 @@ public class BrandKybService {
      * @throws AppException nếu số lượng file vượt quá giới hạn
      */
     @Transactional
-    public DocumentUploadResponse updateDocumentDraft(
-            UUID brandId,
-            String documentType,
-            List<MultipartFile> files,
-            List<UUID> retainedIds,
-            List<UUID> deletedIds,
-            String note,
-            User currentUser
-    ) {
-        return handleDocumentUpdate(brandId, documentType, files, retainedIds, deletedIds, note, currentUser);
-    }
-
-    private DocumentUploadResponse handleDocumentUpdate(
+    public BrandDocKybUpdateResponse updateDocumentDraft(
             UUID brandId,
             String documentType,
             List<MultipartFile> files,
@@ -235,12 +253,20 @@ public class BrandKybService {
     ) {
         Brand brand = brandRepository.findById(brandId)
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
-        // Nếu đang draft thì chỉ owner được upload/update document, khi active thì check bằng permission brand:update
-        if (brand.getStatus() == BrandStatus.DRAFT && brand.getOwner().getUserId() != currentUser.getUserId()) {
+
+        if (brand.getStatus() != BrandStatus.DRAFT) {
+            throw new AppException(ErrorCode.INVALID_STATE);
+        }
+
+        // Nếu đang draft thì chỉ owner được upload/update document
+        if (!brand.getOwner().getId().equals(currentUser.getId())) {
             throw new AppException(ErrorCode.FORBIDDEN);
         }
+
         BrandDocumentType docType = BrandDocumentType.valueOf(documentType);
-        Optional<BrandDocument> currentDoc = brandDocumentRepository.findByBrandAndDocumentType(brand, docType);
+
+        BrandDocument currentDoc = brandDocumentRepository.findByBrandAndDocumentType(brand, docType)
+                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
 
         // Normalize
         List<MultipartFile> newFiles = files == null ? List.of() : files.stream()
@@ -249,76 +275,41 @@ public class BrandKybService {
         List<UUID> safeRetainedIds = retainedIds == null ? List.of() : retainedIds;
         List<UUID> safeDeletedIds = deletedIds == null ? List.of() : deletedIds;
 
-        // Kiểm tra vượt số lượng file
-        int maxFiles = switch (docType) {
-            case BUSINESS_REGISTRATION_CERTIFICATE -> 2;
-            case FILM_SCREENING_LICENSE, TRADEMARK_CERTIFICATE -> 1;
-        };
-
         int finalFileCount = safeRetainedIds.size() + newFiles.size();
-        if (finalFileCount > maxFiles) {
-            throw new AppException(ErrorCode.FILE_LIMIT);
-        }
+        validateFileLimit(docType, finalFileCount);
 
         // Nếu không có file nào thì xóa document, xóa files
         if (finalFileCount == 0) {
-            currentDoc.ifPresent(oldDoc -> {
-                for (VerificationMedia m : oldDoc.getMediaList()) {
-                    storageService.deleteFile(m.getFileUrl());
-                }
-                brand.getDocuments().remove(oldDoc);
-                brandDocumentRepository.delete(oldDoc);
-                brandDocumentRepository.flush();
-            });
-            return new DocumentUploadResponse(List.of());
+            for (VerificationMedia m : currentDoc.getMediaList()) {
+                storageService.deleteFile(m.getFileUrl());
+            }
+            brand.getDocuments().remove(currentDoc);
+            brandDocumentRepository.delete(currentDoc);
+            brandDocumentRepository.flush();
+            return null;
         }
 
-        // Lưu doc
-        BrandDocument doc = currentDoc.orElseGet(() -> BrandDocument.builder()
-                .brand(brand)
-                .documentType(docType)
-                .build()
+        // Nếu có note thì set
+        if (note != null) {
+            currentDoc.setDocumentNote(note.isBlank() ? null : note);
+        }
+
+        // Xóa các file yêu cầu xóa
+        if (!safeDeletedIds.isEmpty()) {
+            currentDoc.getMediaList().stream()
+                    .filter(m -> safeDeletedIds.contains(m.getId()))
+                    .forEach(m -> storageService.deleteFile(m.getFileUrl()));
+        }
+
+        // Cập nhật lại danh sách media (giữ lại các file hợp lệ)
+        currentDoc.getMediaList().removeIf(
+                m -> safeDeletedIds.contains(m.getId()) || !safeRetainedIds.contains(m.getId())
         );
 
-        if (note != null) {
-            doc.setDocumentNote(note.isBlank() ? null : note);
-        }
-
-        if (doc.getId() == null) {
-            doc = brandDocumentRepository.save(doc);
-            brand.getDocuments().add(doc);
-        }
-
-        // Nếu trong danh sách xóa có thì xóa
-        if (!safeDeletedIds.isEmpty()) {
-            List<VerificationMedia> toDelete = doc.getMediaList().stream()
-                    .filter(m -> safeDeletedIds.contains(m.getId()))
-                    .toList();
-            for (VerificationMedia m : toDelete) {
-                storageService.deleteFile(m.getFileUrl());
-                doc.getMediaList().remove(m);
-            }
-        }
-
-        // Xóa những id bị chồng chéo không trong retained
-        doc.getMediaList().removeIf(media -> !safeRetainedIds.contains(media.getId()));
-
         // Upload files trong Multipart
-        for (MultipartFile file : newFiles) {
-            MediaType fileType = MediaUtil.resolveMediaType(file.getOriginalFilename(), file.getContentType());
-            String fileUrl = storageService.uploadFile(file, BRAND_DOCS_FOLDER);
+        uploadAndAttachFiles(currentDoc, newFiles);
 
-            VerificationMedia media = VerificationMedia.builder()
-                    .brandDocument(doc)
-                    .fileUrl(fileUrl)
-                    .fileType(fileType)
-                    .build();
-            doc.getMediaList().add(media);
-            verificationMediaRepository.save(media);
-        }
-
-        doc = brandDocumentRepository.save(doc);
-        return new DocumentUploadResponse(List.of(doc.getId()));
+        return BrandDocKybUpdateResponse.from(brandDocumentRepository.save(currentDoc));
     }
 
     /**
@@ -330,13 +321,13 @@ public class BrandKybService {
      * @throws AppException nếu Brand không tồn tại hoặc không ở trạng thái DRAFT
      */
     @Transactional
-    public BrandResponse submit(UUID brandId, User currentUser) {
+    public BrandKybSubmitResponse submit(UUID brandId, User currentUser) {
         Brand brand = brandRepository.findById(brandId)
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
         if (brand.getStatus() != BrandStatus.DRAFT) {
             throw new AppException(ErrorCode.INVALID_STATE);
         }
-        if (brand.getOwner().getUserId() != currentUser.getUserId()) {
+        if (!brand.getOwner().getId().equals(currentUser.getId())) {
             throw new AppException(ErrorCode.FORBIDDEN);
         }
 
@@ -347,8 +338,9 @@ public class BrandKybService {
         }
         
         // Tìm và validate primary cinema
-        Cinema primaryCinema = cinemaRepository.findByBrand_BrandIdAndIsPrimaryTrue(brandId);
-        if (primaryCinema == null || primaryCinema.getStatus() != CinemaStatus.DRAFT) {
+        Cinema primaryCinema = cinemaRepository.findByBrand_IdAndIsPrimaryTrue(brandId)
+                .orElseThrow(() -> new AppException(ErrorCode.INVALID_STATE));
+        if (primaryCinema.getStatus() != CinemaStatus.DRAFT) {
             throw new AppException(ErrorCode.INVALID_STATE);
         }
 
@@ -369,7 +361,7 @@ public class BrandKybService {
         primaryCinema.setStatus(CinemaStatus.PENDING);
         primaryCinema.setSubmittedAt(now);
         primaryCinema.setRejectionMessage(null);
-        List<CinemaDocument> cinemaDocs = cinemaDocumentRepository.findAllByCinema_CinemaId(primaryCinema.getCinemaId());
+        List<CinemaDocument> cinemaDocs = cinemaDocumentRepository.findAllByCinema_Id(primaryCinema.getId());
         cinemaDocs.forEach(doc -> {
             doc.setVerificationStatus(VerificationStatus.PENDING);
             doc.setDocumentNote(null);
@@ -377,7 +369,7 @@ public class BrandKybService {
         cinemaDocumentRepository.saveAll(cinemaDocs);
         cinemaRepository.save(primaryCinema);
 
-        return BrandResponse.from(savedBrand);
+        return BrandKybSubmitResponse.from(savedBrand);
     }
 
     /**
@@ -387,9 +379,43 @@ public class BrandKybService {
      * @return Brand của user, hoặc null nếu chưa có
      */
     @Transactional(readOnly = true)
-    public BrandResponse getMyBrand(User currentUser) {
-        return brandRepository.findByOwner(currentUser)
-                .map(BrandResponse::from)
+    public BrandKybOwnerResponse getMyBrand(User currentUser) {
+        Brand brand = brandRepository.findByOwner(currentUser)
                 .orElse(null);
+        if (brand == null) {
+            return null;
+        }
+        Cinema cinema = cinemaRepository.findByBrand_IdAndIsPrimaryTrue(brand.getId())
+                .orElse(null);
+        return BrandKybOwnerResponse.from(brand, cinema);
+
+    }
+
+    // Private helper methods
+
+    private void validateFileLimit(BrandDocumentType docType, int totalFiles) {
+        int maxFiles = switch (docType) {
+            case BUSINESS_REGISTRATION_CERTIFICATE -> 2;
+            case FILM_SCREENING_LICENSE, TRADEMARK_CERTIFICATE -> 1;
+        };
+        if (totalFiles > maxFiles) {
+            throw new AppException(ErrorCode.FILE_LIMIT);
+        }
+    }
+
+    private void uploadAndAttachFiles(BrandDocument doc, List<MultipartFile> files) {
+        for (MultipartFile file : files) {
+            MediaType fileType = MediaUtil.resolveMediaType(file);
+            String fileUrl = storageService.uploadFile(file, StorageService.BRAND_DOCS_FOLDER);
+
+            VerificationMedia media = VerificationMedia.builder()
+                    .brandDocument(doc)
+                    .fileUrl(fileUrl)
+                    .fileType(fileType)
+                    .build();
+
+            doc.getMediaList().add(media);
+            verificationMediaRepository.save(media);
+        }
     }
 }

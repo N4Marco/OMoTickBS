@@ -33,20 +33,20 @@ public interface BrandRepository extends JpaRepository<Brand, UUID> {
     /**
      * Kiểm tra tồn tại theo tên trừ một id của brand (không phân biệt hoa thường).
      */
-    boolean existsByNameIgnoreCaseAndBrandIdNot(String name, UUID brandId);
+    boolean existsByNameIgnoreCaseAndIdNot(String name, UUID id);
 
 
     /**
      * Kiểm tra tồn tại theo tên trong các loại trạng thái và trừ một id của brand
      * (không phân biệt hoa thường).
      */
-    boolean existsByNameIgnoreCaseAndStatusAndBrandIdNot(String name, BrandStatus status, UUID brandId);
+    boolean existsByNameIgnoreCaseAndStatusAndIdNot(String name, BrandStatus status, UUID id);
 
     /**
      * Kiểm tra tồn tại theo tên trong các loại trạng thái và trừ một id của brand
      * (không phân biệt hoa thường).
      */
-    boolean existsByNameIgnoreCaseAndStatusInAndBrandIdNot(String name, Collection<BrandStatus> statuses, UUID brandId);
+    boolean existsByNameIgnoreCaseAndStatusInAndIdNot(String name, Collection<BrandStatus> statuses, UUID id);
 
     /**
      * Kiểm tra user đã là owner của bất kỳ brand nào chưa (không phân biệt trạng thái).
@@ -55,26 +55,28 @@ public interface BrandRepository extends JpaRepository<Brand, UUID> {
 
     /**
      * Lấy danh sách Brand theo status kèm owner.
-     * countQuery riêng để tránh lỗi khi Spring Data tự sinh count từ FETCH JOIN.
      */
     @Query(value =
-                "SELECT b FROM Brand b " +
-                "LEFT JOIN FETCH b.owner " +
-                "WHERE b.status = :status",
-           countQuery =
-                "SELECT COUNT(b) FROM Brand b " +
-                "WHERE b.status = :status"
+            "SELECT b AS brand, c AS primaryCinema " +
+            "FROM Brand b " +
+            "LEFT JOIN FETCH b.owner " +
+            "LEFT JOIN Cinema c ON c.brand = b AND c.isPrimary = true " +
+            "WHERE b.status = :status",
+            countQuery =
+            "SELECT COUNT(b) FROM Brand b " +
+            "WHERE b.status = :status"
     )
-    Page<Brand> findAllByStatusWithOwner(@Param("status") BrandStatus status, Pageable pageable);
+    Page<Object[]> findAllByStatusWithOwnerAndPrimaryCinema(@Param("status") BrandStatus status, Pageable pageable);
 
     /**
-     * Lấy Brand kèm owner, toàn bộ brand_documents và media của từng document.
+     * Lấy Brand kèm owner
      */
-    @Query("SELECT b FROM Brand b " +
-           "LEFT JOIN FETCH b.owner " +
-           "WHERE b.brandId = :brandId"
+    @Query(value =
+            "SELECT b FROM Brand b " +
+            "LEFT JOIN FETCH b.owner " +
+            "WHERE b.id = :id"
     )
-    Optional<Brand> findByIdWithOwnerAndDocuments(@Param("brandId") UUID brandId);
+    Optional<Brand> findByIdWithOwnerAndDocuments(@Param("id") UUID id);
 
     /**
      * Lấy brand của user.

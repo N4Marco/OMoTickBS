@@ -8,13 +8,12 @@ import com.n4marco.omotickbsserver.brand.messaging.BrandApprovedEvent;
 import com.n4marco.omotickbsserver.brand.messaging.BrandRejectedEvent;
 import com.n4marco.omotickbsserver.brand.repository.BrandDocumentRepository;
 import com.n4marco.omotickbsserver.brand.repository.BrandRepository;
-import com.n4marco.omotickbsserver.cinema.dto.CinemaDocumentDto;
-import com.n4marco.omotickbsserver.cinema.dto.CinemaDto;
 import com.n4marco.omotickbsserver.cinema.entity.Cinema;
 import com.n4marco.omotickbsserver.cinema.entity.CinemaDocument;
 import com.n4marco.omotickbsserver.cinema.entity.CinemaStatus;
 import com.n4marco.omotickbsserver.cinema.repository.CinemaDocumentRepository;
 import com.n4marco.omotickbsserver.cinema.repository.CinemaRepository;
+import com.n4marco.omotickbsserver.shared.entity.LogEntityType;
 import com.n4marco.omotickbsserver.shared.entity.StatusActionLog;
 import com.n4marco.omotickbsserver.shared.entity.VerificationStatus;
 import com.n4marco.omotickbsserver.shared.exception.AppException;
@@ -36,7 +35,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.OffsetDateTime;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -70,8 +68,14 @@ public class AdminBrandService {
                         pageable.getPageSize(),
                         Sort.by("createdAt").ascending())
                 : pageable;
-        return brandRepository.findAllByStatusWithOwner(status, effective)
-                .map(BrandReviewSummaryResponse::from);
+        Page<Object[]> resultPage = brandRepository.findAllByStatusWithOwnerAndPrimaryCinema(status, effective);
+
+        return resultPage.map(row -> {
+            Brand brand = (Brand) row[0];
+            Cinema cinema = (Cinema) row[1];
+
+            return BrandReviewSummaryResponse.from(brand, cinema);
+        });
     }
 
     /**
@@ -85,22 +89,11 @@ public class AdminBrandService {
     public BrandReviewDetailResponse getBrandReviewDetail(UUID brandId) {
         Brand brand = brandRepository.findByIdWithOwnerAndDocuments(brandId)
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
+        Cinema cinema = cinemaRepository.findByBrand_IdAndIsPrimaryTrue(brand.getId())
+                .orElse(null);
 
-        List<BrandDocumentDto> brandDocDtos = brand.getDocuments().stream()
-                .map(BrandDocumentDto::from)
-                .toList();
 
-        Cinema primaryCinema = cinemaRepository.findByBrand_BrandIdAndIsPrimaryTrue(brandId);
-
-        CinemaDto cinemaDto = CinemaDto.from(primaryCinema);
-
-        List<CinemaDocumentDto> cinemaDocDtos = cinemaDocumentRepository.findAllByCinema_CinemaId(
-                primaryCinema.getCinemaId()
-        ).stream()
-                .map(CinemaDocumentDto::from)
-                .toList();
-
-        return BrandReviewDetailResponse.from(brand, brandDocDtos, cinemaDto, cinemaDocDtos);
+        return BrandReviewDetailResponse.from(brand, cinema);
     }
 
     /**
@@ -112,7 +105,7 @@ public class AdminBrandService {
      * @throws AppException nếu không tìm thấy Brand hoặc Brand không ở trạng thái PENDING
      */
     @Transactional
-    public BrandApproveResponse approveBrand(UUID brandId, User currentUser) {
+    public BrandKybApproveResponse approveBrand(UUID brandId, User currentUser) {
         Brand brand = brandRepository.findByIdWithOwnerAndDocuments(brandId)
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
         if (brand.getStatus() != BrandStatus.PENDING) {
@@ -134,17 +127,20 @@ public class AdminBrandService {
 
         // Activate brand
         brand.setStatus(BrandStatus.ACTIVE);
+        brand.setActivatedAt(now);
+        brand.setActivatedBy(currentUser);
         Brand savedBrand = brandRepository.save(brand);
 
-        Cinema primaryCinema = cinemaRepository.findByBrand_BrandIdAndIsPrimaryTrue(brandId);
+        Cinema primaryCinema = cinemaRepository.findByBrand_IdAndIsPrimaryTrue(brandId)
+                .orElseThrow(() -> new AppException(ErrorCode.INVALID_STATE));
 
         // Verify documents
         List<CinemaDocument> cinemaDocs = cinemaDocumentRepository
-                .findAllByCinema_CinemaIdAndDocumentNumberIsNotNull(primaryCinema.getCinemaId());
+                .findAllByCinema_IdAndDocumentNumberIsNotNull(primaryCinema.getId());
         cinemaDocs.forEach(doc -> {
             doc.setVerificationStatus(VerificationStatus.VERIFIED);
-            doc.setVerifiedBy(currentUser);
             doc.setVerifiedAt(now);
+            doc.setVerifiedBy(currentUser);
         });
         cinemaDocumentRepository.saveAll(cinemaDocs);
 
@@ -158,8 +154,8 @@ public class AdminBrandService {
 
         // Lưu action log cho cinema
         statusActionLogRepository.save(StatusActionLog.builder()
-                .entityType("CINEMA")
-                .entityId(primaryCinema.getCinemaId())
+                .entityType(LogEntityType.CINEMA)
+                .entityId(primaryCinema.getId())
                 .previousStatus(previousCinemaStatus.name())
                 .nextStatus(CinemaStatus.ACTIVE.name())
                 .actionBy(currentUser)
@@ -176,7 +172,7 @@ public class AdminBrandService {
 
         // Lưu action log cho brand
         statusActionLogRepository.save(StatusActionLog.builder()
-                .entityType("BRAND")
+                .entityType(LogEntityType.BRAND)
                 .entityId(brandId)
                 .previousStatus(BrandStatus.PENDING.name())
                 .nextStatus(BrandStatus.ACTIVE.name())
@@ -187,7 +183,7 @@ public class AdminBrandService {
         // Publish event approve
         eventPublisher.publishEvent(new BrandApprovedEvent(brandId, brand.getOwner().getEmail()));
 
-        return BrandApproveResponse.from(savedBrand);
+        return BrandKybApproveResponse.from(savedBrand);
     }
 
     /**
@@ -200,7 +196,7 @@ public class AdminBrandService {
      * @throws AppException nếu không tìm thấy Brand, Brand không ở trạng thái PENDING hoặc lý do bị trống
      */
     @Transactional
-    public BrandRejectResponse rejectBrand(UUID brandId, String reason, User currentUser) {
+    public BrandKybRejectResponse rejectBrand(UUID brandId, String reason, User currentUser) {
         Brand brand = brandRepository.findByIdWithOwnerAndDocuments(brandId)
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
 
@@ -216,10 +212,10 @@ public class AdminBrandService {
             doc.setVerificationStatus(VerificationStatus.DRAFT);
         });
         brandDocumentRepository.saveAll(brandDocs);
-        brandRepository.save(brand);
+        Brand savedBrand = brandRepository.save(brand);
 
         statusActionLogRepository.save(StatusActionLog.builder()
-                .entityType("BRAND")
+                .entityType(LogEntityType.BRAND)
                 .entityId(brandId)
                 .previousStatus(BrandStatus.PENDING.name())
                 .nextStatus(BrandStatus.DRAFT.name())
@@ -229,12 +225,13 @@ public class AdminBrandService {
         );
 
         // Reject Primary Cinema
-        Cinema primaryCinema = cinemaRepository.findByBrand_BrandIdAndIsPrimaryTrue(brandId);
-        if (primaryCinema != null && primaryCinema.getStatus() == CinemaStatus.PENDING) {
+        Cinema primaryCinema = cinemaRepository.findByBrand_IdAndIsPrimaryTrue(brandId)
+                .orElseThrow(() -> new AppException(ErrorCode.INVALID_STATE));
+        if (primaryCinema.getStatus() == CinemaStatus.PENDING) {
             primaryCinema.setStatus(CinemaStatus.DRAFT);
             primaryCinema.setRejectionMessage(reason);
-            List<CinemaDocument> cinemaDocs = cinemaDocumentRepository.findAllByCinema_CinemaId(
-                    primaryCinema.getCinemaId()
+            List<CinemaDocument> cinemaDocs = cinemaDocumentRepository.findAllByCinema_Id(
+                    primaryCinema.getId()
             );
             cinemaDocs.forEach(doc -> {
                 doc.setVerificationStatus(VerificationStatus.DRAFT);
@@ -243,8 +240,8 @@ public class AdminBrandService {
             cinemaRepository.save(primaryCinema);
 
             statusActionLogRepository.save(StatusActionLog.builder()
-                    .entityType("CINEMA")
-                    .entityId(primaryCinema.getCinemaId())
+                    .entityType(LogEntityType.CINEMA)
+                    .entityId(primaryCinema.getId())
                     .previousStatus(CinemaStatus.PENDING.name())
                     .nextStatus(CinemaStatus.DRAFT.name())
                     .actionDescription(reason)
@@ -255,6 +252,6 @@ public class AdminBrandService {
 
         eventPublisher.publishEvent(new BrandRejectedEvent(brandId, brand.getOwner().getEmail(), reason));
 
-        return new BrandRejectResponse(brandId, brand.getName(), reason);
+        return BrandKybRejectResponse.from(savedBrand, reason);
     }
 }

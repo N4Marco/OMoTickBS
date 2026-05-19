@@ -1,13 +1,13 @@
 package com.n4marco.omotickbsserver.cinema.service;
 
+import com.n4marco.omotickbsserver.brand.entity.Brand;
 import com.n4marco.omotickbsserver.cinema.dto.*;
 import com.n4marco.omotickbsserver.cinema.entity.Cinema;
-import com.n4marco.omotickbsserver.cinema.entity.CinemaDocument;
 import com.n4marco.omotickbsserver.cinema.entity.CinemaStatus;
 import com.n4marco.omotickbsserver.cinema.messaging.CinemaKybApprovedEvent;
 import com.n4marco.omotickbsserver.cinema.messaging.CinemaKybRejectedEvent;
-import com.n4marco.omotickbsserver.cinema.repository.CinemaDocumentRepository;
 import com.n4marco.omotickbsserver.cinema.repository.CinemaRepository;
+import com.n4marco.omotickbsserver.shared.entity.LogEntityType;
 import com.n4marco.omotickbsserver.shared.entity.StatusActionLog;
 import com.n4marco.omotickbsserver.shared.entity.VerificationStatus;
 import com.n4marco.omotickbsserver.shared.exception.AppException;
@@ -25,7 +25,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.OffsetDateTime;
-import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Slf4j
@@ -34,7 +34,6 @@ import java.util.UUID;
 public class AdminCinemaService {
 
     private final CinemaRepository cinemaRepository;
-    private final CinemaDocumentRepository cinemaDocumentRepository;
     private final StatusActionLogRepository statusActionLogRepository;
 
     private final ApplicationEventPublisher eventPublisher;
@@ -47,13 +46,14 @@ public class AdminCinemaService {
      * @return Trang danh sách các Cinema KYB kèm thông tin tóm tắt
      */
     @Transactional(readOnly = true)
-    public Page<CinemaKybSummaryResponse> getKybQueue(CinemaStatus status, Pageable pageable) {
+    public Page<CinemaReviewSummaryResponse> getKybQueue(CinemaStatus status, Pageable pageable) {
         Pageable effective = pageable.getSort().isUnsorted()
                 ? PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
                 Sort.by("submittedAt").ascending())
                 : pageable;
+
         return cinemaRepository.findAllByStatusWithBrand(status, effective)
-                .map(CinemaKybSummaryResponse::from);
+                .map(CinemaReviewSummaryResponse::from);
     }
 
     /**
@@ -64,14 +64,13 @@ public class AdminCinemaService {
      * @throws AppException nếu không tìm thấy Cinema
      */
     @Transactional(readOnly = true)
-    public CinemaKybDetailResponse getKybDetail(UUID cinemaId) {
-        Cinema cinema = cinemaRepository.findByIdWithBrandAndDocuments(cinemaId)
-                .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
-
-        List<CinemaDocumentDto> documentDtos = cinema.getDocuments().stream()
-                .map(CinemaDocumentDto::from)
-                .toList();
-        return CinemaKybDetailResponse.from(cinema, documentDtos);
+    public CinemaKybOwnerDetailResponse getKybDetail(UUID cinemaId) {
+        Cinema cinema = cinemaRepository.findById(cinemaId)
+                .orElse(null);
+        if (cinema == null) {
+            return null;
+        }
+        return CinemaKybOwnerDetailResponse.from(cinema);
     }
 
     /**
@@ -91,35 +90,28 @@ public class AdminCinemaService {
             throw new AppException(ErrorCode.INVALID_STATE);
         }
 
+        // Duyệt tất cả documents
         OffsetDateTime now = OffsetDateTime.now();
-
-        List<CinemaDocument> requiredDocs = cinema.getDocuments().stream()
+        cinema.getDocuments().stream()
                 .filter(doc -> doc.getDocumentNumber() != null)
-                .toList();
-        requiredDocs.forEach(doc -> {
-            doc.setVerificationStatus(VerificationStatus.VERIFIED);
-            doc.setVerifiedBy(currentUser);
-            doc.setVerifiedAt(now);
-        });
-        cinemaDocumentRepository.saveAll(requiredDocs);
+                .forEach(doc -> {
+                    doc.setVerificationStatus(VerificationStatus.VERIFIED);
+                    doc.setVerifiedBy(currentUser);
+                    doc.setVerifiedAt(now);
+                });
 
+        // Chuyển status của cinema sang active, ghi thông tin verify
         cinema.setStatus(CinemaStatus.ACTIVE);
-        Cinema savedCinema = cinemaRepository.save(cinema);
+        cinema.setVerifyAt(now);
+        cinema.setVerifyBy(currentUser.getFullName());
 
-        statusActionLogRepository.save(StatusActionLog.builder()
-                .entityType("CINEMA")
-                .entityId(cinemaId)
-                .previousStatus(CinemaStatus.PENDING.name())
-                .nextStatus(CinemaStatus.ACTIVE.name())
-                .actionBy(currentUser)
-                .build());
+        // Ghi log và bắn event
+        saveStatusActionLog(cinemaId, CinemaStatus.PENDING, CinemaStatus.ACTIVE, null, currentUser);
+        eventPublisher.publishEvent(
+                new CinemaKybApprovedEvent(cinemaId, cinema.getName(), extractOwnerEmail(cinema))
+        );
 
-        String ownerEmail = cinema.getBrand() != null && cinema.getBrand().getOwner() != null
-                ? cinema.getBrand().getOwner().getEmail()
-                : null;
-        eventPublisher.publishEvent(new CinemaKybApprovedEvent(cinemaId, cinema.getName(), ownerEmail));
-
-        return CinemaKybApproveResponse.from(savedCinema);
+        return CinemaKybApproveResponse.from(cinemaRepository.save(cinema));
     }
 
     /**
@@ -139,35 +131,51 @@ public class AdminCinemaService {
 
         Cinema cinema = cinemaRepository.findByIdWithBrandAndDocuments(cinemaId)
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
-
         if (cinema.getStatus() != CinemaStatus.PENDING ) {
             throw new AppException(ErrorCode.INVALID_STATE);
         }
 
-        List<CinemaDocument> allDocs = cinema.getDocuments();
-        allDocs.forEach(doc -> {
+        // Chuyển toàn bộ tài liệu về DRAFT kèm lý do từ chối
+        cinema.getDocuments().forEach(doc -> {
             doc.setVerificationStatus(VerificationStatus.DRAFT);
             doc.setDocumentNote(reason);
         });
-        cinemaDocumentRepository.saveAll(allDocs);
 
+        // Chuyển state của cinema về draft
         cinema.setStatus(CinemaStatus.DRAFT);
-        Cinema savedCinema = cinemaRepository.save(cinema);
 
+        // Ghi log và bắn event
+        saveStatusActionLog(cinemaId, CinemaStatus.PENDING, CinemaStatus.DRAFT, reason, currentUser);
+        eventPublisher.publishEvent(
+                new CinemaKybRejectedEvent(cinemaId, cinema.getName(), extractOwnerEmail(cinema), reason)
+        );
+
+        return CinemaKybRejectResponse.from(cinemaRepository.save(cinema));
+    }
+
+    // Private helper methods --------------------------------------------------
+
+    private String extractOwnerEmail(Cinema cinema) {
+        return Optional.ofNullable(cinema.getBrand())
+                .map(Brand::getOwner)
+                .map(User::getEmail)
+                .orElse(null);
+    }
+
+    private void saveStatusActionLog(
+            UUID entityId,
+            CinemaStatus previous,
+            CinemaStatus next,
+            String description,
+            User actor
+    ) {
         statusActionLogRepository.save(StatusActionLog.builder()
-                .entityType("CINEMA")
-                .entityId(cinemaId)
-                .previousStatus(CinemaStatus.PENDING.name())
-                .nextStatus(CinemaStatus.DRAFT.name())
-                .actionDescription(reason)
-                .actionBy(currentUser)
+                .entityType(LogEntityType.CINEMA)
+                .entityId(entityId)
+                .previousStatus(previous.name())
+                .nextStatus(next.name())
+                .actionDescription(description)
+                .actionBy(actor)
                 .build());
-
-        String ownerEmail = cinema.getBrand() != null && cinema.getBrand().getOwner() != null
-                ? cinema.getBrand().getOwner().getEmail()
-                : null;
-        eventPublisher.publishEvent(new CinemaKybRejectedEvent(cinemaId, cinema.getName(), ownerEmail, reason));
-
-        return CinemaKybRejectResponse.from(savedCinema, reason);
     }
 }

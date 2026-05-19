@@ -1,12 +1,10 @@
 package com.n4marco.omotickbsserver.cinema.controller;
 
-import com.n4marco.omotickbsserver.brand.dto.DocumentUploadResponse;
 import com.n4marco.omotickbsserver.cinema.dto.*;
 import com.n4marco.omotickbsserver.cinema.entity.CinemaDocumentType;
 import com.n4marco.omotickbsserver.cinema.service.CinemaKybService;
 import com.n4marco.omotickbsserver.shared.response.ApiResponse;
 import com.n4marco.omotickbsserver.shared.validation.ValidFileSize;
-import com.n4marco.omotickbsserver.shared.validation.ValidFileType;
 import com.n4marco.omotickbsserver.shared.validation.ValueOfEnum;
 import com.n4marco.omotickbsserver.user.entity.User;
 import jakarta.validation.Valid;
@@ -38,11 +36,12 @@ public class CinemaKybController {
      */
     @PreAuthorize("@securityCheckService.hasBrandPermission(#brandId,'cinema:create')")
     @PostMapping(value = "/{brandId}/draft")
-    public ResponseEntity<ApiResponse<CreateCinemaResponse>> createInfoDraft(
+    public ResponseEntity<ApiResponse<CinemaKybCreateResponse>> createInfoDraft(
             @PathVariable UUID brandId,
-            @Valid @RequestBody CreateCinemaRequest request
+            @Valid @RequestBody CinemaKybCreateRequest request,
+            @ValidFileSize @RequestPart(value = "logo", required = false) MultipartFile logoFile
     ) {
-        CreateCinemaResponse result = cinemaKybService.createInfoDraft(brandId, request);
+        CinemaKybCreateResponse result = cinemaKybService.createInfoDraft(brandId, request, logoFile);
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(result));
     }
 
@@ -53,9 +52,9 @@ public class CinemaKybController {
      */
     @PreAuthorize("@securityCheckService.hasCinemaPermission(#cinemaId,'cinema:update')")
     @PatchMapping(value = "/{cinemaId}/draft")
-    public ResponseEntity<ApiResponse<CinemaResponse>> updateInfoDraft(
+    public ResponseEntity<ApiResponse<CinemaKybUpdateResponse>> updateInfoDraft(
             @PathVariable UUID cinemaId,
-            @Valid @RequestBody UpdateCinemaRequest request
+            @Valid @RequestBody CinemaKybUpdateRequest request
     ) {
         return ResponseEntity.ok(ApiResponse.success(cinemaKybService.updateInfoDraft(cinemaId, request)));
     }
@@ -67,13 +66,13 @@ public class CinemaKybController {
      */
     @PreAuthorize("@securityCheckService.hasCinemaPermission(#cinemaId,'cinema:update')")
     @PostMapping(value = "/{cinemaId}/documents/{documentType}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<ApiResponse<DocumentUploadResponse>> uploadDocumentsDraft(
+    public ResponseEntity<ApiResponse<CinemaDocKybUploadResponse>> uploadDocumentsDraft(
             @PathVariable UUID cinemaId,
             @PathVariable @ValueOfEnum(enumClass = CinemaDocumentType.class) String documentType,
-            @ValidFileType @ValidFileSize @RequestPart(value = "new_files") List<MultipartFile> newFiles,
+            @ValidFileSize @RequestPart(value = "new_files") List<MultipartFile> newFiles,
             @RequestParam(value = "note", required = false) String note
     ) {
-        DocumentUploadResponse result = cinemaKybService.uploadDocumentsDraft(cinemaId, documentType, newFiles, note);
+        CinemaDocKybUploadResponse result = cinemaKybService.uploadDocumentsDraft(cinemaId, documentType, newFiles, note);
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(result));
     }
 
@@ -84,15 +83,15 @@ public class CinemaKybController {
      */
     @PreAuthorize("@securityCheckService.hasCinemaPermission(#cinemaId,'cinema:update')")
     @PatchMapping(value = "/{cinemaId}/documents/{documentType}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<ApiResponse<DocumentUploadResponse>> updateDocumentDraft(
+    public ResponseEntity<ApiResponse<CinemaDocKybUpdateResponse>> updateDocumentDraft(
             @PathVariable UUID cinemaId,
             @PathVariable String documentType,
-            @ValidFileType @ValidFileSize @RequestPart(value = "new_files", required = false) List<MultipartFile> newFiles,
+            @ValidFileSize @RequestPart(value = "new_files", required = false) List<MultipartFile> newFiles,
             @RequestParam(value = "retained_ids", required = false) List<UUID> retainedIds,
             @RequestParam(value = "deleted_ids", required = false) List<UUID> deletedIds,
             @RequestParam(value = "note", required = false) String note
     ) {
-        DocumentUploadResponse result = cinemaKybService.updateDocumentDraft(
+        CinemaDocKybUpdateResponse result = cinemaKybService.updateDocumentDraft(
                 cinemaId,
                 documentType,
                 newFiles,
@@ -110,11 +109,23 @@ public class CinemaKybController {
      */
     @PreAuthorize("@securityCheckService.hasCinemaPermission(#cinemaId,'cinema:create')")
     @PostMapping("/{cinemaId}/submit")
-    public ResponseEntity<ApiResponse<CinemaResponse>> submit(
+    public ResponseEntity<ApiResponse<CinemaKybSubmitResponse>> submit(
             @PathVariable UUID cinemaId,
             @AuthenticationPrincipal User currentUser
     ) {
-        CinemaResponse result = cinemaKybService.submit(cinemaId, currentUser);
+        CinemaKybSubmitResponse result = cinemaKybService.submit(cinemaId, currentUser);
+        return ResponseEntity.ok(ApiResponse.success(result));
+    }
+
+    /**
+     * GET /api/v1/cinemas/kyb/{cinemaId}/detail
+     *
+     * <p> Lấy chi tiết hồ sơ KYB Cinema.
+     */
+    @PreAuthorize("@securityCheckService.hasCinemaPermission(#cinemaId,'cinema:read')")
+    @GetMapping("/{cinemaId}/detail")
+    public ResponseEntity<ApiResponse<CinemaKybOwnerDetailResponse>> getCinemaKybDetail(@PathVariable UUID cinemaId) {
+        CinemaKybOwnerDetailResponse result = cinemaKybService.getCinemaKybDetail(cinemaId);
         return ResponseEntity.ok(ApiResponse.success(result));
     }
 
@@ -123,10 +134,10 @@ public class CinemaKybController {
      *
      * <p> Danh sách rạp thuộc brand.
      */
-    @PreAuthorize("@securityCheckService.hasBrandPermission(#brandId,'brand:read')")
+    @PreAuthorize("@securityCheckService.hasBrandPermission(#brandId,'cinema:read')")
     @GetMapping("/{brandId}/cinemas")
-    public ResponseEntity<ApiResponse<List<CinemaResponse>>> getCinemasByBrand(@PathVariable UUID brandId) {
-        List<CinemaResponse> result = cinemaKybService.getCinemasByBrand(brandId);
+    public ResponseEntity<ApiResponse<List<CinemaReviewSummaryResponse>>> getCinemasByBrand(@PathVariable UUID brandId) {
+        List<CinemaReviewSummaryResponse> result = cinemaKybService.getCinemasByBrand(brandId);
         return ResponseEntity.ok(ApiResponse.success(result));
     }
 }

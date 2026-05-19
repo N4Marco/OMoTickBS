@@ -12,13 +12,13 @@ import java.util.UUID;
 
 public interface UserRoleScopeRepository extends JpaRepository<UserRoleScope, UUID> {
 
-    List<UserRoleScope> findByUser_UserId(UUID userId);
+    List<UserRoleScope> findByUser_Id(UUID userId);
 
     /**
      * Kiểm tra idempotency trước khi INSERT user_role_scopes mới.
      * Tránh vi phạm UNIQUE NULLS NOT DISTINCT (user_id, role_id, brand_id, cinema_id).
      */
-    boolean existsByUser_UserIdAndRole_RoleNameAndBrand_BrandId(UUID userId, String roleName, UUID brandId);
+    boolean existsByUser_IdAndRole_RoleNameAndBrand_Id(UUID userId, String roleName, UUID brandId);
 
     boolean existsByUserAndRoleAndBrandAndCinema(User user, Role role, Brand brand, Cinema cinema);
 

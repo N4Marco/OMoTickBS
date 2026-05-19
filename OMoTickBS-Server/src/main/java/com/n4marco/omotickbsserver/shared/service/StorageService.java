@@ -4,6 +4,7 @@ import com.cloudinary.Cloudinary;
 import com.cloudinary.utils.ObjectUtils;
 import com.n4marco.omotickbsserver.shared.exception.AppException;
 import com.n4marco.omotickbsserver.shared.exception.ErrorCode;
+import com.n4marco.omotickbsserver.shared.repository.VerificationMediaRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -16,6 +17,10 @@ import java.util.Map;
 @Service
 @RequiredArgsConstructor
 public class StorageService {
+
+    public static final String CINEMA_DOCS_FOLDER = "cinemas/documents";
+    public static final String BRAND_DOCS_FOLDER = "brands/documents";
+    public static final String BRAND_LOGOS_FOLDER = "brands/logos";
 
     private final Cloudinary cloudinary;
 

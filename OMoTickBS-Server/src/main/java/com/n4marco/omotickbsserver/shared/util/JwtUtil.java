@@ -15,7 +15,6 @@ import javax.crypto.SecretKey;
 import java.util.Date;
 import java.util.UUID;
 
-@Slf4j
 @Component
 @RequiredArgsConstructor
 public class JwtUtil {
@@ -45,7 +44,7 @@ public class JwtUtil {
 
         return Jwts.builder()
                 .id(UUID.randomUUID().toString())
-                .subject(user.getUserId().toString())
+                .subject(user.getId().toString())
                 .claim("email", user.getEmail())
                 .issuedAt(now)
                 .expiration(expiry)

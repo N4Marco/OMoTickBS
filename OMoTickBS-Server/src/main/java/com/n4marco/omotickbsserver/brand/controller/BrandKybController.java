@@ -1,11 +1,9 @@
 package com.n4marco.omotickbsserver.brand.controller;
 
 import com.n4marco.omotickbsserver.brand.dto.*;
-import com.n4marco.omotickbsserver.brand.entity.BrandStatus;
 import com.n4marco.omotickbsserver.brand.service.BrandKybService;
 import com.n4marco.omotickbsserver.brand.entity.BrandDocumentType;
 import com.n4marco.omotickbsserver.shared.validation.ValidFileSize;
-import com.n4marco.omotickbsserver.shared.validation.ValidFileType;
 import com.n4marco.omotickbsserver.shared.validation.ValueOfEnum;
 import com.n4marco.omotickbsserver.shared.response.ApiResponse;
 import com.n4marco.omotickbsserver.user.entity.User;
@@ -23,7 +21,6 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.UUID;
-import org.springframework.security.access.prepost.PreAuthorize;
 
 @RestController
 @RequestMapping("/brands/kyb")
@@ -53,12 +50,12 @@ public class BrandKybController {
      * <p> Tạo mới bản nháp hồ sơ Brand.
      */
     @PostMapping(value = "/draft", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<ApiResponse<BrandResponse>> createInfoDraft(
-            @Valid @ModelAttribute CreateBrandRequest request,
-            @ValidFileSize @RequestPart(value = "logo", required = false) MultipartFile logo,
+    public ResponseEntity<ApiResponse<BrandKybCreateResponse>> createInfoDraft(
+            @Valid @ModelAttribute BrandKybCreateRequest request,
+            @ValidFileSize @RequestPart(value = "logo", required = false) MultipartFile logoFile,
             @AuthenticationPrincipal User currentUser
     ) {
-        BrandResponse result = brandKybService.createInfoDraft(request, currentUser, logo);
+        BrandKybCreateResponse result = brandKybService.createInfoDraft(request, currentUser, logoFile);
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(result));
     }
 
@@ -68,9 +65,9 @@ public class BrandKybController {
      * <p> Cập nhật thông tin Brand.
      */
     @PatchMapping(value = "/{brandId}/draft", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<ApiResponse<BrandResponse>> updateInfoDraft(
+    public ResponseEntity<ApiResponse<BrandKybUpdateResponse>> updateInfoDraft(
             @PathVariable UUID brandId,
-            @Valid @ModelAttribute UpdateBrandRequest request,
+            @Valid @ModelAttribute BrandKybUpdateRequest request,
             @ValidFileSize @RequestPart(required = false) MultipartFile logo,
             @AuthenticationPrincipal User currentUser
     ) {
@@ -83,14 +80,14 @@ public class BrandKybController {
      * <p> Tải lên các tài liệu xác thực cho hồ sơ Brand theo từng loại.
      */
     @PostMapping(value = "/{brandId}/documents/{documentType}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<ApiResponse<DocumentUploadResponse>> uploadDocumentsDraft(
+    public ResponseEntity<ApiResponse<BrandDocKybUploadResponse>> uploadDocumentsDraft(
             @PathVariable UUID brandId,
             @PathVariable @ValueOfEnum(enumClass = BrandDocumentType.class) String documentType,
-            @ValidFileType @ValidFileSize @RequestPart(value = "new_files") List<MultipartFile> newFiles,
+            @ValidFileSize @RequestPart(value = "new_files") List<MultipartFile> newFiles,
             @RequestParam(value = "note", required = false) String note,
             @AuthenticationPrincipal User currentUser
     ) {
-        DocumentUploadResponse result = brandKybService.uploadDocumentsDraft(
+        BrandDocKybUploadResponse result = brandKybService.uploadDocumentsDraft(
                 brandId,
                 documentType,
                 newFiles,
@@ -106,16 +103,16 @@ public class BrandKybController {
      * <p> Update các tài liệu xác thực cho hồ sơ Brand theo từng loại.
      */
     @PatchMapping(value = "/{brandId}/documents/{documentType}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<ApiResponse<DocumentUploadResponse>> updateDocumentDraft(
+    public ResponseEntity<ApiResponse<BrandDocKybUpdateResponse>> updateDocumentDraft(
             @PathVariable UUID brandId,
             @PathVariable @ValueOfEnum(enumClass = BrandDocumentType.class) String documentType,
-            @ValidFileType @ValidFileSize @RequestPart(value = "new_files", required = false) List<MultipartFile> newFiles,
+            @ValidFileSize @RequestPart(value = "new_files", required = false) List<MultipartFile> newFiles,
             @RequestParam(value = "retained_ids", required = false) List<UUID> retainedIds,
             @RequestParam(value = "deleted_ids", required = false) List<UUID> deletedIds,
             @RequestParam(value = "note", required = false) String note,
             @AuthenticationPrincipal User currentUser
     ) {
-        DocumentUploadResponse result = brandKybService.updateDocumentDraft(
+        BrandDocKybUpdateResponse result = brandKybService.updateDocumentDraft(
                 brandId,
                 documentType,
                 newFiles,
@@ -133,11 +130,11 @@ public class BrandKybController {
      * <p> Gửi hồ sơ Brand để chờ phê duyệt.
      */
     @PostMapping("/{brandId}/submit")
-    public ResponseEntity<ApiResponse<BrandResponse>> submitBrand(
+    public ResponseEntity<ApiResponse<BrandKybSubmitResponse>> submitBrand(
             @PathVariable UUID brandId,
             @AuthenticationPrincipal User currentUser
     ) {
-        BrandResponse result = brandKybService.submit(brandId, currentUser);
+        BrandKybSubmitResponse result = brandKybService.submit(brandId, currentUser);
         return ResponseEntity.ok(ApiResponse.success(result));
     }
 
@@ -147,7 +144,7 @@ public class BrandKybController {
      * <p> Lấy hồ sơ Brand của người dùng hiện tại.
      */
     @GetMapping("/my-brand")
-    public ResponseEntity<ApiResponse<BrandResponse>> getMyBrand(@AuthenticationPrincipal User currentUser) {
+    public ResponseEntity<ApiResponse<BrandKybOwnerResponse>> getMyBrand(@AuthenticationPrincipal User currentUser) {
         return ResponseEntity.ok(ApiResponse.success(brandKybService.getMyBrand(currentUser)));
     }
 }

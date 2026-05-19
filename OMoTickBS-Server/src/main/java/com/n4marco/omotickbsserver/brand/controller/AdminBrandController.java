@@ -62,7 +62,7 @@ public class AdminBrandController {
      */
     @PatchMapping("/review/{brandId}/approve")
     @PreAuthorize("hasAuthority('brand:approve')")
-    public ResponseEntity<ApiResponse<BrandApproveResponse>> approveBrand(
+    public ResponseEntity<ApiResponse<BrandKybApproveResponse>> approveBrand(
             @PathVariable UUID brandId,
             @AuthenticationPrincipal User currentUser
     ) {
@@ -77,9 +77,9 @@ public class AdminBrandController {
      */
     @PatchMapping("/review/{brandId}/reject")
     @PreAuthorize("hasAuthority('brand:reject')")
-    public ResponseEntity<ApiResponse<BrandRejectResponse>> rejectBrand(
+    public ResponseEntity<ApiResponse<BrandKybRejectResponse>> rejectBrand(
             @PathVariable UUID brandId,
-            @Valid @RequestBody BrandRejectRequest request,
+            @Valid @RequestBody BrandKybRejectRequest request,
             @AuthenticationPrincipal User currentUser
     ) {
         return ResponseEntity.ok(ApiResponse.success(

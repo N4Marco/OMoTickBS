@@ -55,7 +55,7 @@ public class AuthService {
     @Transactional
     public RegisterResponse register(RegisterRequest req) {
         if (userRepository.existsByEmail(req.email())) {
-            throw new AppException(ErrorCode.EMAIL_ALREADY_EXISTS);
+            throw new AppException(ErrorCode.CONFLICT);
         }
         if (req.phoneNumber() != null &&
                 !req.phoneNumber().isBlank() &&
@@ -105,7 +105,7 @@ public class AuthService {
         }
 
         String accessToken = jwtUtil.generateAccessToken(user);
-        issueRefreshToken(user.getUserId(), response);
+        issueRefreshToken(user.getId(), response);
 
         return AuthTokenResponse.withUser(accessToken, UserDto.from(user));
     }
@@ -178,7 +178,7 @@ public class AuthService {
         // Xoay vòng: xoá refresh token cũ, phát hành refresh token mới
         redisTemplate.delete(key);
         String newAccessToken = jwtUtil.generateAccessToken(user);
-        issueRefreshToken(user.getUserId(), response);
+        issueRefreshToken(user.getId(), response);
 
         return AuthTokenResponse.accessOnly(newAccessToken);
     }

@@ -1,8 +1,11 @@
 package com.n4marco.omotickbsserver.cinema.controller;
 
-import com.n4marco.omotickbsserver.cinema.dto.CinemaResponse;
+import com.n4marco.omotickbsserver.cinema.dto.CinemaPublicDetailResponse;
+import com.n4marco.omotickbsserver.cinema.dto.CinemaPublicSummaryResponse;
 import com.n4marco.omotickbsserver.cinema.service.CinemaService;
 import com.n4marco.omotickbsserver.shared.response.ApiResponse;
+
+import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -27,14 +30,11 @@ public class CinemaController {
      * <p> Lấy danh sách rạp và sắp theo khoảng cách từ vị trí người dùng.
      */
     @GetMapping
-    public ResponseEntity<ApiResponse<List<CinemaResponse>>> getCinemas(
-            @RequestParam(required = false) Double lat,
-            @RequestParam(required = false) Double lng
+    public ResponseEntity<ApiResponse<List<CinemaPublicSummaryResponse>>> getCinemas(
+            @RequestParam @NotNull Double lat,
+            @RequestParam @NotNull Double lng
     ) {
-        if (lat == null || lng == null) {
-            return ResponseEntity.ok(ApiResponse.success(List.of()));
-        }
-        List<CinemaResponse> result = cinemaService.getActiveCinemasByCoordinates(lat, lng);
+        List<CinemaPublicSummaryResponse> result = cinemaService.getActiveCinemasByCoordinates(lat, lng);
         return ResponseEntity.ok(ApiResponse.success(result));
     }
 
@@ -44,8 +44,12 @@ public class CinemaController {
      * <p> Chi tiết cinema.
      */
     @GetMapping("/{cinemaId}")
-    public ResponseEntity<ApiResponse<CinemaResponse>> getCinema(@PathVariable UUID cinemaId) {
-        CinemaResponse result = cinemaService.getCinemaById(cinemaId);
+    public ResponseEntity<ApiResponse<CinemaPublicDetailResponse>> getCinema(
+            @PathVariable UUID cinemaId,
+            @RequestParam @NotNull Double lat,
+            @RequestParam @NotNull Double lng
+    ) {
+        CinemaPublicDetailResponse result = cinemaService.getCinemaById(lat, lng, cinemaId);
         return ResponseEntity.ok(ApiResponse.success(result));
     }
 }

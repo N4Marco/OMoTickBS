@@ -15,7 +15,7 @@ public record CinemaKybApproveResponse(
 ) {
     public static CinemaKybApproveResponse from(Cinema cinema) {
         return new CinemaKybApproveResponse(
-                cinema.getCinemaId(),
+                cinema.getId(),
                 cinema.getName(),
                 cinema.getStatus()
         );

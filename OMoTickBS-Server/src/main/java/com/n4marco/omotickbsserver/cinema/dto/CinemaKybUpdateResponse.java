@@ -1,29 +1,26 @@
 package com.n4marco.omotickbsserver.cinema.dto;
 
 import com.n4marco.omotickbsserver.cinema.entity.Cinema;
-import com.n4marco.omotickbsserver.cinema.entity.CinemaStatus;
 
 import java.math.BigDecimal;
-import java.util.UUID;
 
-public record CinemaDto(
-        UUID cinemaId,
+/**
+ * Request dto cho update info của cinema trong kyb
+ */
+public record CinemaKybUpdateResponse(
         String name,
         String address,
         String provinceName,
         BigDecimal lat,
-        BigDecimal longitude,
-        CinemaStatus status
+        BigDecimal lng
 ) {
-    public static CinemaDto from(Cinema cinema) {
-        return new CinemaDto(
-                cinema.getCinemaId(),
+    public static CinemaKybUpdateResponse from(Cinema cinema) {
+        return new CinemaKybUpdateResponse(
                 cinema.getName(),
                 cinema.getAddress(),
                 cinema.getProvinceName(),
                 cinema.getLat(),
-                cinema.getLongitude(),
-                cinema.getStatus()
+                cinema.getLng()
         );
     }
 }

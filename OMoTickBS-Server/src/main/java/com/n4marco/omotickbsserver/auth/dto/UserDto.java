@@ -15,7 +15,7 @@ public record UserDto(
 ) {
     public static UserDto from(User user) {
         return new UserDto(
-                user.getUserId(),
+                user.getId(),
                 user.getEmail(),
                 user.getFullName(),
                 user.getPhone(),

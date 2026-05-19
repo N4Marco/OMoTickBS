@@ -7,10 +7,17 @@ import java.math.BigDecimal;
 /**
  * Payload JSON trong request body khi tạo chi nhánh rạp mới.
  */
-public record CreateCinemaRequest(
+public record CinemaKybCreateRequest(
         @NotBlank
         @Size(max = 100)
         String name,
+
+        Boolean sameAsBrand,
+
+        String description,
+
+        @Size(max = 20)
+        String hotline,
 
         @NotBlank
         String address,
@@ -27,5 +34,5 @@ public record CreateCinemaRequest(
         @NotNull
         @DecimalMin(value = "-180.0")
         @DecimalMax(value = "180.0")
-        BigDecimal longitude
+        BigDecimal lng
 ) {}

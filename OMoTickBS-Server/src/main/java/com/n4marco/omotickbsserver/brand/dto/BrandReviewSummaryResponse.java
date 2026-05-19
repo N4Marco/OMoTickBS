@@ -1,6 +1,7 @@
 package com.n4marco.omotickbsserver.brand.dto;
 
 import com.n4marco.omotickbsserver.brand.entity.Brand;
+import com.n4marco.omotickbsserver.cinema.entity.Cinema;
 
 import java.time.OffsetDateTime;
 import java.util.UUID;
@@ -12,20 +13,29 @@ public record BrandReviewSummaryResponse(
         UUID brandId,
         String name,
         String logoUrl,
-        String ownerEmail,
-        String ownerFullName,
-        OffsetDateTime createdAt,
+        BRSOwnerDto ownerDto,
+        String cinemaProvinceName,
+        String cinemaAddress,
         OffsetDateTime submittedAt
 ) {
-    public static BrandReviewSummaryResponse from(Brand brand) {
+    public static BrandReviewSummaryResponse from(Brand brandWithOwner, Cinema cinema) {
         return new BrandReviewSummaryResponse(
-                brand.getBrandId(),
-                brand.getName(),
-                brand.getLogoUrl(),
-                brand.getOwner() != null ? brand.getOwner().getEmail() : null,
-                brand.getOwner() != null ? brand.getOwner().getFullName() : null,
-                brand.getCreatedAt(),
-                brand.getSubmittedAt()
+                brandWithOwner.getId(),
+                brandWithOwner.getName(),
+                brandWithOwner.getLogoUrl(),
+                BRSOwnerDto.from(brandWithOwner),
+                cinema.getProvinceName(),
+                cinema.getAddress(),
+                brandWithOwner.getSubmittedAt()
+        );
+    }
+}
+
+record BRSOwnerDto(String ownerPhone, String ownerFullName) {
+    public static BRSOwnerDto from(Brand brand) {
+        return new BRSOwnerDto(
+                brand.getOwner().getPhone(),
+                brand.getOwner().getFullName()
         );
     }
 }

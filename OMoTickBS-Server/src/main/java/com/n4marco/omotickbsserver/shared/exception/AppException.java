@@ -12,15 +12,12 @@ import java.util.Map;
 public class AppException extends RuntimeException {
 
     private final ErrorCode errorCode;
-    private final Map<String, Object> params;
 
     public AppException(ErrorCode errorCode) {
         this.errorCode = errorCode;
-        this.params = null;
     }
 
     public AppException(ErrorCode errorCode, Map<String, Object> params) {
         this.errorCode = errorCode;
-        this.params = params;
     }
 }

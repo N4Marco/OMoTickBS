@@ -6,16 +6,14 @@ import com.n4marco.omotickbsserver.brand.entity.BrandStatus;
 import java.util.UUID;
 
 /**
- * Response trả về sau khi Super Admin duyệt brand thành công.
+ * Response trả về sau khi Super Admin duyệt brand.
  */
-public record BrandApproveResponse(
-        UUID brandId,
+public record BrandKybApproveResponse(
         String name,
         BrandStatus status
 ) {
-    public static BrandApproveResponse from(Brand brand) {
-        return new BrandApproveResponse(
-                brand.getBrandId(),
+    public static BrandKybApproveResponse from(Brand brand) {
+        return new BrandKybApproveResponse(
                 brand.getName(),
                 brand.getStatus()
         );

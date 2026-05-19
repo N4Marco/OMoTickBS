@@ -7,6 +7,6 @@ import java.util.UUID;
 /** Trả về sau khi đăng ký thành công. */
 public record RegisterResponse(UUID userId, String email) {
     public static RegisterResponse from(User user) {
-        return new RegisterResponse(user.getUserId(), user.getEmail());
+        return new RegisterResponse(user.getId(), user.getEmail());
     }
 }

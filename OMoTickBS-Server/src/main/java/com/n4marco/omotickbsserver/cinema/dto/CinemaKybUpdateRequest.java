@@ -9,9 +9,14 @@ import java.math.BigDecimal;
 /**
  * Request dto cho update info của cinema
  */
-public record UpdateCinemaRequest(
+public record CinemaKybUpdateRequest(
         @Size(max = 100)
         String name,
+
+        String description,
+
+        @Size(max = 20)
+        String hotline,
 
         String address,
 
@@ -24,5 +29,5 @@ public record UpdateCinemaRequest(
 
         @DecimalMin(value = "-180.0")
         @DecimalMax(value = "180.0")
-        BigDecimal longitude
+        BigDecimal lng
 ) {}

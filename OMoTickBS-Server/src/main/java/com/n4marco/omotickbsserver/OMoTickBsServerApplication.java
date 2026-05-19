@@ -20,7 +20,6 @@ public class OMoTickBsServerApplication {
 
     @Bean(initMethod = "migrate")
     public Flyway flyway(DataSource dataSource) {
-        System.out.println("🚀 ĐANG ÉP FLYWAY KHỞI ĐỘNG BẰNG TAY...");
         return Flyway.configure()
                 .dataSource(dataSource)
                 .locations("classpath:db/migration")

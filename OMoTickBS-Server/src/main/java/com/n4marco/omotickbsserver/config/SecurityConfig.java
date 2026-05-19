@@ -2,6 +2,7 @@ package com.n4marco.omotickbsserver.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.n4marco.omotickbsserver.auth.filter.JwtAuthFilter;
+import com.n4marco.omotickbsserver.shared.exception.ErrorCode;
 import com.n4marco.omotickbsserver.shared.response.ApiResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -50,7 +51,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/movies/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/cinemas/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/genres/**").permitAll()
-                        .requestMatchers("/api/v1/admin/**").hasRole("SUPER_ADMIN")
+                        .requestMatchers("/admin/**").hasRole("SUPER_ADMIN")
                         .requestMatchers(
                                 "/swagger-ui.html",
                                 "/swagger-ui/**",
@@ -66,14 +67,14 @@ public class SecurityConfig {
                             response.setStatus(401);
                             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
                             response.setCharacterEncoding("UTF-8");
-                            ApiResponse<Void> body = ApiResponse.failure("ERR_UNAUTHORIZED", null);
+                            ApiResponse<Void> body = ApiResponse.failure(ErrorCode.UNAUTHORIZED.name());
                             response.getWriter().write(objectMapper.writeValueAsString(body));
                         })
                         .accessDeniedHandler((request, response, accessDeniedException) -> {
                             response.setStatus(403);
                             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
                             response.setCharacterEncoding("UTF-8");
-                            ApiResponse<Void> body = ApiResponse.failure("ERR_FORBIDDEN", null);
+                            ApiResponse<Void> body = ApiResponse.failure(ErrorCode.FORBIDDEN.name());
                             response.getWriter().write(objectMapper.writeValueAsString(body));
                         })
                 );

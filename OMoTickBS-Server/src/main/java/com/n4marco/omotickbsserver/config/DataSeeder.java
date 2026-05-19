@@ -54,23 +54,23 @@ public class DataSeeder implements CommandLineRunner {
         boolean isProd = Arrays.asList(environment.getActiveProfiles()).contains("prod");
 
         if (isDev) {
-            log.info("Running dev data seeder");
+            log.info("Chạy seeder cho môi trường dev.");
             seedDevData();
         } else if (isProd) {
-            log.info("Running prod data seeder");
+            log.info("Chạy seeder cho môi trường prod.");
             seedConfiguredSuperAdmin();
         } else {
-            log.info("No dev/prod profile detected, skipping data seeder");
+            log.info("Bỏ qua seeder do không tìm thấy profile.");
         }
     }
 
     private void seedDevData() {
-        seedUserWithGlobalRole(
+        User superAdmin = ensureUser(
                 "superadmin@dev.local",
                 "Dev Super Admin",
-                "SUPER_ADMIN",
                 DEFAULT_PASSWORD
         );
+        grantRoleScope(superAdmin, "SUPER_ADMIN", null, null);
 
         User lotteOwner = ensureUser(
                 "brandlotte@dev.local",
@@ -128,7 +128,7 @@ public class DataSeeder implements CommandLineRunner {
                 "105.81000000",
                 "02412345678",
                 true,
-                lotteManager
+                superAdmin
         );
         Cinema lotteBranch = ensureCinema(
                 lotte,
@@ -139,7 +139,7 @@ public class DataSeeder implements CommandLineRunner {
                 "106.68000000",
                 "022587654321",
                 false,
-                lotteBranchManager
+                superAdmin
         );
         Cinema starlightMain = ensureCinema(
                 starlight,
@@ -150,7 +150,7 @@ public class DataSeeder implements CommandLineRunner {
                 "106.66017200",
                 "02811223344",
                 true,
-                starlightManager
+                superAdmin
         );
         Cinema starlightBranch = ensureCinema(
                 starlight,
@@ -161,7 +161,7 @@ public class DataSeeder implements CommandLineRunner {
                 "105.74685700",
                 "029255667788",
                 false,
-                starlightBranchManager
+                superAdmin
         );
         grantRoleScope(lotteManager, "CINEMA_MANAGER", lotte, lotteMain);
         grantRoleScope(lotteBranchManager, "CINEMA_MANAGER", lotte, lotteBranch);
@@ -204,32 +204,23 @@ public class DataSeeder implements CommandLineRunner {
         seedUserWithGlobalRole("member1@dev.local", "Member 1", "MEMBER", DEFAULT_PASSWORD);
         seedUserWithGlobalRole("member2@dev.local", "Member 2", "MEMBER", DEFAULT_PASSWORD);
 
-        log.info(
-                "Dev seed ready. Brands: {}, {}; cinemas: {}, {}, {}, {}",
-                lotte.getName(),
-                starlight.getName(),
-                lotteMain.getName(),
-                lotteBranch.getName(),
-                starlightMain.getName(),
-                starlightBranch.getName()
-        );
+        log.info("Khởi tạo dữ liệu mẫu thành công.");
     }
 
     private void seedConfiguredSuperAdmin() {
         if (adminEmail == null || adminEmail.isBlank() || adminPassword == null || adminPassword.isBlank()) {
-            log.warn("SETUP_ADMIN_EMAIL or SETUP_ADMIN_PASSWORD is not configured; skipping prod Super Admin seed");
+            log.warn("Bỏ qua tạo Super Admin do chưa cấu hình.");
             return;
         }
 
         validateAdminCredentials();
         seedUserWithGlobalRole(adminEmail, "System Administrator", "SUPER_ADMIN", adminPassword);
-        log.info("Super Admin seed ensured for {}", adminEmail);
+        log.info("Tạo Super Admin thành công.");
     }
 
-    private User seedUserWithGlobalRole(String email, String fullName, String roleName, String password) {
+    private void seedUserWithGlobalRole(String email, String fullName, String roleName, String password) {
         User user = ensureUser(email, fullName, password);
         grantRoleScope(user, roleName, null, null);
-        return user;
     }
 
     private User ensureUser(String email, String fullName, String password) {
@@ -241,14 +232,14 @@ public class DataSeeder implements CommandLineRunner {
                 .build()));
     }
 
-    private UserRoleScope grantRoleScope(User user, String roleName, Brand brand, Cinema cinema) {
+    private void grantRoleScope(User user, String roleName, Brand brand, Cinema cinema) {
         Role role = roleRepository.findByRoleName(roleName);
         if (role == null) {
             throw new IllegalStateException();
         }
 
         if (userRoleScopeRepository.existsByUserAndRoleAndBrandAndCinema(user, role, brand, cinema)) {
-            return null; // already exists
+            return; // already exists
         }
 
         UserRoleScope assignment = new UserRoleScope();
@@ -256,15 +247,11 @@ public class DataSeeder implements CommandLineRunner {
         assignment.setRole(role);
         assignment.setBrand(brand);
         assignment.setCinema(cinema);
-        UserRoleScope saved = userRoleScopeRepository.save(assignment);
+        userRoleScopeRepository.save(assignment);
 
-        log.info("Assigned role [{}] to {} with brand [{}] and cinema [{}]",
-                roleName,
-                user.getEmail(),
-                brand != null ? brand.getName() : "none",
-                cinema != null ? cinema.getName() : "none");
+        log.info("Cấp quyền '{}' cho user '{}' (Brand: {}, Cinema: {})",
+                roleName, user.getEmail(), brand.getName(), cinema.getName());
 
-        return saved;
     }
 
     private Brand ensureBrand(String name, User owner, String description, String logoUrl) {
@@ -283,28 +270,28 @@ public class DataSeeder implements CommandLineRunner {
             String address,
             String provinceName,
             String lat,
-            String longitude,
+            String lng,
             String hotline,
             boolean isPrimary,
             User manager) {
-        Cinema cinema = cinemaRepository.findByNameAndBrand_BrandId(name, brand.getBrandId())
+        Cinema cinema = cinemaRepository.findByNameAndBrand_Id(name, brand.getId())
                 .orElseGet(() -> cinemaRepository.save(Cinema.builder()
                         .brand(brand)
                         .name(name)
                         .address(address)
                         .provinceName(provinceName)
                         .lat(new BigDecimal(lat))
-                        .longitude(new BigDecimal(longitude))
+                        .lng(new BigDecimal(lng))
                         .hotline(hotline)
                         .isPrimary(isPrimary)
                         .status(CinemaStatus.ACTIVE)
-                        .manager(manager)
+                        .activatedBy(manager)
                         .build()));
 
         if (!Objects.equals(
-                cinema.getManager() != null ? cinema.getManager().getUserId() : null,
-                manager != null ? manager.getUserId() : null)) {
-            cinema.setManager(manager);
+                cinema.getActivatedBy() != null ? cinema.getActivatedBy().getId() : null,
+                manager != null ? manager.getId() : null)) {
+            cinema.setActivatedBy(manager);
             cinema = cinemaRepository.save(cinema);
         }
 

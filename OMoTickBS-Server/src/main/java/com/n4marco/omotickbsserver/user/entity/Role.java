@@ -13,13 +13,13 @@ import java.util.UUID;
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
-@EqualsAndHashCode(of = "roleId")
+@EqualsAndHashCode(of = "id")
 public class Role {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
-    @Column(name = "role_id")
-    private UUID roleId;
+    @Column(name = "id")
+    private UUID id;
 
     @Column(name = "role_name", nullable = false, unique = true, length = 50)
     private String roleName;

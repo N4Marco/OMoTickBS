@@ -8,10 +8,6 @@ import org.hibernate.annotations.CreationTimestamp;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
-/**
- * Nhật ký chuyển trạng thái cho Brand và Cinema (Polymorphic audit trail).
- * entity_type = "BRAND" | "CINEMA"
- */
 @Entity
 @Table(name = "status_action_logs")
 @Getter
@@ -27,8 +23,9 @@ public class StatusActionLog {
     @Column(name = "id")
     private UUID id;
 
-    @Column(name = "entity_type", nullable = false, length = 50)
-    private String entityType;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "entity_type", nullable = false, columnDefinition = "entity_type_enum", length = 50)
+    private LogEntityType entityType;
 
     @Column(name = "entity_id", nullable = false)
     private UUID entityId;

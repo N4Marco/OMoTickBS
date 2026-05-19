@@ -23,13 +23,13 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-@EqualsAndHashCode(of = "permissionId")
+@EqualsAndHashCode(of = "id")
 public class Permission {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
-    @Column(name = "permission_id")
-    private UUID permissionId;
+    @Column(name = "id")
+    private UUID id;
 
     /** Tên tài nguyên — viết HOA (ví dụ: {@code BRAND}, {@code KYB}, {@code CINEMA}). */
     @Column(name = "resource", nullable = false, length = 50)

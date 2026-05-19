@@ -7,10 +7,6 @@ import lombok.*;
 
 import java.util.UUID;
 
-/**
- * Tệp đính kèm cho brand_documents hoặc cinema_documents.
- * Đúng một trong hai FK phải khác NULL (được enforce bởi DB CHECK constraint exactly_one_parent).
- */
 @Entity
 @Table(name = "verification_media")
 @Getter
@@ -38,7 +34,6 @@ public class VerificationMedia {
     private String fileUrl;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "file_type", nullable = false,
-            columnDefinition = "media_type_enum")
+    @Column(name = "file_type", nullable = false, columnDefinition = "media_type_enum")
     private MediaType fileType;
 }

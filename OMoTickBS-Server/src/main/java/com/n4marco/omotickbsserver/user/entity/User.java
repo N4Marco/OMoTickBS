@@ -22,13 +22,13 @@ import java.util.stream.Stream;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-@EqualsAndHashCode(of = "userId")
+@EqualsAndHashCode(of = "id")
 public class User implements UserDetails {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
-    @Column(name = "user_id")
-    private UUID userId;
+    @Column(name = "id")
+    private UUID id;
 
     @Column(name = "email", nullable = false, unique = true)
     private String email;
@@ -77,10 +77,10 @@ public class User implements UserDetails {
                 .flatMap(scope -> {
                     List<GrantedAuthority> authorities = new ArrayList<>();
                     if (scope.getBrand() != null) {
-                        authorities.add(new SimpleGrantedAuthority("SCOPE_BRAND_" + scope.getBrand().getBrandId()));
+                        authorities.add(new SimpleGrantedAuthority("SCOPE_BRAND_" + scope.getBrand().getId()));
                     }
                     if (scope.getCinema() != null) {
-                        authorities.add(new SimpleGrantedAuthority("SCOPE_CINEMA_" + scope.getCinema().getCinemaId()));
+                        authorities.add(new SimpleGrantedAuthority("SCOPE_CINEMA_" + scope.getCinema().getId()));
                     }
                     return authorities.stream();
                 });

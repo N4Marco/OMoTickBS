@@ -66,9 +66,9 @@ public class AuthController {
      */
     @PostMapping("/logout")
     public ResponseEntity<ApiResponse<Void>> logout(HttpServletRequest request, HttpServletResponse response) {
-        // Claims were stored as credentials by JwtAuthFilter
         Claims claims = (Claims) SecurityContextHolder.getContext()
-                .getAuthentication();
+                .getAuthentication()
+                .getCredentials();
         authService.logout(claims, response);
         return ResponseEntity.ok(ApiResponse.success(null));
     }

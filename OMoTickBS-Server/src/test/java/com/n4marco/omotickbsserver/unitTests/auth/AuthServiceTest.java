@@ -1,11 +1,14 @@
-package com.n4marco.omotickbsserver.auth.service;
+package com.n4marco.omotickbsserver.unitTests.auth;
 
 import com.n4marco.omotickbsserver.auth.dto.AuthTokenResponse;
 import com.n4marco.omotickbsserver.auth.dto.LoginRequest;
 import com.n4marco.omotickbsserver.auth.dto.RegisterRequest;
 import com.n4marco.omotickbsserver.auth.dto.RegisterResponse;
-import com.n4marco.omotickbsserver.security.jwt.JwtUtil;
+import com.n4marco.omotickbsserver.auth.service.AuthService;
 import com.n4marco.omotickbsserver.shared.exception.AppException;
+import com.n4marco.omotickbsserver.shared.exception.ErrorCode;
+import com.n4marco.omotickbsserver.shared.util.CookieUtil;
+import com.n4marco.omotickbsserver.shared.util.JwtUtil;
 import com.n4marco.omotickbsserver.user.entity.Role;
 import com.n4marco.omotickbsserver.user.entity.User;
 import com.n4marco.omotickbsserver.user.entity.UserRoleScope;
@@ -31,6 +34,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletResponse;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -42,40 +46,19 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
-/**
- * Unit tests cho AuthService.
- *
- * <p>Sử dụng Mockito thuần — không cần Spring context, DB, hoặc Redis thật.</p>
- * <p>LENIENT để cho phép stub {@code redisTemplate.opsForValue()} trong @BeforeEach
- * không bị báo lỗi ở các test không gọi tới Redis.</p>
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class AuthServiceTest {
 
-    @Mock
-    private UserRepository userRepository;
-
-    @Mock
-    private RoleRepository roleRepository;
-
-    @Mock
-    private UserRoleScopeRepository userRoleScopeRepository;
-
-    @Mock
-    private PasswordEncoder passwordEncoder;
-
-    @Mock
-    private JwtUtil jwtUtil;
-
-    @Mock
-    private StringRedisTemplate redisTemplate;
-
-    @Mock
-    private ValueOperations<String, String> valueOperations;
-
-    @InjectMocks
-    private AuthService authService;
+    @Mock private UserRepository userRepository;
+    @Mock private RoleRepository roleRepository;
+    @Mock private UserRoleScopeRepository userRoleScopeRepository;
+    @Mock private PasswordEncoder passwordEncoder;
+    @Mock private JwtUtil jwtUtil;
+    @Mock private StringRedisTemplate redisTemplate;
+    @Mock private ValueOperations<String, String> valueOperations;
+    @Mock private CookieUtil cookieUtil;
+    @InjectMocks private AuthService authService;
 
     private static final UUID USER_ID = UUID.randomUUID();
     private static final String EMAIL = "test@example.com";
@@ -90,14 +73,14 @@ class AuthServiceTest {
     // ─── register ─────────────────────────────────────────────────────────────
 
     @Test
-    @DisplayName("register — email mới phải tạo user và trả về RegisterResponse")
+    @DisplayName("register — email mới tạo user với role member")
     void register_withNewEmail_shouldSaveUserAndReturnResponse() {
         RegisterRequest req = new RegisterRequest("Nguyễn Test", EMAIL, null, PASSWORD);
         Role memberRole = buildRole("MEMBER");
         User savedUser = buildActiveUser();
 
         when(userRepository.existsByEmail(EMAIL)).thenReturn(false);
-        when(roleRepository.findByRoleName("MEMBER")).thenReturn(Optional.of(memberRole));
+        when(roleRepository.findByRoleName("MEMBER")).thenReturn(memberRole);
         when(passwordEncoder.encode(PASSWORD)).thenReturn(PASSWORD_HASH);
         when(userRepository.save(any(User.class))).thenReturn(savedUser);
 
@@ -110,7 +93,7 @@ class AuthServiceTest {
     }
 
     @Test
-    @DisplayName("register — email tồn tại phải ném AppException CONFLICT")
+    @DisplayName("register — email tồn tại ném AppException CONFLICT")
     void register_withExistingEmail_shouldThrowConflict() {
         RegisterRequest req = new RegisterRequest("Test", EMAIL, null, PASSWORD);
         when(userRepository.existsByEmail(EMAIL)).thenReturn(true);
@@ -119,13 +102,12 @@ class AuthServiceTest {
                 .isInstanceOf(AppException.class)
                 .satisfies(ex -> {
                     AppException appEx = (AppException) ex;
-                    assertThat(appEx.getStatus()).isEqualTo(HttpStatus.CONFLICT);
-                    assertThat(appEx.getCode()).isEqualTo("ERR_EMAIL_ALREADY_EXISTS");
+                    assertThat(appEx.getErrorCode().getCode()).isEqualTo(ErrorCode.CONFLICT.getCode());
                 });
     }
 
     @Test
-    @DisplayName("register — số điện thoại trùng phải ném AppException CONFLICT")
+    @DisplayName("register — số điện thoại trùng ném AppException CONFLICT")
     void register_withExistingPhone_shouldThrowConflict() {
         String phone = "0901234567";
         RegisterRequest req = new RegisterRequest("Test", "new@example.com", phone, PASSWORD);
@@ -135,13 +117,14 @@ class AuthServiceTest {
 
         assertThatThrownBy(() -> authService.register(req))
                 .isInstanceOf(AppException.class)
-                .satisfies(ex -> assertThat(((AppException) ex).getStatus()).isEqualTo(HttpStatus.CONFLICT));
+                .satisfies(ex -> assertThat(
+                        ((AppException) ex).getErrorCode().getCode()).isEqualTo(ErrorCode.CONFLICT.getCode()));
     }
 
     // ─── login ────────────────────────────────────────────────────────────────
 
     @Test
-    @DisplayName("login — thông tin đúng phải trả về accessToken và set HttpOnly cookie")
+    @DisplayName("login — thông tin đúng trả về accessToken và set HttpOnly cookie")
     void login_withValidCredentials_shouldReturnTokenAndSetCookie() {
         LoginRequest req = new LoginRequest(EMAIL, PASSWORD);
         User user = buildActiveUser();
@@ -150,19 +133,25 @@ class AuthServiceTest {
         when(userRepository.findByEmailWithRoles(EMAIL)).thenReturn(Optional.of(user));
         when(passwordEncoder.matches(PASSWORD, PASSWORD_HASH)).thenReturn(true);
         when(jwtUtil.generateAccessToken(user)).thenReturn("mock.access.token");
+        when(jwtUtil.getRefreshTokenTtl()).thenReturn(604800L);
         doNothing().when(valueOperations).set(anyString(), anyString(), anyLong(), any(TimeUnit.class));
+        doAnswer(invocation -> {
+            HttpServletResponse resp = invocation.getArgument(0);
+            String token = invocation.getArgument(1);
+            resp.addHeader("Set-Cookie", "refresh_token=" + token + "; HttpOnly");
+            return null;
+        }).when(cookieUtil).addRefreshCookie(any(), anyString(), anyLong());
 
         AuthTokenResponse result = authService.login(req, response);
 
         assertThat(result.accessToken()).isEqualTo("mock.access.token");
-        verify(jwtUtil).generateAccessToken(user);
-        // Kiểm tra Set-Cookie header được đặt
+
         assertThat(response.getHeader("Set-Cookie")).contains("refresh_token");
         assertThat(response.getHeader("Set-Cookie")).contains("HttpOnly");
     }
 
     @Test
-    @DisplayName("login — sai mật khẩu phải ném AppException UNAUTHORIZED")
+    @DisplayName("login — sai mật khẩu ném AppException UNAUTHORIZED")
     void login_withWrongPassword_shouldThrowUnauthorized() {
         LoginRequest req = new LoginRequest(EMAIL, "wrong-password");
         User user = buildActiveUser();
@@ -175,14 +164,14 @@ class AuthServiceTest {
                 .isInstanceOf(AppException.class)
                 .satisfies(ex -> {
                     AppException appEx = (AppException) ex;
-                    assertThat(appEx.getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED);
-                    assertThat(appEx.getCode()).isEqualTo("ERR_INVALID_CREDENTIALS");
+                    assertThat(appEx.getErrorCode().getHttpStatus()).isEqualTo(HttpStatus.UNAUTHORIZED);
+                    assertThat(appEx.getErrorCode().getCode()).isEqualTo("ERR_INVALID_CREDENTIALS");
                 });
     }
 
     @Test
-    @DisplayName("login — tài khoản bị khóa phải ném AppException UNAUTHORIZED")
-    void login_withInactiveUser_shouldThrowUnauthorized() {
+    @DisplayName("login — tài khoản bị khóa ném AppException ACCOUNT_LOCKED")
+    void login_withInactiveUser_shouldThrowAccountLocked() {
         LoginRequest req = new LoginRequest(EMAIL, PASSWORD);
         User inactiveUser = buildInactiveUser();
         MockHttpServletResponse response = new MockHttpServletResponse();
@@ -194,53 +183,62 @@ class AuthServiceTest {
                 .isInstanceOf(AppException.class)
                 .satisfies(ex -> {
                     AppException appEx = (AppException) ex;
-                    assertThat(appEx.getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED);
-                    assertThat(appEx.getCode()).isEqualTo("ERR_UNAUTHORIZED");
+                    assertThat(appEx.getErrorCode().getCode()).isEqualTo(ErrorCode.ACCOUNT_LOCKED.getCode());
                 });
     }
 
     // ─── logout ───────────────────────────────────────────────────────────────
 
     @Test
-    @DisplayName("logout — phải blacklist JTI vào Redis và clear cookie")
+    @DisplayName("logout — blacklist JTI vào Redis và clear cookie")
     void logout_shouldBlacklistJtiAndClearCookie() {
         String jti = UUID.randomUUID().toString();
         Claims claims = mock(Claims.class);
-        MockHttpServletRequest request = new MockHttpServletRequest();
         MockHttpServletResponse response = new MockHttpServletResponse();
 
         when(jwtUtil.getJti(claims)).thenReturn(jti);
         when(jwtUtil.getRemainingTtlSeconds(claims)).thenReturn(900L);
         when(claims.getSubject()).thenReturn(USER_ID.toString());
         when(redisTemplate.keys(anyString())).thenReturn(Set.of());
+        doAnswer(invocation -> {
+            HttpServletResponse resp = invocation.getArgument(0);
+            resp.addHeader("Set-Cookie", "refresh_token=; Max-Age=0");
+            return null;
+        }).when(cookieUtil).clearRefreshCookie(any());
 
-        authService.logout(claims, request, response);
+        authService.logout(claims, response);
 
         // Kiểm tra JTI được thêm vào blacklist
         ArgumentCaptor<String> keyCaptor = ArgumentCaptor.forClass(String.class);
         verify(valueOperations).set(keyCaptor.capture(), eq("1"), eq(900L), eq(TimeUnit.SECONDS));
         assertThat(keyCaptor.getValue()).isEqualTo("blacklist:" + jti);
 
-        // Kiểm tra cookie bị xóa (Max-Age=0)
         assertThat(response.getHeader("Set-Cookie")).contains("Max-Age=0");
     }
 
     // ─── refresh ──────────────────────────────────────────────────────────────
 
     @Test
-    @DisplayName("refresh — cookie hợp lệ phải trả về access token mới")
+    @DisplayName("refresh — cookie hợp lệ trả về access token mới và xóa token cũ")
     void refresh_withValidCookie_shouldReturnNewAccessToken() {
         String rawToken = "valid-refresh-token-uuid";
         User user = buildActiveUser();
         MockHttpServletRequest request = new MockHttpServletRequest();
         MockHttpServletResponse response = new MockHttpServletResponse();
 
-        // Set cookie vào request
         request.setCookies(new Cookie("refresh_token", rawToken));
 
-        // Tính sha256 để mock đúng key trả về từ Redis
         String hash = sha256(rawToken);
         String redisKey = "refresh:" + USER_ID + ":" + hash;
+
+        when(cookieUtil.getRefreshToken(any())).thenReturn(rawToken);
+        when(jwtUtil.getRefreshTokenTtl()).thenReturn(604800L);
+        doAnswer(invocation -> {
+            HttpServletResponse resp = invocation.getArgument(0);
+            String token = invocation.getArgument(1);
+            resp.addHeader("Set-Cookie", "refresh_token=" + token + "; HttpOnly");
+            return null;
+        }).when(cookieUtil).addRefreshCookie(any(), anyString(), anyLong());
 
         when(redisTemplate.keys(anyString())).thenReturn(Set.of(redisKey));
         when(userRepository.findById(USER_ID)).thenReturn(Optional.of(user));
@@ -252,20 +250,23 @@ class AuthServiceTest {
         AuthTokenResponse result = authService.refresh(request, response);
 
         assertThat(result.accessToken()).isEqualTo("new.access.token");
-        verify(jwtUtil).generateAccessToken(user);
+
         verify(redisTemplate).delete(redisKey);
     }
 
     @Test
-    @DisplayName("refresh — không có cookie phải ném AppException UNAUTHORIZED")
+    @DisplayName("refresh — không có cookie ném AppException UNAUTHORIZED")
     void refresh_withMissingCookie_shouldThrowUnauthorized() {
-        MockHttpServletRequest request = new MockHttpServletRequest();  // không có cookie
+        MockHttpServletRequest request = new MockHttpServletRequest();
         MockHttpServletResponse response = new MockHttpServletResponse();
+        when(cookieUtil.getRefreshToken(any())).thenReturn(null);
 
         assertThatThrownBy(() -> authService.refresh(request, response))
                 .isInstanceOf(AppException.class)
-                .satisfies(ex -> assertThat(((AppException) ex).getStatus())
-                        .isEqualTo(HttpStatus.UNAUTHORIZED));
+                .satisfies(ex -> {
+                    AppException appEx = (AppException) ex;
+                    assertThat(appEx.getErrorCode().getCode()).isEqualTo(ErrorCode.UNAUTHORIZED.getCode());
+                });
     }
 
     // ─── Helper builders ──────────────────────────────────────────────────────
@@ -278,12 +279,12 @@ class AuthServiceTest {
         scope.setRole(role);
 
         return User.builder()
-                .userId(USER_ID)
+                .id(USER_ID)
                 .email(EMAIL)
                 .fullName("Test User")
                 .passwordHash(PASSWORD_HASH)
                 .isActive(true)
-                .roleScopes(List.of(scope))
+                .userRoleScopes(List.of(scope))
                 .build();
     }
 
@@ -295,12 +296,12 @@ class AuthServiceTest {
         scope.setRole(role);
 
         return User.builder()
-                .userId(USER_ID)
+                .id(USER_ID)
                 .email(EMAIL)
                 .fullName("Test User")
                 .passwordHash(PASSWORD_HASH)
                 .isActive(false)
-                .roleScopes(List.of(scope))
+                .userRoleScopes(List.of(scope))
                 .build();
     }
 

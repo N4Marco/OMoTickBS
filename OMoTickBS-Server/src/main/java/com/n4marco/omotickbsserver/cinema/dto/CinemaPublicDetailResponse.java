@@ -31,8 +31,24 @@ public record CinemaPublicDetailResponse(
                 cinema.getProvinceName(),
                 cinema.getLat(),
                 cinema.getLng(),
-                cinema.getLogoUrl() != null ? cinema.getLogoUrl() : (cinema.getBrand() != null ? cinema.getBrand().getLogoUrl() : null),
+                cinema.getLogoUrl(),
                 cinema.isPrimary(),
+                distance
+        );
+    }
+
+    public static CinemaPublicDetailResponse from(CinemaCacheDto dto, Double distance) {
+        return new CinemaPublicDetailResponse(
+                dto.id(),
+                dto.name(),
+                dto.description(),
+                dto.hotline(),
+                dto.address(),
+                dto.provinceName(),
+                dto.lat(),
+                dto.lng(),
+                dto.logoUrl(),
+                dto.isPrimary(),
                 distance
         );
     }

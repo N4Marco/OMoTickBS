@@ -33,4 +33,18 @@ public record CinemaPublicSummaryResponse(
                 distance
         );
     }
+
+    public static CinemaPublicSummaryResponse from(CinemaCacheDto dto, Double distance) {
+        return new CinemaPublicSummaryResponse(
+                dto.id(),
+                dto.name(),
+                dto.address(),
+                dto.provinceName(),
+                dto.lat(),
+                dto.lng(),
+                dto.logoUrl(),
+                dto.isPrimary(),
+                distance
+        );
+    }
 }

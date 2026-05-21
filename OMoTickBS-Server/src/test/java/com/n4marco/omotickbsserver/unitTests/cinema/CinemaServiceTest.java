@@ -2,6 +2,7 @@ package com.n4marco.omotickbsserver.unitTests.cinema;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.n4marco.omotickbsserver.cinema.dto.CinemaCacheDto;
 import com.n4marco.omotickbsserver.cinema.dto.CinemaPublicDetailResponse;
 import com.n4marco.omotickbsserver.cinema.dto.CinemaPublicSummaryResponse;
 import com.n4marco.omotickbsserver.cinema.entity.Cinema;
@@ -104,7 +105,7 @@ class CinemaServiceTest {
 
             // Cache hit scenario
             when(valueOperations.get("public_cinemas:all")).thenReturn("cached_json");
-            when(objectMapper.readValue(eq("cached_json"), any(TypeReference.class))).thenReturn(List.of(cinema));
+            when(objectMapper.readValue(eq("cached_json"), any(TypeReference.class))).thenReturn(List.of(CinemaCacheDto.from(cinema)));
 
             CinemaPublicDetailResponse response = cinemaService.getCinemaById(null, null, cinemaId);
 

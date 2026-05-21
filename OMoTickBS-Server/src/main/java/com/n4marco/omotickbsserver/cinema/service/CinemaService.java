@@ -3,6 +3,7 @@ package com.n4marco.omotickbsserver.cinema.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.n4marco.omotickbsserver.cinema.dto.CinemaCacheDto;
 import com.n4marco.omotickbsserver.cinema.dto.CinemaPublicDetailResponse;
 import com.n4marco.omotickbsserver.cinema.dto.CinemaPublicSummaryResponse;
 import com.n4marco.omotickbsserver.cinema.entity.Cinema;
@@ -43,10 +44,10 @@ public class CinemaService {
      */
     @Transactional(readOnly = true)
     public CinemaPublicDetailResponse getCinemaById(Double lat, Double lng, UUID cinemaId) {
-        Cinema snapshotCinema = getCinemaFromCache(cinemaId);
+        CinemaCacheDto snapshotCinema = getCinemaFromCache(cinemaId);
 
         Double distance = (lat != null && lng != null)
-                ? haversineKm(lat, lng, snapshotCinema.getLat().doubleValue(), snapshotCinema.getLng().doubleValue())
+                ? haversineKm(lat, lng, snapshotCinema.lat().doubleValue(), snapshotCinema.lng().doubleValue())
                 : null;
 
         return CinemaPublicDetailResponse.from(snapshotCinema, distance);
@@ -66,19 +67,19 @@ public class CinemaService {
             throw new AppException(ErrorCode.NOT_FOUND);
         }
 
-        List<Cinema> snapshot = getCachedPublicCinemasSnapshot();
+        List<CinemaCacheDto> snapshot = getCachedPublicCinemasSnapshot();
         return snapshot.stream()
-                .filter(c -> province.equals(c.getProvinceName()))
+                .filter(c -> province.equals(c.provinceName()))
                 .map(c -> CinemaPublicSummaryResponse.from(
                         c,
-                        haversineKm(lat, lng, c.getLat().doubleValue(), c.getLng().doubleValue())
+                        haversineKm(lat, lng, c.lat().doubleValue(), c.lng().doubleValue())
                 ))
                 .toList();
     }
 
     // ─── Private helper methods ──────────────────────────────────────────────────────────────
 
-    private List<Cinema> getCachedPublicCinemasSnapshot() {
+    private List<CinemaCacheDto> getCachedPublicCinemasSnapshot() {
         String cachedValue = redisTemplate.opsForValue().get(PUBLIC_CINEMAS_CACHE_KEY);
         if (cachedValue != null) {
             try {
@@ -92,11 +93,14 @@ public class CinemaService {
         }
 
         List<Cinema> snapshot = cinemaRepository.findAllByStatusWithBrand(CinemaStatus.ACTIVE);
+        List<CinemaCacheDto> dtos = snapshot.stream()
+                .map(CinemaCacheDto::from)
+                .toList();
 
         try {
             redisTemplate.opsForValue().set(
                     PUBLIC_CINEMAS_CACHE_KEY,
-                    objectMapper.writeValueAsString(snapshot),
+                    objectMapper.writeValueAsString(dtos),
                     PUBLIC_CINEMAS_CACHE_TTL_MINUTES,
                     TimeUnit.MINUTES
             );
@@ -104,12 +108,12 @@ public class CinemaService {
             log.warn("Lỗi khi lấy cache danh sách rạp public, key={}", PUBLIC_CINEMAS_CACHE_KEY, e);
         }
 
-        return snapshot;
+        return dtos;
     }
 
-    private Cinema getCinemaFromCache(UUID cinemaId) {
+    private CinemaCacheDto getCinemaFromCache(UUID cinemaId) {
         return getCachedPublicCinemasSnapshot().stream()
-                .filter(cinema -> cinema.getId().equals(cinemaId))
+                .filter(cinema -> cinema.id().equals(cinemaId))
                 .findFirst()
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
     }

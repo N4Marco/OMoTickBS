@@ -14,6 +14,9 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
+import java.io.PrintWriter;
+import java.io.StringWriter;
+
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
@@ -132,25 +135,38 @@ public class GlobalExceptionHandler {
      * Tìm vị trí gốc (class.method:line) từ stack trace của exception.
      * Bỏ qua các frame thuộc Spring/JDK framework để hiển thị frame ứng dụng đầu tiên.
      */
+//    private String buildDiagnosticMessage(Throwable ex) {
+//        // Lấy root cause nếu có
+//        Throwable root = ex;
+//        while (root.getCause() != null) {
+//            root = root.getCause();
+//        }
+//        StackTraceElement[] frames = root.getStackTrace();
+//        for (StackTraceElement frame : frames) {
+//            String cls = frame.getClassName();
+//            // Ưu tiên frame thuộc code ứng dụng
+//            if (cls.startsWith("com.n4marco")) {
+//                return cls + "." + frame.getMethodName() + ":" + frame.getLineNumber();
+//            }
+//        }
+//        // Fallback: frame đầu tiên trong stack
+//        if (frames.length > 0) {
+//            StackTraceElement first = frames[0];
+//            return first.getClassName() + "." + first.getMethodName() + ":" + first.getLineNumber();
+//        }
+//        return "unknown";
+//    }
+
+    /**
+     * In hết stack trace
+     */
     private String buildDiagnosticMessage(Throwable ex) {
-        // Lấy root cause nếu có
-        Throwable root = ex;
-        while (root.getCause() != null) {
-            root = root.getCause();
+        if (ex == null) {
+            return "unknown";
         }
-        StackTraceElement[] frames = root.getStackTrace();
-        for (StackTraceElement frame : frames) {
-            String cls = frame.getClassName();
-            // Ưu tiên frame thuộc code ứng dụng
-            if (cls.startsWith("com.n4marco")) {
-                return cls + "." + frame.getMethodName() + ":" + frame.getLineNumber();
-            }
-        }
-        // Fallback: frame đầu tiên trong stack
-        if (frames.length > 0) {
-            StackTraceElement first = frames[0];
-            return first.getClassName() + "." + first.getMethodName() + ":" + first.getLineNumber();
-        }
-        return "unknown";
+        StringWriter sw = new StringWriter();
+        PrintWriter pw = new PrintWriter(sw);
+        ex.printStackTrace(pw);
+        return sw.toString();
     }
 }

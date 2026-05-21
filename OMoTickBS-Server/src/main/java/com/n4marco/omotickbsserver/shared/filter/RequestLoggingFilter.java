@@ -70,7 +70,10 @@ public class RequestLoggingFilter extends OncePerRequestFilter {
                 logger.error(sb.toString());
             } else if (status >= 400) {
                 String errorMsg = resolveErrorMessage(request);
-                sb.append(YELLOW).append(" | ").append(errorMsg).append(RESET);
+                sb.append(YELLOW);
+                if (!errorMsg.isEmpty()) {
+                    sb.append(" | ").append(errorMsg).append(RESET);
+                }
                 logger.warn(sb.toString());
             } else {
                 logger.info(sb.toString());

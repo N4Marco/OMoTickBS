@@ -46,8 +46,8 @@ public class CinemaController {
     @GetMapping("/{cinemaId}")
     public ResponseEntity<ApiResponse<CinemaPublicDetailResponse>> getCinema(
             @PathVariable UUID cinemaId,
-            @RequestParam @NotNull Double lat,
-            @RequestParam @NotNull Double lng
+            @RequestParam Double lat,
+            @RequestParam Double lng
     ) {
         CinemaPublicDetailResponse result = cinemaService.getCinemaById(lat, lng, cinemaId);
         return ResponseEntity.ok(ApiResponse.success(result));

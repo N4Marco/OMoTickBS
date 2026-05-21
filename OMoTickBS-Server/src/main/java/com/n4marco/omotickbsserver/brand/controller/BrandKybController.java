@@ -71,7 +71,7 @@ public class BrandKybController {
             @ValidFileSize @RequestPart(required = false) MultipartFile logo,
             @AuthenticationPrincipal User currentUser
     ) {
-        return ResponseEntity.ok(ApiResponse.success(brandKybService.updateBrand(brandId, request, logo, currentUser)));
+        return ResponseEntity.ok(ApiResponse.success(brandKybService.updateInfoDraft(brandId, request, logo, currentUser)));
     }
 
     /**
@@ -130,7 +130,7 @@ public class BrandKybController {
      * <p> Gửi hồ sơ Brand để chờ phê duyệt.
      */
     @PostMapping("/{brandId}/submit")
-    public ResponseEntity<ApiResponse<BrandKybSubmitResponse>> submitBrand(
+    public ResponseEntity<ApiResponse<BrandKybSubmitResponse>> submit(
             @PathVariable UUID brandId,
             @AuthenticationPrincipal User currentUser
     ) {

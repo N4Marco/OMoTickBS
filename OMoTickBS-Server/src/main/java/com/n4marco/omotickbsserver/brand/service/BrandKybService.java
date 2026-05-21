@@ -120,7 +120,7 @@ public class BrandKybService {
      * @throws AppException nếu Brand không tồn tại, không ở trạng thái ACTIVE hoặc tên Brand mới đã bị trùng
      */
     @Transactional
-    public BrandKybUpdateResponse updateBrand(
+    public BrandKybUpdateResponse updateInfoDraft(
             UUID brandId,
             BrandKybUpdateRequest request,
             MultipartFile logoFile,

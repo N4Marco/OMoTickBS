@@ -35,13 +35,6 @@ public interface BrandRepository extends JpaRepository<Brand, UUID> {
      */
     boolean existsByNameIgnoreCaseAndIdNot(String name, UUID id);
 
-
-    /**
-     * Kiểm tra tồn tại theo tên trong các loại trạng thái và trừ một id của brand
-     * (không phân biệt hoa thường).
-     */
-    boolean existsByNameIgnoreCaseAndStatusAndIdNot(String name, BrandStatus status, UUID id);
-
     /**
      * Kiểm tra tồn tại theo tên trong các loại trạng thái và trừ một id của brand
      * (không phân biệt hoa thường).
@@ -76,7 +69,7 @@ public interface BrandRepository extends JpaRepository<Brand, UUID> {
             "LEFT JOIN FETCH b.owner " +
             "WHERE b.id = :id"
     )
-    Optional<Brand> findByIdWithOwnerAndDocuments(@Param("id") UUID id);
+    Optional<Brand> findByIdWithOwner(@Param("id") UUID id);
 
     /**
      * Lấy brand của user.

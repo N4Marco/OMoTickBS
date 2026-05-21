@@ -69,7 +69,7 @@ public class AuthController {
         // Claims were stored as credentials by JwtAuthFilter
         Claims claims = (Claims) SecurityContextHolder.getContext()
                 .getAuthentication();
-        authService.logout(claims, request, response);
+        authService.logout(claims, response);
         return ResponseEntity.ok(ApiResponse.success(null));
     }
 }

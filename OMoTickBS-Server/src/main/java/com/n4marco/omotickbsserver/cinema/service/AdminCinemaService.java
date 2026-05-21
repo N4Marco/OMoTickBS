@@ -143,6 +143,7 @@ public class AdminCinemaService {
 
         // Chuyển state của cinema về draft
         cinema.setStatus(CinemaStatus.DRAFT);
+        cinema.setRejectionMessage(reason);
 
         // Ghi log và bắn event
         saveStatusActionLog(cinemaId, CinemaStatus.PENDING, CinemaStatus.DRAFT, reason, currentUser);

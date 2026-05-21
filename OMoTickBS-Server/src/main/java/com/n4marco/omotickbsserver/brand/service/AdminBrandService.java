@@ -87,11 +87,10 @@ public class AdminBrandService {
      */
     @Transactional(readOnly = true)
     public BrandReviewDetailResponse getBrandReviewDetail(UUID brandId) {
-        Brand brand = brandRepository.findByIdWithOwnerAndDocuments(brandId)
+        Brand brand = brandRepository.findByIdWithOwner(brandId)
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
         Cinema cinema = cinemaRepository.findByBrand_IdAndIsPrimaryTrue(brand.getId())
-                .orElse(null);
-
+                .orElseThrow(() -> new AppException(ErrorCode.INVALID_STATE));
 
         return BrandReviewDetailResponse.from(brand, cinema);
     }
@@ -106,7 +105,7 @@ public class AdminBrandService {
      */
     @Transactional
     public BrandKybApproveResponse approveBrand(UUID brandId, User currentUser) {
-        Brand brand = brandRepository.findByIdWithOwnerAndDocuments(brandId)
+        Brand brand = brandRepository.findByIdWithOwner(brandId)
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
         if (brand.getStatus() != BrandStatus.PENDING) {
             throw new AppException(ErrorCode.INVALID_STATE);
@@ -197,7 +196,7 @@ public class AdminBrandService {
      */
     @Transactional
     public BrandKybRejectResponse rejectBrand(UUID brandId, String reason, User currentUser) {
-        Brand brand = brandRepository.findByIdWithOwnerAndDocuments(brandId)
+        Brand brand = brandRepository.findByIdWithOwner(brandId)
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
 
         if (brand.getStatus() != BrandStatus.PENDING) {

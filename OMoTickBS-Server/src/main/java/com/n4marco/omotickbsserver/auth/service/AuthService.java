@@ -114,10 +114,9 @@ public class AuthService {
      * Xử lý đăng xuất bằng cách đưa access token vào blacklist và xóa refresh token.
      *
      * @param claims Thông tin token hiện tại của người dùng
-     * @param request Đối tượng HttpServletRequest
      * @param response Đối tượng HttpServletResponse để xóa cookie
      */
-    public void logout(Claims claims, HttpServletRequest request, HttpServletResponse response) {
+    public void logout(Claims claims, HttpServletResponse response) {
         // 1. Đưa access token hiện tại (JTI) vào blacklist
         String jti = jwtUtil.getJti(claims);
         long ttl = jwtUtil.getRemainingTtlSeconds(claims);

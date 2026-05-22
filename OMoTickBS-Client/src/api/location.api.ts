@@ -1,5 +1,5 @@
 import { apiClient } from '@/lib/axios'
-import type { ApiResponse } from '@/types/api.types'
+import type { ApiResponse } from '@/types/shared/api.types'
 import type {
   LocationResponse,
   ReverseGeocodeParams

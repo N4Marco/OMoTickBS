@@ -1,22 +1,21 @@
 import { apiClient } from '@/lib/axios'
-import type { ApiResponse } from '@/types/api.types'
+import type { ApiResponse } from '@/types/shared/api.types'
 import type {
   LoginRequest,
-  LoginResponseData,
-  RefreshResponseData,
   RegisterRequest,
-  RegisterResponseData
-} from '@/types/auth.types'
+  RegisterResponse,
+  AuthTokenResponse
+} from '@/types/auth/auth.dto'
 
 /**
  * Đăng ký tài khoản thành viên mới.
  * @param {RegisterRequest} data - Thông tin đăng ký của người dùng.
- * @returns {Promise<RegisterResponseData>} Dữ liệu người dùng vừa được tạo.
+ * @returns {Promise<RegisterResponse>} Dữ liệu người dùng vừa được tạo.
  */
 export async function register(
   data: RegisterRequest
-): Promise<RegisterResponseData> {
-  const response = await apiClient.post<ApiResponse<RegisterResponseData>>(
+): Promise<RegisterResponse> {
+  const response = await apiClient.post<ApiResponse<RegisterResponse>>(
     '/auth/register',
     data
   )
@@ -27,10 +26,10 @@ export async function register(
  * Đăng nhập, nhận access token và thông tin người dùng.
  * Refresh token sẽ được backend tự động set vào cookie HttpOnly.
  * @param {LoginRequest} data - Thông tin đăng nhập của người dùng.
- * @returns {Promise<LoginResponseData>} Access token và thông tin người dùng.
+ * @returns {Promise<AuthTokenResponse>} Access token và thông tin người dùng.
  */
-export async function login(data: LoginRequest): Promise<LoginResponseData> {
-  const response = await apiClient.post<ApiResponse<LoginResponseData>>(
+export async function login(data: LoginRequest): Promise<AuthTokenResponse> {
+  const response = await apiClient.post<ApiResponse<AuthTokenResponse>>(
     '/auth/login',
     data
   )
@@ -39,11 +38,11 @@ export async function login(data: LoginRequest): Promise<LoginResponseData> {
 
 /**
  * Làm mới access token. Refresh token sẽ tự động gửi qua cookie (withCredentials=true).
- * @returns {Promise<RefreshResponseData>} Access token mới.
+ * @returns {Promise<AuthTokenResponse>} Access token mới (user = null).
  */
-export async function refreshToken(): Promise<RefreshResponseData> {
+export async function refreshToken(): Promise<AuthTokenResponse> {
   const response =
-    await apiClient.post<ApiResponse<RefreshResponseData>>('/auth/refresh')
+    await apiClient.post<ApiResponse<AuthTokenResponse>>('/auth/refresh')
   return response.data.data!
 }
 

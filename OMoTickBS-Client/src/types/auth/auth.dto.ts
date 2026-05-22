@@ -14,9 +14,9 @@ export type UserRole =
   | 'SUPER_ADMIN'
 
 /**
- * Thông tin người dùng trả về từ API.
+ * DTO thông tin người dùng trả về sau khi đăng nhập.
  */
-export interface User {
+export interface UserDto {
   id: string
   email: string
   fullName: string
@@ -26,15 +26,7 @@ export interface User {
 }
 
 /**
- * Token xác thực trả về sau khi đăng nhập/làm mới.
- * Chỉ chứa accessToken (refreshToken lưu ở cookie HttpOnly).
- */
-export interface AuthTokens {
-  accessToken: string
-}
-
-/**
- * Dữ liệu gửi lên khi đăng nhập.
+ * Payload gửi lên khi đăng nhập.
  */
 export interface LoginRequest {
   email: string
@@ -42,34 +34,27 @@ export interface LoginRequest {
 }
 
 /**
- * Dữ liệu gửi lên khi đăng ký tài khoản.
+ * Payload gửi lên khi đăng ký tài khoản.
  */
 export interface RegisterRequest {
-  email: string
-  password: string
   fullName: string
+  email: string
   phoneNumber?: string
+  password: string
 }
 
 /**
  * Dữ liệu trả về sau khi đăng ký thành công.
  */
-export interface RegisterResponseData {
+export interface RegisterResponse {
   userId: string
   email: string
 }
 
 /**
- * Dữ liệu trả về sau khi đăng nhập thành công.
+ * Dữ liệu trả về sau khi đăng nhập hoặc làm mới token.
  */
-export interface LoginResponseData {
+export interface AuthTokenResponse {
   accessToken: string
-  user: User
-}
-
-/**
- * Dữ liệu trả về khi làm mới access token.
- */
-export interface RefreshResponseData {
-  accessToken: string
+  user: UserDto | null
 }

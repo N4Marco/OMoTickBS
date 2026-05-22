@@ -20,7 +20,7 @@ import java.util.UUID;
  * Chi tiết hồ sơ KYB Cinema để Super Admin xem xét và duyệt.
  */
 public record CinemaReviewDetailResponse(
-        UUID cinemaId,
+        UUID id,
         String name,
         String logoUrl,
         String description,
@@ -28,7 +28,7 @@ public record CinemaReviewDetailResponse(
         String address,
         String provinceName,
         BigDecimal lat,
-        BigDecimal longitude,
+        BigDecimal lng,
         CinemaStatus status,
         OffsetDateTime submittedAt,
         List<CKybDDocumentDto> documents,

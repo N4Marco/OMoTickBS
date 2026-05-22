@@ -64,13 +64,13 @@ public class AdminCinemaService {
      * @throws AppException nếu không tìm thấy Cinema
      */
     @Transactional(readOnly = true)
-    public CinemaKybOwnerDetailResponse getKybDetail(UUID cinemaId) {
+    public CinemaReviewDetailResponse getKybDetail(UUID cinemaId) {
         Cinema cinema = cinemaRepository.findById(cinemaId)
                 .orElse(null);
         if (cinema == null) {
             return null;
         }
-        return CinemaKybOwnerDetailResponse.from(cinema);
+        return CinemaReviewDetailResponse.from(cinema);
     }
 
     /**

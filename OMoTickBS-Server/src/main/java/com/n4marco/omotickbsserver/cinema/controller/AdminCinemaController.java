@@ -19,19 +19,19 @@ import org.springframework.web.bind.annotation.*;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/admin/brands")
+@RequestMapping("/admin/cinemas")
 @RequiredArgsConstructor
 public class AdminCinemaController {
 
     private final AdminCinemaService adminCinemaService;
 
     /**
-     * GET /api/v1/admin/brands/kyb?status=PENDING&page=0&size=20&sort=submittedAt,asc
+     * GET /api/v1/admin/cinemas/review?status=PENDING&page=0&size=20&sort=submittedAt,asc
      *
      * <p>Trả về danh sách Cinema KYB theo trạng thái để Super Admin review (FIFO).
      * <p>Yêu cầu quyền {@code ADMIN_KYB_READ}.
      */
-    @GetMapping("/kyb")
+    @GetMapping("/review")
     @PreAuthorize("hasAuthority('kyb:read')")
     public ResponseEntity<ApiResponse<Page<CinemaReviewSummaryResponse>>> getKybQueue(
             @RequestParam(defaultValue = "PENDING") CinemaStatus status,
@@ -41,24 +41,24 @@ public class AdminCinemaController {
     }
 
     /**
-     * GET /api/v1/admin/brands/kyb/{cinemaId}
+     * GET /api/v1/admin/cinemas/review/{cinemaId}
      *
      * <p>Trả về toàn bộ thông tin hồ sơ KYB Cinema để duyệt.
      * <p>Yêu cầu quyền {@code ADMIN_KYB_READ}.
      */
-    @GetMapping("/kyb/{cinemaId}")
+    @GetMapping("/review/{cinemaId}")
     @PreAuthorize("hasAuthority('kyb:read')")
-    public ResponseEntity<ApiResponse<CinemaKybOwnerDetailResponse>> getKybDetail(@PathVariable UUID cinemaId) {
+    public ResponseEntity<ApiResponse<CinemaReviewDetailResponse>> getKybDetail(@PathVariable UUID cinemaId) {
         return ResponseEntity.ok(ApiResponse.success(adminCinemaService.getKybDetail(cinemaId)));
     }
 
     /**
-     * PATCH /api/v1/admin/brands/kyb/{cinemaId}/approve
+     * PATCH /api/v1/admin/cinemas/review/{cinemaId}/approve
      *
      * <p>Duyệt hồ sơ KYB Cinema.
      * <p>Yêu cầu quyền {@code KYB_APPROVE}.
      */
-    @PatchMapping("/kyb/{cinemaId}/approve")
+    @PatchMapping("/review/{cinemaId}/approve")
     @PreAuthorize("hasAuthority('kyb:approve')")
     public ResponseEntity<ApiResponse<CinemaKybApproveResponse>> approveKyb(
             @PathVariable UUID cinemaId,
@@ -68,12 +68,12 @@ public class AdminCinemaController {
     }
 
     /**
-     * PATCH /api/v1/admin/brands/kyb/{cinemaId}/reject
+     * PATCH /api/v1/admin/cinemas/review/{cinemaId}/reject
      *
      * <p>Từ chối hồ sơ KYB Cinema.
      * <p>Yêu cầu quyền {@code KYB_REJECT}.
      */
-    @PatchMapping("/kyb/{cinemaId}/reject")
+    @PatchMapping("/review/{cinemaId}/reject")
     @PreAuthorize("hasAuthority('kyb:reject')")
     public ResponseEntity<ApiResponse<CinemaKybRejectResponse>> rejectKyb(
             @PathVariable UUID cinemaId,

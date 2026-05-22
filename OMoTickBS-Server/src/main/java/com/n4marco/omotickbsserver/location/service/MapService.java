@@ -36,6 +36,7 @@ public class MapService {
      */
     public String getProvinceNameFromCoordinates(double lat, double lng) {
         try {
+            log.warn("-1 hp by Mapbox, careful!");
             String url = UriComponentsBuilder
                     .fromUriString("https://api.mapbox.com/geocoding/v5/mapbox.places/{lng},{lat}.json")
                     .queryParam("access_token", mapboxToken)

@@ -135,7 +135,7 @@ public class AdminCinemaServiceTest {
 
             when(cinemaRepository.findById(cinemaId)).thenReturn(Optional.of(cinema));
 
-            CinemaKybOwnerDetailResponse result = adminCinemaService.getKybDetail(cinemaId);
+            CinemaReviewDetailResponse result = adminCinemaService.getKybDetail(cinemaId);
 
             assertThat(result).isNotNull();
             assertThat(result.id()).isEqualTo(cinemaId);
@@ -149,7 +149,7 @@ public class AdminCinemaServiceTest {
             UUID cinemaId = UUID.randomUUID();
             when(cinemaRepository.findById(cinemaId)).thenReturn(Optional.empty());
 
-            CinemaKybOwnerDetailResponse result = adminCinemaService.getKybDetail(cinemaId);
+            CinemaReviewDetailResponse result = adminCinemaService.getKybDetail(cinemaId);
 
             assertThat(result).isNull();
             verify(cinemaRepository).findById(cinemaId);

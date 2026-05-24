@@ -11,7 +11,7 @@ import java.lang.annotation.Target;
 
 /**
  * Kiểm tra dung lượng của các file upload.
- * Nếu vượt quá maxSizeMB sẽ throw AppException với mã lỗi FILE_TOO_LARGE.
+ * Nếu vượt quá maxSizeMB sẽ throw AppException với mã lỗi FILE_TOO_LARGE, mặc định là 5.
  *
  * <p>Dùng trên tham số MultipartFile hoặc List&lt;MultipartFile&gt;.
  */
@@ -20,6 +20,12 @@ import java.lang.annotation.Target;
 @Documented
 @Constraint(validatedBy = ValidFileSizeValidator.class)
 public @interface ValidFileSize {
-    /** Kích thước tối đa tính bằng MB. Mặc định là 5MB. */
+
     int maxSizeMB() default 5;
+
+    String message() default "Invalid file size";
+
+    Class<?>[] groups() default {};
+
+    Class<? extends Payload>[] payload() default {};
 }

@@ -1,6 +1,8 @@
 package com.n4marco.omotickbsserver.shared.validation;
 
 import jakarta.validation.Constraint;
+import jakarta.validation.Payload;
+
 import java.lang.annotation.Documented;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
@@ -19,5 +21,12 @@ import java.lang.annotation.Target;
 @Documented
 @Constraint(validatedBy = ValueOfEnumValidator.class)
 public @interface ValueOfEnum {
+
     Class<? extends Enum<?>> enumClass();
+
+    String message() default "Invalid enum type";
+
+    Class<?>[] groups() default {};
+
+    Class<? extends Payload>[] payload() default {};
 }

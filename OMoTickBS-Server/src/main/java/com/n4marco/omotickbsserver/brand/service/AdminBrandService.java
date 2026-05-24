@@ -114,42 +114,37 @@ public class AdminBrandService {
         OffsetDateTime now = OffsetDateTime.now();
 
         // Duyệt tất cả brand documents
-        List<BrandDocument> brandDocs = brand.getDocuments();
-        brandDocs.forEach(doc -> {
+        brand.getDocuments().forEach(doc -> {
             if (doc.getVerificationStatus() == VerificationStatus.PENDING) {
                 doc.setVerificationStatus(VerificationStatus.VERIFIED);
                 doc.setVerifiedBy(currentUser);
                 doc.setVerifiedAt(now);
             }
         });
-        brandDocumentRepository.saveAll(brandDocs);
 
         // Activate brand
         brand.setStatus(BrandStatus.ACTIVE);
         brand.setActivatedAt(now);
         brand.setActivatedBy(currentUser);
-        Brand savedBrand = brandRepository.save(brand);
 
         Cinema primaryCinema = cinemaRepository.findByBrand_IdAndIsPrimaryTrue(brandId)
                 .orElseThrow(() -> new AppException(ErrorCode.INVALID_STATE));
+        if (primaryCinema.getStatus() != CinemaStatus.PENDING) {
+            throw new AppException(ErrorCode.INVALID_STATE);
+        }
 
         // Verify documents
-        List<CinemaDocument> cinemaDocs = cinemaDocumentRepository
-                .findAllByCinema_IdAndDocumentNumberIsNotNull(primaryCinema.getId());
-        cinemaDocs.forEach(doc -> {
-            doc.setVerificationStatus(VerificationStatus.VERIFIED);
-            doc.setVerifiedAt(now);
-            doc.setVerifiedBy(currentUser);
-        });
-        cinemaDocumentRepository.saveAll(cinemaDocs);
+        cinemaDocumentRepository
+                .findAllByCinema_IdAndDocumentNumberIsNotNull(primaryCinema.getId())
+                .forEach(doc -> {
+                    doc.setVerificationStatus(VerificationStatus.VERIFIED);
+                    doc.setVerifiedAt(now);
+                    doc.setVerifiedBy(currentUser);
+                });
 
         // Activate primary cinema
         CinemaStatus previousCinemaStatus = primaryCinema.getStatus();
-        if (previousCinemaStatus != CinemaStatus.PENDING) {
-            throw new AppException(ErrorCode.INVALID_STATE);
-        }
         primaryCinema.setStatus(CinemaStatus.ACTIVE);
-        cinemaRepository.save(primaryCinema);
 
         // Lưu action log cho cinema
         statusActionLogRepository.save(StatusActionLog.builder()
@@ -162,11 +157,11 @@ public class AdminBrandService {
 
         // Gán role BRAND_ADMIN cho owner
         Role brandAdminRole = roleRepository.findByRoleName("BRAND_ADMIN");
-
         UserRoleScope roleScope = new UserRoleScope();
         roleScope.setUser(brand.getOwner());
         roleScope.setRole(brandAdminRole);
         roleScope.setBrand(brand);
+        roleScope.setCinema(primaryCinema);
         userRoleScopeRepository.save(roleScope);
 
         // Lưu action log cho brand
@@ -182,7 +177,7 @@ public class AdminBrandService {
         // Publish event approve
         eventPublisher.publishEvent(new BrandApprovedEvent(brandId, brand.getOwner().getEmail()));
 
-        return BrandKybApproveResponse.from(savedBrand);
+        return BrandKybApproveResponse.from(brand);
     }
 
     /**

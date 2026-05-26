@@ -14,6 +14,7 @@ import com.n4marco.omotickbsserver.cinema.entity.CinemaDocument;
 import com.n4marco.omotickbsserver.cinema.entity.CinemaStatus;
 import com.n4marco.omotickbsserver.cinema.repository.CinemaDocumentRepository;
 import com.n4marco.omotickbsserver.cinema.repository.CinemaRepository;
+import com.n4marco.omotickbsserver.shared.entity.LogEntityType;
 import com.n4marco.omotickbsserver.shared.entity.StatusActionLog;
 import com.n4marco.omotickbsserver.shared.entity.VerificationStatus;
 import com.n4marco.omotickbsserver.shared.exception.AppException;
@@ -38,11 +39,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.StreamSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -193,15 +194,17 @@ class AdminBrandServiceTest {
         @Test
         @DisplayName("brand trạng thái PENDING duyệt thành công, chuyển status ACTIVE và bắn event")
         void approveBrand_pendingStatus_shouldApproveSuccessfully() {
+            // --- Arrange ---
             UUID brandId = UUID.randomUUID();
             User owner = buildUser("owner@example.com");
             Brand brand = buildBrand(brandId, "Brand A", BrandStatus.PENDING, owner);
-            BrandDocument doc = BrandDocument.builder()
+
+            BrandDocument brandDoc = BrandDocument.builder()
                     .id(UUID.randomUUID())
                     .brand(brand)
                     .verificationStatus(VerificationStatus.PENDING)
                     .build();
-            brand.getDocuments().add(doc);
+            brand.getDocuments().add(brandDoc);
 
             Cinema primaryCinema = buildCinema(UUID.randomUUID(), "Cinema A", CinemaStatus.PENDING, brand, true);
             CinemaDocument cinemaDoc = CinemaDocument.builder()
@@ -210,45 +213,71 @@ class AdminBrandServiceTest {
                     .documentNumber("123456")
                     .verificationStatus(VerificationStatus.PENDING)
                     .build();
-            primaryCinema.getDocuments().add(cinemaDoc);
 
             User admin = buildUser("admin@example.com");
-            Role role = new Role();
-            role.setRoleName("BRAND_ADMIN");
+            Role brandAdminRole = new Role();
+            brandAdminRole.setRoleName("BRAND_ADMIN");
 
             when(brandRepository.findByIdWithOwner(brandId)).thenReturn(Optional.of(brand));
-            when(brandRepository.save(any(Brand.class))).thenAnswer(i -> i.getArgument(0));
             when(cinemaRepository.findByBrand_IdAndIsPrimaryTrue(brandId)).thenReturn(Optional.of(primaryCinema));
             when(cinemaDocumentRepository.findAllByCinema_IdAndDocumentNumberIsNotNull(primaryCinema.getId()))
                     .thenReturn(List.of(cinemaDoc));
-            when(cinemaRepository.save(any(Cinema.class))).thenAnswer(i -> i.getArgument(0));
-            when(roleRepository.findByRoleName("BRAND_ADMIN")).thenReturn(role);
-
+            when(roleRepository.findByRoleName("BRAND_ADMIN")).thenReturn(brandAdminRole);
+            // --- Act ---
             BrandKybApproveResponse result = adminBrandService.approveBrand(brandId, admin);
 
+            // --- Assert: return value ---
             assertThat(result).isNotNull();
             assertThat(result.status()).isEqualTo(BrandStatus.ACTIVE);
             assertThat(result.name()).isEqualTo("Brand A");
 
-            verify(brandRepository).save(argThat(b -> 
-                    b.getStatus() == BrandStatus.ACTIVE &&
-                    admin.equals(b.getActivatedBy()) &&
-                    b.getActivatedAt() != null
+            // --- Assert: Brand state ---
+            assertThat(brand.getStatus()).isEqualTo(BrandStatus.ACTIVE);
+            assertThat(brand.getActivatedBy()).isEqualTo(admin);
+            assertThat(brand.getActivatedAt()).isNotNull();
+
+            // --- Assert: BrandDocument state ---
+            assertThat(brandDoc.getVerificationStatus()).isEqualTo(VerificationStatus.VERIFIED);
+            assertThat(brandDoc.getVerifiedBy()).isEqualTo(admin);
+            assertThat(brandDoc.getVerifiedAt()).isNotNull();
+
+            // --- Assert: Cinema state ---
+            assertThat(primaryCinema.getStatus()).isEqualTo(CinemaStatus.ACTIVE);
+
+            // --- Assert: CinemaDocument state ---
+            assertThat(cinemaDoc.getVerificationStatus()).isEqualTo(VerificationStatus.VERIFIED);
+            assertThat(cinemaDoc.getVerifiedBy()).isEqualTo(admin);
+            assertThat(cinemaDoc.getVerifiedAt()).isNotNull();
+
+            // --- Verify: UserRoleScope được tạo đúng ---
+            verify(userRoleScopeRepository).save(argThat(scope ->
+                    owner.equals(scope.getUser()) &&
+                            brandAdminRole.equals(scope.getRole()) &&
+                            brand.equals(scope.getBrand()) &&
+                            primaryCinema.equals(scope.getCinema())
             ));
-            verify(brandDocumentRepository).saveAll(argThat(docs -> 
-                    java.util.stream.StreamSupport.stream(docs.spliterator(), false)
-                            .allMatch(d -> d.getVerificationStatus() == VerificationStatus.VERIFIED && admin.equals(d.getVerifiedBy()))
+
+            // --- Verify: StatusActionLog đúng nội dung ---
+            verify(statusActionLogRepository).save(argThat(log ->
+                    LogEntityType.CINEMA.equals(log.getEntityType()) &&
+                            primaryCinema.getId().equals(log.getEntityId()) &&
+                            CinemaStatus.PENDING.name().equals(log.getPreviousStatus()) &&
+                            CinemaStatus.ACTIVE.name().equals(log.getNextStatus()) &&
+                            admin.equals(log.getActionBy())
             ));
-            verify(cinemaRepository).save(argThat(c -> 
-                    c.getStatus() == CinemaStatus.ACTIVE
+            verify(statusActionLogRepository).save(argThat(log ->
+                    LogEntityType.BRAND.equals(log.getEntityType()) &&
+                            brandId.equals(log.getEntityId()) &&
+                            BrandStatus.PENDING.name().equals(log.getPreviousStatus()) &&
+                            BrandStatus.ACTIVE.name().equals(log.getNextStatus()) &&
+                            admin.equals(log.getActionBy())
             ));
-            verify(cinemaDocumentRepository).saveAll(argThat(docs -> 
-                    java.util.stream.StreamSupport.stream(docs.spliterator(), false)
-                            .allMatch(d -> d.getVerificationStatus() == VerificationStatus.VERIFIED && admin.equals(d.getVerifiedBy()))
-            ));
-            verify(userRoleScopeRepository).save(any(UserRoleScope.class));
-            verify(statusActionLogRepository, times(2)).save(any(StatusActionLog.class));
-            verify(eventPublisher).publishEvent(any(BrandApprovedEvent.class));
+
+            // --- Verify: Event bắn đúng brandId và email ---
+            verify(eventPublisher).publishEvent(argThat((BrandApprovedEvent event) -> {
+                return brandId.equals(event.brandId())
+                        && owner.getEmail().equals(event.ownerEmail());
+            }));
         }
 
         @Test
@@ -357,7 +386,7 @@ class AdminBrandServiceTest {
                     reason.equals(b.getRejectionMessage())
             ));
             verify(brandDocumentRepository).saveAll(argThat(docs -> 
-                    java.util.stream.StreamSupport.stream(docs.spliterator(), false)
+                    StreamSupport.stream(docs.spliterator(), false)
                             .allMatch(d -> d.getVerificationStatus() == VerificationStatus.DRAFT)
             ));
             verify(cinemaRepository).save(argThat(c -> 
@@ -365,7 +394,7 @@ class AdminBrandServiceTest {
                     reason.equals(c.getRejectionMessage())
             ));
             verify(cinemaDocumentRepository).saveAll(argThat(docs -> 
-                    java.util.stream.StreamSupport.stream(docs.spliterator(), false)
+                    StreamSupport.stream(docs.spliterator(), false)
                             .allMatch(d -> d.getVerificationStatus() == VerificationStatus.DRAFT)
             ));
             verify(statusActionLogRepository, times(2)).save(any(StatusActionLog.class));

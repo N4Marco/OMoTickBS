@@ -131,7 +131,8 @@ public class AdminCinemaServiceTest {
         @DisplayName("getKybDetail — tìm thấy rạp trả về thông tin chi tiết KYB thành công")
         void getKybDetail_exists_shouldReturnDetail() {
             UUID cinemaId = UUID.randomUUID();
-            Cinema cinema = buildCinema(cinemaId, "Cinema A", CinemaStatus.PENDING, null, true);
+            Brand brand = buildBrand(UUID.randomUUID(), "Brand A", BrandStatus.ACTIVE, null);
+            Cinema cinema = buildCinema(cinemaId, "Cinema A", CinemaStatus.PENDING, brand, true);
 
             when(cinemaRepository.findById(cinemaId)).thenReturn(Optional.of(cinema));
 

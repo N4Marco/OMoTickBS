@@ -403,7 +403,7 @@ public class BrandKybServiceTest {
             when(brandDocumentRepository.save(any(BrandDocument.class))).thenAnswer(i -> i.getArgument(0));
 
             BrandDocKybUploadResponse response = brandKybService.uploadDocumentsDraft(
-                    brand.getId(), "BUSINESS_REGISTRATION_CERTIFICATE", List.of(file), "note", user);
+                    brand.getId(), "BUSINESS_REGISTRATION_CERTIFICATE", List.of(file), new BrandDocKybRequest(null, null, null, null, "note"), user);
 
             assertThat(response).isNotNull();
             verify(brandDocumentRepository, times(2)).save(any(BrandDocument.class));
@@ -418,7 +418,7 @@ public class BrandKybServiceTest {
 
             when(brandRepository.findById(brandId)).thenReturn(Optional.empty());
 
-            assertThatThrownBy(() -> brandKybService.uploadDocumentsDraft(brandId, "BUSINESS_REGISTRATION_CERTIFICATE", List.of(), "note", user))
+            assertThatThrownBy(() -> brandKybService.uploadDocumentsDraft(brandId, "BUSINESS_REGISTRATION_CERTIFICATE", List.of(), new BrandDocKybRequest(null, null, null, null, "note"), user))
                     .isInstanceOf(AppException.class)
                     .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.NOT_FOUND));
         }
@@ -432,7 +432,7 @@ public class BrandKybServiceTest {
 
             when(brandRepository.findById(brand.getId())).thenReturn(Optional.of(brand));
 
-            assertThatThrownBy(() -> brandKybService.uploadDocumentsDraft(brand.getId(), "BUSINESS_REGISTRATION_CERTIFICATE", List.of(), "note", other))
+            assertThatThrownBy(() -> brandKybService.uploadDocumentsDraft(brand.getId(), "BUSINESS_REGISTRATION_CERTIFICATE", List.of(), new BrandDocKybRequest(null, null, null, null, "note"), other))
                     .isInstanceOf(AppException.class)
                     .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN));
         }
@@ -447,7 +447,7 @@ public class BrandKybServiceTest {
             when(brandRepository.findById(brand.getId())).thenReturn(Optional.of(brand));
             when(brandDocumentRepository.existsByBrandAndDocumentType(brand, BrandDocumentType.BUSINESS_REGISTRATION_CERTIFICATE)).thenReturn(true);
 
-            assertThatThrownBy(() -> brandKybService.uploadDocumentsDraft(brand.getId(), "BUSINESS_REGISTRATION_CERTIFICATE", List.of(), "note", user))
+            assertThatThrownBy(() -> brandKybService.uploadDocumentsDraft(brand.getId(), "BUSINESS_REGISTRATION_CERTIFICATE", List.of(), new BrandDocKybRequest(null, null, null, null, "note"), user))
                     .isInstanceOf(AppException.class)
                     .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.CONFLICT));
         }
@@ -465,7 +465,7 @@ public class BrandKybServiceTest {
             when(brandRepository.findById(brand.getId())).thenReturn(Optional.of(brand));
             when(brandDocumentRepository.existsByBrandAndDocumentType(brand, BrandDocumentType.BUSINESS_REGISTRATION_CERTIFICATE)).thenReturn(false);
 
-            assertThatThrownBy(() -> brandKybService.uploadDocumentsDraft(brand.getId(), "BUSINESS_REGISTRATION_CERTIFICATE", List.of(f1, f2, f3), "note", user))
+            assertThatThrownBy(() -> brandKybService.uploadDocumentsDraft(brand.getId(), "BUSINESS_REGISTRATION_CERTIFICATE", List.of(f1, f2, f3), new BrandDocKybRequest(null, null, null, null, "note"), user))
                     .isInstanceOf(AppException.class)
                     .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.FILE_LIMIT));
         }
@@ -503,7 +503,7 @@ public class BrandKybServiceTest {
             when(brandDocumentRepository.save(doc)).thenReturn(doc);
 
             BrandDocKybUpdateResponse response = brandKybService.updateDocumentDraft(
-                    brand.getId(), "BUSINESS_REGISTRATION_CERTIFICATE", List.of(file), List.of(mId1), List.of(mId2), "new note", user);
+                    brand.getId(), "BUSINESS_REGISTRATION_CERTIFICATE", List.of(file), List.of(mId1), List.of(mId2), new BrandDocKybRequest(null, null, null, null, "new note"), user);
 
             assertThat(response).isNotNull();
             assertThat(response.documentNote()).isEqualTo("new note");
@@ -533,7 +533,7 @@ public class BrandKybServiceTest {
                     .thenReturn(Optional.of(doc));
 
             BrandDocKybUpdateResponse response = brandKybService.updateDocumentDraft(
-                    brand.getId(), "BUSINESS_REGISTRATION_CERTIFICATE", List.of(), List.of(), List.of(mId1), "new note", user);
+                    brand.getId(), "BUSINESS_REGISTRATION_CERTIFICATE", List.of(), List.of(), List.of(mId1), new BrandDocKybRequest(null, null, null, null, "new note"), user);
 
             assertThat(response).isNull();
             assertThat(brand.getDocuments()).doesNotContain(doc);
@@ -549,7 +549,7 @@ public class BrandKybServiceTest {
 
             when(brandRepository.findById(brandId)).thenReturn(Optional.empty());
 
-            assertThatThrownBy(() -> brandKybService.updateDocumentDraft(brandId, "BUSINESS_REGISTRATION_CERTIFICATE", List.of(), List.of(), List.of(), "note", user))
+            assertThatThrownBy(() -> brandKybService.updateDocumentDraft(brandId, "BUSINESS_REGISTRATION_CERTIFICATE", List.of(), List.of(), List.of(), new BrandDocKybRequest(null, null, null, null, "note"), user))
                     .isInstanceOf(AppException.class)
                     .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.NOT_FOUND));
         }
@@ -563,7 +563,7 @@ public class BrandKybServiceTest {
 
             when(brandRepository.findById(brand.getId())).thenReturn(Optional.of(brand));
 
-            assertThatThrownBy(() -> brandKybService.updateDocumentDraft(brand.getId(), "BUSINESS_REGISTRATION_CERTIFICATE", List.of(), List.of(), List.of(), "note", user))
+            assertThatThrownBy(() -> brandKybService.updateDocumentDraft(brand.getId(), "BUSINESS_REGISTRATION_CERTIFICATE", List.of(), List.of(), List.of(), new BrandDocKybRequest(null, null, null, null, "note"), user))
                     .isInstanceOf(AppException.class)
                     .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.INVALID_STATE));
         }
@@ -577,7 +577,7 @@ public class BrandKybServiceTest {
 
             when(brandRepository.findById(brand.getId())).thenReturn(Optional.of(brand));
 
-            assertThatThrownBy(() -> brandKybService.updateDocumentDraft(brand.getId(), "BUSINESS_REGISTRATION_CERTIFICATE", List.of(), List.of(), List.of(), "note", other))
+            assertThatThrownBy(() -> brandKybService.updateDocumentDraft(brand.getId(), "BUSINESS_REGISTRATION_CERTIFICATE", List.of(), List.of(), List.of(), new BrandDocKybRequest(null, null, null, null, "note"), other))
                     .isInstanceOf(AppException.class)
                     .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN));
         }
@@ -606,7 +606,7 @@ public class BrandKybServiceTest {
             when(brandDocumentRepository.findByBrandAndDocumentType(brand, BrandDocumentType.BUSINESS_REGISTRATION_CERTIFICATE))
                     .thenReturn(Optional.of(doc));
 
-            assertThatThrownBy(() -> brandKybService.updateDocumentDraft(brand.getId(), "BUSINESS_REGISTRATION_CERTIFICATE", List.of(file), List.of(mId1, mId2), List.of(), "note", user))
+            assertThatThrownBy(() -> brandKybService.updateDocumentDraft(brand.getId(), "BUSINESS_REGISTRATION_CERTIFICATE", List.of(file), List.of(mId1, mId2), List.of(), new BrandDocKybRequest(null, null, null, null, "note"), user))
                     .isInstanceOf(AppException.class)
                     .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.FILE_LIMIT));
         }

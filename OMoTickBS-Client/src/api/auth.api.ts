@@ -37,16 +37,6 @@ export async function login(data: LoginRequest): Promise<AuthTokenResponse> {
 }
 
 /**
- * Làm mới access token. Refresh token sẽ tự động gửi qua cookie (withCredentials=true).
- * @returns {Promise<AuthTokenResponse>} Access token mới (user = null).
- */
-export async function refreshToken(): Promise<AuthTokenResponse> {
-  const response =
-    await apiClient.post<ApiResponse<AuthTokenResponse>>('/auth/refresh')
-  return response.data.data!
-}
-
-/**
  * Đăng xuất, server blacklist access token và xóa refresh cookie.
  * @returns {Promise<void>} Không trả dữ liệu.
  */

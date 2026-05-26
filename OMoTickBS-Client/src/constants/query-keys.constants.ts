@@ -54,8 +54,15 @@ export const QUERY_KEYS = {
   },
 
   admin: {
-    kyb: {
-      pending: ['admin', 'kyb', 'pending'] as const
+    brands: {
+      queue: (status: string, page: number, size: number) =>
+        ['admin', 'brands', 'queue', status, page, size] as const,
+      detail: (id: string) => ['admin', 'brands', 'detail', id] as const
+    },
+    cinemas: {
+      queue: (status: string, page: number, size: number) =>
+        ['admin', 'cinemas', 'queue', status, page, size] as const,
+      detail: (id: string) => ['admin', 'cinemas', 'detail', id] as const
     }
   }
 } as const

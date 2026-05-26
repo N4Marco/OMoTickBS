@@ -1,5 +1,5 @@
 import { apiClient } from '@/lib/axios'
-import type { ApiResponse, PaginatedResponse } from '@/types/shared/api.types'
+import type { ApiResponse } from '@/types/shared/api.types'
 import type {
   BrandStatus,
   BrandReviewSummaryResponse,
@@ -24,12 +24,12 @@ export async function getAdminBrandReviewQueue(
   status: BrandStatus = 'PENDING',
   page = 0,
   size = 20
-): Promise<PaginatedResponse<BrandReviewSummaryResponse>> {
-  const res = await apiClient.get<ApiResponse<PaginatedResponse<BrandReviewSummaryResponse>>>(
+): Promise<ApiResponse<BrandReviewSummaryResponse[]>> {
+  const res = await apiClient.get<ApiResponse<BrandReviewSummaryResponse[]>>(
     '/admin/brands/review',
     { params: { status, page, size } }
   )
-  return res.data.data!
+  return res.data
 }
 
 /**
@@ -47,7 +47,9 @@ export async function getAdminBrandReviewDetail(
 /**
  * Phê duyệt hồ sơ Brand.
  */
-export async function approveBrand(brandId: string): Promise<BrandKybApproveResponse> {
+export async function approveBrand(
+  brandId: string
+): Promise<BrandKybApproveResponse> {
   const res = await apiClient.patch<ApiResponse<BrandKybApproveResponse>>(
     `/admin/brands/review/${brandId}/approve`
   )
@@ -77,12 +79,12 @@ export async function getAdminCinemaKybQueue(
   status: CinemaStatus = 'PENDING',
   page = 0,
   size = 20
-): Promise<PaginatedResponse<CinemaReviewSummaryResponse>> {
-  const res = await apiClient.get<ApiResponse<PaginatedResponse<CinemaReviewSummaryResponse>>>(
+): Promise<ApiResponse<CinemaReviewSummaryResponse[]>> {
+  const res = await apiClient.get<ApiResponse<CinemaReviewSummaryResponse[]>>(
     '/admin/cinemas/review',
     { params: { status, page, size } }
   )
-  return res.data.data!
+  return res.data
 }
 
 /**
@@ -100,7 +102,9 @@ export async function getAdminCinemaKybDetail(
 /**
  * Phê duyệt hồ sơ Cinema KYB.
  */
-export async function approveCinemaKyb(cinemaId: string): Promise<CinemaKybApproveResponse> {
+export async function approveCinemaKyb(
+  cinemaId: string
+): Promise<CinemaKybApproveResponse> {
   const res = await apiClient.patch<ApiResponse<CinemaKybApproveResponse>>(
     `/admin/cinemas/review/${cinemaId}/approve`
   )

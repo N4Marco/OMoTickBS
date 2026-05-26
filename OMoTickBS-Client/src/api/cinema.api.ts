@@ -53,8 +53,10 @@ export async function createCinemaDraft(
   formData.append('provinceName', request.provinceName)
   formData.append('lat', String(request.lat))
   formData.append('lng', String(request.lng))
-  if (request.sameAsBrand != null) formData.append('sameAsBrand', String(request.sameAsBrand))
-  if (request.description != null) formData.append('description', request.description)
+  if (request.sameAsBrand != null)
+    formData.append('sameAsBrand', String(request.sameAsBrand))
+  if (request.description != null)
+    formData.append('description', request.description)
   if (request.hotline != null) formData.append('hotline', request.hotline)
   if (logoFile) formData.append('logo', logoFile)
 
@@ -94,11 +96,20 @@ export async function uploadCinemaDocuments(
   cinemaId: string,
   documentType: CinemaDocumentType,
   files: File[],
-  note?: string
+  note?: string,
+  documentNumber?: string,
+  legalRepresentativeName?: string,
+  issueDate?: string,
+  expiryDate?: string
 ): Promise<CinemaDocKybUploadResponse> {
   const formData = new FormData()
   files.forEach((file) => formData.append('new_files', file))
   if (note) formData.append('note', note)
+  if (documentNumber) formData.append('documentNumber', documentNumber)
+  if (legalRepresentativeName)
+    formData.append('legalRepresentativeName', legalRepresentativeName)
+  if (issueDate) formData.append('issueDate', issueDate)
+  if (expiryDate) formData.append('expiryDate', expiryDate)
 
   const res = await apiClient.post<ApiResponse<CinemaDocKybUploadResponse>>(
     `/cinemas/kyb/${cinemaId}/documents/${documentType}`,
@@ -115,6 +126,10 @@ export async function uploadCinemaDocuments(
  * @param retainedIds - ID của các tệp tin giữ lại (tùy chọn).
  * @param deletedIds - ID của các tệp tin bị xóa (tùy chọn).
  * @param note - Ghi chú (tùy chọn).
+ * @param documentNumber - Số tài liệu (tùy chọn).
+ * @param legalRepresentativeName - Người đại diện pháp luật (tùy chọn).
+ * @param issueDate - Ngày cấp (tùy chọn).
+ * @param expiryDate - Ngày hết hạn (tùy chọn).
  * @returns Thông tin về tài liệu đã được cập nhật, hoặc null nếu đã xóa hết.
  */
 export async function updateCinemaDocument(
@@ -123,7 +138,11 @@ export async function updateCinemaDocument(
   newFiles?: File[],
   retainedIds?: string[],
   deletedIds?: string[],
-  note?: string
+  note?: string,
+  documentNumber?: string,
+  legalRepresentativeName?: string,
+  issueDate?: string,
+  expiryDate?: string
 ): Promise<CinemaDocKybUpdateResponse | null> {
   const formData = new FormData()
 
@@ -139,12 +158,17 @@ export async function updateCinemaDocument(
   if (note) {
     formData.append('note', note)
   }
+  if (documentNumber !== undefined)
+    formData.append('documentNumber', documentNumber)
+  if (legalRepresentativeName !== undefined)
+    formData.append('legalRepresentativeName', legalRepresentativeName)
+  if (issueDate !== undefined) formData.append('issueDate', issueDate ?? '')
+  if (expiryDate !== undefined) formData.append('expiryDate', expiryDate ?? '')
 
-  const res = await apiClient.patch<ApiResponse<CinemaDocKybUpdateResponse | null>>(
-    `/cinemas/kyb/${cinemaId}/documents/${documentType}`,
-    formData
-  )
-  return res.data.data ?? null
+  const res = await apiClient.patch<
+    ApiResponse<CinemaDocKybUpdateResponse | null>
+  >(`/cinemas/kyb/${cinemaId}/documents/${documentType}`, formData)
+  return res.data.data!
 }
 
 /**
@@ -152,7 +176,9 @@ export async function updateCinemaDocument(
  * @param cinemaId - ID của rạp cần nộp hồ sơ.
  * @returns Thông tin của rạp sau khi được nộp hồ sơ.
  */
-export async function submitCinema(cinemaId: string): Promise<CinemaKybSubmitResponse> {
+export async function submitCinema(
+  cinemaId: string
+): Promise<CinemaKybSubmitResponse> {
   const res = await apiClient.post<ApiResponse<CinemaKybSubmitResponse>>(
     `/cinemas/kyb/${cinemaId}/submit`
   )

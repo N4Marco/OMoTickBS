@@ -94,11 +94,20 @@ export async function uploadBrandDocument(
   brandId: string,
   documentType: BrandDocumentType,
   newFiles: File[],
-  note?: string
+  note?: string,
+  documentNumber?: string,
+  legalRepresentativeName?: string,
+  issueDate?: string,
+  expiryDate?: string
 ): Promise<BrandDocKybUploadResponse> {
   const formData = new FormData()
   newFiles.forEach((file) => formData.append('new_files', file))
   formData.append('note', note ?? '')
+  if (documentNumber) formData.append('documentNumber', documentNumber)
+  if (legalRepresentativeName)
+    formData.append('legalRepresentativeName', legalRepresentativeName)
+  if (issueDate) formData.append('issueDate', issueDate)
+  if (expiryDate) formData.append('expiryDate', expiryDate)
 
   const res = await apiClient.post<ApiResponse<BrandDocKybUploadResponse>>(
     `/brands/kyb/${brandId}/documents/${documentType}`,
@@ -115,6 +124,10 @@ export async function uploadBrandDocument(
  * @param {string[]} [retainedIds] - ID của các file giữ lại.
  * @param {string[]} [deletedIds] - ID của các file bị xóa.
  * @param {string} [note] - Ghi chú tùy chọn.
+ * @param {string} [documentNumber] - Số tài liệu.
+ * @param {string} [legalRepresentativeName] - Người đại diện pháp luật.
+ * @param {string} [issueDate] - Ngày cấp.
+ * @param {string} [expiryDate] - Ngày hết hạn.
  * @returns {Promise<BrandDocKybUpdateResponse | null>} Thông tin tài liệu sau khi lưu, hoặc null nếu đã xóa hết.
  */
 export async function updateBrandDocument(
@@ -123,18 +136,27 @@ export async function updateBrandDocument(
   newFiles?: File[],
   retainedIds?: string[],
   deletedIds?: string[],
-  note?: string
+  note?: string,
+  documentNumber?: string,
+  legalRepresentativeName?: string,
+  issueDate?: string,
+  expiryDate?: string
 ): Promise<BrandDocKybUpdateResponse | null> {
   const formData = new FormData()
   newFiles?.forEach((file) => formData.append('new_files', file))
   retainedIds?.forEach((id) => formData.append('retained_ids', id))
   deletedIds?.forEach((id) => formData.append('deleted_ids', id))
   formData.append('note', note ?? '')
+  if (documentNumber !== undefined)
+    formData.append('documentNumber', documentNumber)
+  if (legalRepresentativeName !== undefined)
+    formData.append('legalRepresentativeName', legalRepresentativeName)
+  if (issueDate !== undefined) formData.append('issueDate', issueDate ?? '')
+  if (expiryDate !== undefined) formData.append('expiryDate', expiryDate ?? '')
 
-  const res = await apiClient.patch<ApiResponse<BrandDocKybUpdateResponse | null>>(
-    `/brands/kyb/${brandId}/documents/${documentType}`,
-    formData
-  )
+  const res = await apiClient.patch<
+    ApiResponse<BrandDocKybUpdateResponse | null>
+  >(`/brands/kyb/${brandId}/documents/${documentType}`, formData)
   return res.data.data ?? null
 }
 
@@ -143,7 +165,9 @@ export async function updateBrandDocument(
  * @param {string} brandId - ID của thương hiệu.
  * @returns {Promise<BrandKybSubmitResponse>} Thông tin hồ sơ sau khi gửi.
  */
-export async function submitBrand(brandId: string): Promise<BrandKybSubmitResponse> {
+export async function submitBrand(
+  brandId: string
+): Promise<BrandKybSubmitResponse> {
   const res = await apiClient.post<ApiResponse<BrandKybSubmitResponse>>(
     `/brands/kyb/${brandId}/submit`
   )

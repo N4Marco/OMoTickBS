@@ -55,7 +55,7 @@ public class GlobalExceptionHandler {
                 request,
                 HttpStatus.UNAUTHORIZED,
                 ErrorCode.UNAUTHORIZED.name(),
-                buildDiagnosticMessage(ex)
+                null
         );
     }
 
@@ -65,7 +65,7 @@ public class GlobalExceptionHandler {
                 request,
                 HttpStatus.FORBIDDEN,
                 ErrorCode.FORBIDDEN.name(),
-                buildDiagnosticMessage(ex)
+                null
         );
     }
 
@@ -94,7 +94,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(AppException.class)
     public ResponseEntity<ApiResponse<Void>> handleAppException(AppException ex, HttpServletRequest request) {
-        return buildErrorResponseWithParams(
+        return buildErrorResponse(
                 request,
                 ex.getErrorCode().getHttpStatus(),
                 ex.getErrorCode().getCode(),
@@ -113,15 +113,6 @@ public class GlobalExceptionHandler {
     }
 
     private ResponseEntity<ApiResponse<Void>> buildErrorResponse(
-            HttpServletRequest request,
-            HttpStatus status,
-            String code,
-            String logMessage
-    ) {
-        return buildErrorResponseWithParams(request, status, code, logMessage);
-    }
-
-    private ResponseEntity<ApiResponse<Void>> buildErrorResponseWithParams(
             HttpServletRequest request,
             HttpStatus status,
             String code,

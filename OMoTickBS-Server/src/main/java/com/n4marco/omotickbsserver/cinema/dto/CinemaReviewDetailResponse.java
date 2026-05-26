@@ -71,7 +71,7 @@ record CKybDDocumentDto(
         UUID id,
         CinemaDocumentType documentType,
         String documentNumber,
-        String legalRepresentative,
+        String legalRepresentativeName,
         LocalDate issueDate,
         LocalDate expiryDate,
         VerificationStatus verificationStatus,

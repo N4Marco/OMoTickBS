@@ -35,7 +35,7 @@ public record BrandKybOwnerResponse(
         List<BODocumentDto> documents,
         BOPrimaryCinemaDto primaryCinema
 ) {
-
+    
     public static BrandKybOwnerResponse from(Brand brandWithDocsWithMedias, Cinema primaryCinemaWithDocsWithMedias) {
         return new BrandKybOwnerResponse(
                 brandWithDocsWithMedias.getId(),
@@ -48,7 +48,7 @@ public record BrandKybOwnerResponse(
                 brandWithDocsWithMedias.getSubmittedAt(),
                 brandWithDocsWithMedias.getCreatedAt(),
                 NormalizeUtil.mapList(brandWithDocsWithMedias.getDocuments(), BODocumentDto::from),
-                BOPrimaryCinemaDto.from(primaryCinemaWithDocsWithMedias)
+                primaryCinemaWithDocsWithMedias == null ? null : BOPrimaryCinemaDto.from(primaryCinemaWithDocsWithMedias)
         );
     }
 }
@@ -109,7 +109,7 @@ record BOCinemaDocDto(
         UUID id,
         CinemaDocumentType documentType,
         String documentNumber,
-        String legalRepresentative,
+        String legalRepresentativeName,
         LocalDate issueDate,
         LocalDate expiryDate,
         VerificationStatus verificationStatus,

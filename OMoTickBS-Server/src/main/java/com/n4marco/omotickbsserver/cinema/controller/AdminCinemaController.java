@@ -7,7 +7,6 @@ import com.n4marco.omotickbsserver.shared.response.ApiResponse;
 import com.n4marco.omotickbsserver.user.entity.User;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
@@ -16,6 +15,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -33,11 +33,11 @@ public class AdminCinemaController {
      */
     @GetMapping("/review")
     @PreAuthorize("hasAuthority('kyb:read')")
-    public ResponseEntity<ApiResponse<Page<CinemaReviewSummaryResponse>>> getKybQueue(
+    public ResponseEntity<ApiResponse<List<CinemaReviewSummaryResponse>>> getKybQueue(
             @RequestParam(defaultValue = "PENDING") CinemaStatus status,
             @PageableDefault(size = 20, sort = "submittedAt", direction = Sort.Direction.ASC) Pageable pageable
     ) {
-        return ResponseEntity.ok(ApiResponse.success(adminCinemaService.getKybQueue(status, pageable)));
+        return ResponseEntity.ok(ApiResponse.success(adminCinemaService.getKybQueue(status, pageable).getContent()));
     }
 
     /**
@@ -59,7 +59,7 @@ public class AdminCinemaController {
      * <p>Yêu cầu quyền {@code KYB_APPROVE}.
      */
     @PatchMapping("/review/{cinemaId}/approve")
-    @PreAuthorize("hasAuthority('kyb:approve')")
+    @PreAuthorize("hasAuthority('kyb:review')")
     public ResponseEntity<ApiResponse<CinemaKybApproveResponse>> approveKyb(
             @PathVariable UUID cinemaId,
             @AuthenticationPrincipal User currentUser
@@ -74,7 +74,7 @@ public class AdminCinemaController {
      * <p>Yêu cầu quyền {@code KYB_REJECT}.
      */
     @PatchMapping("/review/{cinemaId}/reject")
-    @PreAuthorize("hasAuthority('kyb:reject')")
+    @PreAuthorize("hasAuthority('kyb:review')")
     public ResponseEntity<ApiResponse<CinemaKybRejectResponse>> rejectKyb(
             @PathVariable UUID cinemaId,
             @Valid @RequestBody CinemaKybRejectRequest request,

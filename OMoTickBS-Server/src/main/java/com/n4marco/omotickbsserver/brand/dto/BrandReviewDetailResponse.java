@@ -42,7 +42,7 @@ public record BrandReviewDetailResponse(
                 brandWithOwnerAndDocsWithMedias.getSubmittedAt(),
                 BRDOwnerDto.from(brandWithOwnerAndDocsWithMedias),
                 NormalizeUtil.mapList(brandWithOwnerAndDocsWithMedias.getDocuments(), BRDDocumentDto::from),
-                BRDPrimaryCinemaDto.from(primaryCinemaWithDocsWithMedias)
+                primaryCinemaWithDocsWithMedias == null ? null : BRDPrimaryCinemaDto.from(primaryCinemaWithDocsWithMedias)
         );
     }
 }
@@ -119,7 +119,7 @@ record BRDCinemaDocDto(
         UUID id,
         CinemaDocumentType documentType,
         String documentNumber,
-        String legalRepresentative,
+        String legalRepresentativeName,
         LocalDate issueDate,
         LocalDate expiryDate,
         VerificationStatus verificationStatus,

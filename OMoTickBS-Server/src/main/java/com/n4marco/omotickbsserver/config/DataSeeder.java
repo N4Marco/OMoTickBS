@@ -163,6 +163,9 @@ public class DataSeeder implements CommandLineRunner {
                 false,
                 superAdmin
         );
+        grantRoleScope(lotteOwner, "BRAND_ADMIN", null, lotteMain);
+        grantRoleScope(starlightOwner, "BRAND_ADMIN", null, starlightMain);
+
         grantRoleScope(lotteManager, "CINEMA_MANAGER", lotte, lotteMain);
         grantRoleScope(lotteBranchManager, "CINEMA_MANAGER", lotte, lotteBranch);
         grantRoleScope(starlightManager, "CINEMA_MANAGER", starlight, starlightMain);
@@ -250,7 +253,10 @@ public class DataSeeder implements CommandLineRunner {
         userRoleScopeRepository.save(assignment);
 
         log.info("Cấp quyền '{}' cho user '{}' (Brand: {}, Cinema: {})",
-                roleName, user.getEmail(), brand.getName(), cinema.getName());
+                roleName,
+                user.getEmail(),
+                brand != null ? brand.getName() : null,
+                cinema != null ? cinema.getName() : null);
 
     }
 

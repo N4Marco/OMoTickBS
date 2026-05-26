@@ -84,14 +84,14 @@ public class BrandKybController {
             @PathVariable UUID brandId,
             @PathVariable @ValueOfEnum(enumClass = BrandDocumentType.class) String documentType,
             @ValidFileSize @RequestPart(value = "new_files") List<MultipartFile> newFiles,
-            @RequestParam(value = "note", required = false) String note,
+            @Valid @ModelAttribute BrandDocKybRequest request,
             @AuthenticationPrincipal User currentUser
     ) {
         BrandDocKybUploadResponse result = brandKybService.uploadDocumentsDraft(
                 brandId,
                 documentType,
                 newFiles,
-                note,
+                request,
                 currentUser
         );
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(result));
@@ -109,7 +109,7 @@ public class BrandKybController {
             @ValidFileSize @RequestPart(value = "new_files", required = false) List<MultipartFile> newFiles,
             @RequestParam(value = "retained_ids", required = false) List<UUID> retainedIds,
             @RequestParam(value = "deleted_ids", required = false) List<UUID> deletedIds,
-            @RequestParam(value = "note", required = false) String note,
+            @Valid @ModelAttribute BrandDocKybRequest request,
             @AuthenticationPrincipal User currentUser
     ) {
         BrandDocKybUpdateResponse result = brandKybService.updateDocumentDraft(
@@ -118,7 +118,7 @@ public class BrandKybController {
                 newFiles,
                 retainedIds,
                 deletedIds,
-                note,
+                request,
                 currentUser
         );
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(result));

@@ -70,9 +70,14 @@ public class CinemaKybController {
             @PathVariable UUID cinemaId,
             @PathVariable @ValueOfEnum(enumClass = CinemaDocumentType.class) String documentType,
             @ValidFileSize @RequestPart(value = "new_files") List<MultipartFile> newFiles,
-            @RequestParam(value = "note", required = false) String note
+            @Valid @ModelAttribute CinemaDocKybRequest request
     ) {
-        CinemaDocKybUploadResponse result = cinemaKybService.uploadDocumentsDraft(cinemaId, documentType, newFiles, note);
+        CinemaDocKybUploadResponse result = cinemaKybService.uploadDocumentsDraft(
+                cinemaId,
+                documentType,
+                newFiles,
+                request
+        );
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(result));
     }
 
@@ -89,7 +94,7 @@ public class CinemaKybController {
             @ValidFileSize @RequestPart(value = "new_files", required = false) List<MultipartFile> newFiles,
             @RequestParam(value = "retained_ids", required = false) List<UUID> retainedIds,
             @RequestParam(value = "deleted_ids", required = false) List<UUID> deletedIds,
-            @RequestParam(value = "note", required = false) String note
+            @Valid @ModelAttribute CinemaDocKybRequest request
     ) {
         CinemaDocKybUpdateResponse result = cinemaKybService.updateDocumentDraft(
                 cinemaId,
@@ -97,7 +102,7 @@ public class CinemaKybController {
                 newFiles,
                 retainedIds,
                 deletedIds,
-                note
+                request
         );
         return ResponseEntity.ok(ApiResponse.success(result));
     }
@@ -134,10 +139,10 @@ public class CinemaKybController {
      *
      * <p> Danh sách rạp thuộc brand.
      */
-    @PreAuthorize("@securityCheckService.hasBrandPermission(#brandId,'cinema:read')")
+    @PreAuthorize("@securityCheckService.hasBrandPermission(#brandId,'brand:read')")
     @GetMapping("/{brandId}/cinemas")
-    public ResponseEntity<ApiResponse<List<CinemaReviewSummaryResponse>>> getCinemasByBrand(@PathVariable UUID brandId) {
-        List<CinemaReviewSummaryResponse> result = cinemaKybService.getCinemasByBrand(brandId);
+    public ResponseEntity<ApiResponse<List<CinemaKybOwnerSummaryResponse>>> getCinemasByBrand(@PathVariable UUID brandId) {
+        List<CinemaKybOwnerSummaryResponse> result = cinemaKybService.getCinemasByBrand(brandId);
         return ResponseEntity.ok(ApiResponse.success(result));
     }
 }

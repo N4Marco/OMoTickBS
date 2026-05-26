@@ -28,6 +28,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.*;
 
@@ -177,7 +178,7 @@ public class BrandKybService {
      * @param brandId ID của Brand
      * @param documentType Loại tài liệu (VD: BUSINESS_REGISTRATION_CERTIFICATE)
      * @param files Danh sách file tải lên
-     * @param note Ghi chú về tài liệu
+     * @param request Dữ liệu gửi lên
      * @param currentUser user thực hiện hành động
      * @return Danh sách ID của các tài liệu đã tải lên
      * @throws AppException nếu ID không hợp lệ hoặc tải file thất bại
@@ -187,7 +188,7 @@ public class BrandKybService {
             UUID brandId,
             String documentType,
             List<MultipartFile> files,
-            String note,
+            BrandDocKybRequest request,
             User currentUser
     ) {
         Brand brand = brandRepository.findById(brandId)
@@ -214,12 +215,12 @@ public class BrandKybService {
         BrandDocument doc = BrandDocument.builder()
                 .brand(brand)
                 .documentType(docType)
+                .documentNumber(request.documentNumber())
+                .legalRepresentativeName(request.legalRepresentativeName())
+                .issueDate(request.issueDate() != null ? LocalDate.parse(request.issueDate()) : null)
+                .expiryDate(request.expiryDate() != null ? LocalDate.parse(request.expiryDate()) : null)
+                .documentNote(request.note())
                 .build();
-
-        // Set document note
-        if (note != null) {
-            doc.setDocumentNote(note.isBlank() ? null : note);
-        }
         brandDocumentRepository.save(doc);
         brand.getDocuments().add(doc);
 
@@ -236,7 +237,7 @@ public class BrandKybService {
      * @param files Danh sách file tải lên mới
      * @param retainedIds Danh sách ID các file muốn giữ lại
      * @param deletedIds Danh sách ID các file muốn xóa
-     * @param note Ghi chú về tài liệu
+     * @param request DTO chứa metadata tài liệu
      * @param currentUser user thực hiện hành động
      * @return Danh sách ID của các tài liệu sau khi cập nhật
      * @throws AppException nếu số lượng file vượt quá giới hạn
@@ -248,7 +249,7 @@ public class BrandKybService {
             List<MultipartFile> files,
             List<UUID> retainedIds,
             List<UUID> deletedIds,
-            String note,
+            BrandDocKybRequest request,
             User currentUser
     ) {
         Brand brand = brandRepository.findById(brandId)
@@ -289,10 +290,12 @@ public class BrandKybService {
             return null;
         }
 
-        // Nếu có note thì set
-        if (note != null) {
-            currentDoc.setDocumentNote(note.isBlank() ? null : note);
-        }
+        // Cập nhật các trường metadata khác
+        currentDoc.setDocumentNote(request.note());
+        currentDoc.setDocumentNumber(request.documentNumber());
+        currentDoc.setLegalRepresentativeName(request.legalRepresentativeName());
+        currentDoc.setIssueDate(request.issueDate() != null ? LocalDate.parse(request.issueDate()) : null);
+        currentDoc.setExpiryDate(request.expiryDate() != null ? LocalDate.parse(request.expiryDate()) : null);
 
         // Xóa các file yêu cầu xóa
         if (!safeDeletedIds.isEmpty()) {

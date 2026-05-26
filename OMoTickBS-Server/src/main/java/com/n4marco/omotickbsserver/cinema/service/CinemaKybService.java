@@ -24,6 +24,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.*;
 
@@ -124,10 +125,9 @@ public class CinemaKybService {
     /**
      * Tải lên tài liệu pháp lý cho một loại tài liệu cụ thể của Cinema.
      *
-     * @param cinemaId ID của cinema
-     * @param documentType Loại tài liệu (VD: BUSINESS_REGISTRATION_CERTIFICATE)
-     * @param files Danh sách file tải lên
-     * @param note Ghi chú về tài liệu
+     * @param     * @param note Ghi chú về tài liệu
+     * @param documentNumber Số tài liệu
+     * @param request DTO chứa metadata tài liệu
      * @return Danh sách ID của các tài liệu đã tải lên
      * @throws AppException nếu ID không hợp lệ hoặc tải file thất bại
      */
@@ -136,7 +136,7 @@ public class CinemaKybService {
             UUID cinemaId,
             String documentType,
             List<MultipartFile> files,
-            String note
+            CinemaDocKybRequest request
     ) {
         Cinema cinema = cinemaRepository.findById(cinemaId)
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
@@ -163,12 +163,12 @@ public class CinemaKybService {
         CinemaDocument doc = CinemaDocument.builder()
                 .cinema(cinema)
                 .documentType(docType)
+                .documentNumber(request.documentNumber())
+                .legalRepresentativeName(request.legalRepresentativeName())
+                .issueDate(request.issueDate() != null ? LocalDate.parse(request.issueDate()) : null)
+                .expiryDate(request.expiryDate() != null ? LocalDate.parse(request.expiryDate()) : null)
+                .documentNote(request.note())
                 .build();
-
-        // Set document note
-        if (note != null) {
-            doc.setDocumentNote(note.isBlank() ? null : note);
-        }
         cinemaDocumentRepository.save(doc);
         cinema.getDocuments().add(doc);
 
@@ -178,14 +178,14 @@ public class CinemaKybService {
     }
 
     /**
-     * Cập nhật tài liệu pháp lý cho Brand.
+     * Cập nhật tài liệu pháp lý cho Cinema.
      *
      * @param cinemaId ID của cinema
      * @param documentType Loại tài liệu
      * @param files Danh sách file tải lên mới
      * @param retainedIds Danh sách ID các file muốn giữ lại
      * @param deletedIds Danh sách ID các file muốn xóa
-     * @param note Ghi chú về tài liệu
+     * @param request DTO chứa metadata tài liệu
      * @return Danh sách ID của các tài liệu sau khi cập nhật
      * @throws AppException nếu số lượng file vượt quá giới hạn
      */
@@ -196,7 +196,7 @@ public class CinemaKybService {
             List<MultipartFile> files,
             List<UUID> retainedIds,
             List<UUID> deletedIds,
-            String note
+            CinemaDocKybRequest request
     ) {
         Cinema cinema = cinemaRepository.findById(cinemaId)
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
@@ -230,10 +230,12 @@ public class CinemaKybService {
             return null;
         }
 
-        // Nếu có note thì set
-        if (note != null) {
-            currentDoc.setDocumentNote(note.isBlank() ? null : note);
-        }
+        // Cập nhật các trường metadata khác
+        currentDoc.setDocumentNote(request.note());
+        currentDoc.setDocumentNumber(request.documentNumber());
+        currentDoc.setLegalRepresentativeName(request.legalRepresentativeName());
+        currentDoc.setIssueDate(request.issueDate() != null ? LocalDate.parse(request.issueDate()) : null);
+        currentDoc.setExpiryDate(request.expiryDate() != null ? LocalDate.parse(request.expiryDate()) : null);
 
         // Xóa các file yêu cầu xóa
         if (!safeDeletedIds.isEmpty()) {
@@ -297,14 +299,11 @@ public class CinemaKybService {
      * @throws AppException nếu không tìm thấy Brand
      */
     @Transactional(readOnly = true)
-    public List<CinemaReviewSummaryResponse> getCinemasByBrand(UUID brandId) {
+    public List<CinemaKybOwnerSummaryResponse> getCinemasByBrand(UUID brandId) {
         List<Cinema> cinemas =  cinemaRepository.findAllByBrand_Id(brandId);
 
         return cinemas.stream()
-                .map(cinema -> {
-                    Brand brand = cinema.getBrand();
-                    return CinemaReviewSummaryResponse.from(cinema);
-                })
+                .map(CinemaKybOwnerSummaryResponse::from)
                 .toList();
     }
 

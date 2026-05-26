@@ -1,11 +1,16 @@
-import { login, register } from '@/api/auth.api'
+import { login, register, logout } from '@/api/auth.api'
 import { ROUTES } from '@/constants/routes.constants'
-import { useError } from '@/hooks/use-error'
 import type { LoginFormValues, RegisterFormValues } from '@/schemas/auth.schema'
-import { useAuthStore } from '@/store'
-import type { UserRole } from '@/types/auth.types'
+import {
+  selectIsAuthenticated,
+  selectUser,
+  selectUserRole,
+  useAuthStore
+} from '@/store/auth.store'
+import type { UserRole } from '@/types/auth/auth.dto'
 import { useMutation } from '@tanstack/react-query'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { useError } from '@/hooks/use-error'
 
 const DASHBOARD_ROLES: UserRole[] = [
   'TICKET_STAFF',
@@ -29,26 +34,31 @@ function resolveRedirect(role: UserRole, from: string): string {
 }
 
 export function useAuth() {
-  const { error: serverError, setError, clearError } = useError()
   const setAuth = useAuthStore((s) => s.setAuth)
+  const logoutStore = useAuthStore((s) => s.logout)
+  const user = useAuthStore(selectUser)
+  const role = useAuthStore(selectUserRole)
+  const isAuthenticated = useAuthStore(selectIsAuthenticated)
+
   const navigate = useNavigate()
   const location = useLocation()
   const from =
     (location.state as { from?: Location })?.from?.pathname ?? ROUTES.HOME
 
+  const { handleError } = useError()
+
   const loginMutation = useMutation({
     mutationFn: login,
     onSuccess: ({ accessToken, user }) => {
-      setAuth({ accessToken }, user)
-      navigate(resolveRedirect(user.role, from), { replace: true })
+      setAuth({ accessToken }, user!)
+      navigate(resolveRedirect(user!.role, from), { replace: true })
     },
-    onError: setError
+    onError: handleError
   })
 
   const registerMutation = useMutation({
     mutationFn: (values: RegisterFormValues) => {
       const { email, password, fullName, phoneNumber } = values
-
       return register({
         email,
         password,
@@ -62,23 +72,40 @@ export function useAuth() {
         password: variables.password
       })
     },
-    onError: setError
+    onError: handleError
+  })
+
+  const logoutMutation = useMutation({
+    mutationFn: logout,
+    onSuccess: () => {
+      logoutStore()
+      navigate(ROUTES.AUTH.LOGIN, { replace: true })
+    },
+    onError: handleError
   })
 
   const handleLogin = async (values: LoginFormValues) => {
-    clearError()
     loginMutation.mutate(values)
   }
 
   const handleRegister = async (values: RegisterFormValues) => {
-    clearError()
     registerMutation.mutate(values)
+  }
+
+  const handleLogout = async () => {
+    logoutMutation.mutate()
   }
 
   return {
     handleLogin,
     handleRegister,
-    serverError,
-    isLoading: loginMutation.isPending || registerMutation.isPending
+    handleLogout,
+    user,
+    role,
+    isAuthenticated,
+    isLoading:
+      loginMutation.isPending ||
+      registerMutation.isPending ||
+      logoutMutation.isPending
   }
 }

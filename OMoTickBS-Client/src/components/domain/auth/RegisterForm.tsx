@@ -26,9 +26,9 @@ export function RegisterForm() {
   })
 
   return (
-    <div className='flex min-h-screen items-center justify-center px-4'>
-      <div className='w-full max-w-md rounded-2xl p-8 shadow-lg'>
-        <h1 className='mb-6 text-center text-2xl font-bold text-gray-900'>
+    <div className='flex min-h-screen items-center justify-center bg-white px-4'>
+      <div className='w-full max-w-md rounded-sm border border-slate-200 bg-white p-8 shadow-lg'>
+        <h1 className='mb-6 text-center text-2xl font-bold text-[#1D2D44]'>
           Tạo tài khoản
         </h1>
 
@@ -148,11 +148,11 @@ export function RegisterForm() {
           </Button>
         </form>
 
-        <p className='mt-4 text-center text-sm text-gray-500'>
+        <p className='mt-4 text-center text-sm text-slate-500'>
           Đã có tài khoản?{' '}
           <Link
             to={ROUTES.AUTH.LOGIN}
-            className='text-blue-600 hover:underline'
+            className='font-semibold text-[#1D2D44] hover:underline'
           >
             Đăng nhập
           </Link>

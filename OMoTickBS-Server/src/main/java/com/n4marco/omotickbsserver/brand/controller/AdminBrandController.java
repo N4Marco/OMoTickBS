@@ -7,7 +7,6 @@ import com.n4marco.omotickbsserver.shared.response.ApiResponse;
 import com.n4marco.omotickbsserver.user.entity.User;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
@@ -17,6 +16,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -34,12 +34,12 @@ public class AdminBrandController {
      * Yêu cầu quyền {@code ADMIN_BRAND_READ}.
      */
     @GetMapping("/review")
-    @PreAuthorize("hasAuthority('brand:read')")
-    public ResponseEntity<ApiResponse<Page<BrandReviewSummaryResponse>>> getAdminReviewQueue(
+    @PreAuthorize("hasAuthority('kyb:read')")
+    public ResponseEntity<ApiResponse<List<BrandReviewSummaryResponse>>> getAdminReviewQueue(
             @RequestParam(defaultValue = "PENDING") BrandStatus status,
             @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.ASC) Pageable pageable
     ) {
-        return ResponseEntity.ok(ApiResponse.success(adminBrandService.getReviewQueue(status, pageable)));
+        return ResponseEntity.ok(ApiResponse.success(adminBrandService.getReviewQueue(status, pageable).getContent()));
     }
 
     /**
@@ -49,7 +49,7 @@ public class AdminBrandController {
      * Yêu cầu quyền {@code ADMIN_BRAND_READ}.
      */
     @GetMapping("/review/{brandId}")
-    @PreAuthorize("hasAuthority('brand:read')")
+    @PreAuthorize("hasAuthority('kyb:read')")
     public ResponseEntity<ApiResponse<BrandReviewDetailResponse>> getAdminReviewDetail(@PathVariable UUID brandId) {
         return ResponseEntity.ok(ApiResponse.success(adminBrandService.getBrandReviewDetail(brandId)));
     }
@@ -61,7 +61,7 @@ public class AdminBrandController {
      * Yêu cầu quyền {@code BRAND_APPROVE}.
      */
     @PatchMapping("/review/{brandId}/approve")
-    @PreAuthorize("hasAuthority('brand:approve')")
+    @PreAuthorize("hasAuthority('kyb:review')")
     public ResponseEntity<ApiResponse<BrandKybApproveResponse>> approveBrand(
             @PathVariable UUID brandId,
             @AuthenticationPrincipal User currentUser
@@ -76,7 +76,7 @@ public class AdminBrandController {
      * Yêu cầu quyền {@code BRAND_REJECT}.
      */
     @PatchMapping("/review/{brandId}/reject")
-    @PreAuthorize("hasAuthority('brand:reject')")
+    @PreAuthorize("hasAuthority('kyb:review')")
     public ResponseEntity<ApiResponse<BrandKybRejectResponse>> rejectBrand(
             @PathVariable UUID brandId,
             @Valid @RequestBody BrandKybRejectRequest request,

@@ -117,19 +117,21 @@ public class AuthService {
      * @param response Đối tượng HttpServletResponse để xóa cookie
      */
     public void logout(Claims claims, HttpServletResponse response) {
-        // 1. Đưa access token hiện tại (JTI) vào blacklist
-        String jti = jwtUtil.getJti(claims);
-        long ttl = jwtUtil.getRemainingTtlSeconds(claims);
-        if (ttl > 0) {
-            redisTemplate.opsForValue().set(BLACKLIST_KEY_PREFIX + jti, "1", ttl, TimeUnit.SECONDS);
-        }
+        if (claims != null) {
+            // 1. Đưa access token hiện tại (JTI) vào blacklist
+            String jti = jwtUtil.getJti(claims);
+            long ttl = jwtUtil.getRemainingTtlSeconds(claims);
+            if (ttl > 0) {
+                redisTemplate.opsForValue().set(BLACKLIST_KEY_PREFIX + jti, "1", ttl, TimeUnit.SECONDS);
+            }
 
-        // 2. Xoá refresh token khỏi Redis
-        String userId = claims.getSubject();
-        String pattern = REFRESH_KEY_PREFIX + userId + ":*";
-        var keys = redisTemplate.keys(pattern);
-        if (keys != null && !keys.isEmpty()) {
-            redisTemplate.delete(keys);
+            // 2. Xoá refresh token khỏi Redis
+            String userId = claims.getSubject();
+            String pattern = REFRESH_KEY_PREFIX + userId + ":*";
+            var keys = redisTemplate.keys(pattern);
+            if (keys != null && !keys.isEmpty()) {
+                redisTemplate.delete(keys);
+            }
         }
 
         // 3. Xoá cookie HttpOnly

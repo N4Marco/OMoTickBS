@@ -10,6 +10,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
@@ -66,9 +67,11 @@ public class AuthController {
      */
     @PostMapping("/logout")
     public ResponseEntity<ApiResponse<Void>> logout(HttpServletRequest request, HttpServletResponse response) {
-        Claims claims = (Claims) SecurityContextHolder.getContext()
-                .getAuthentication()
-                .getCredentials();
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        Claims claims = null;
+        if (auth != null && auth.getCredentials() instanceof Claims validClaims) {
+            claims = validClaims;
+        }
         authService.logout(claims, response);
         return ResponseEntity.ok(ApiResponse.success(null));
     }

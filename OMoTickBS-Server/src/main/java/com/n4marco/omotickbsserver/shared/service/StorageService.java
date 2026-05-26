@@ -21,6 +21,7 @@ public class StorageService {
     public static final String CINEMA_DOCS_FOLDER = "cinemas/documents";
     public static final String BRAND_DOCS_FOLDER = "brands/documents";
     public static final String BRAND_LOGOS_FOLDER = "brands/logos";
+    public static final String USER_AVATARS_FOLDER = "users/avatars";
 
     private final Cloudinary cloudinary;
 

@@ -16,6 +16,8 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     boolean existsByPhone(String phone);
 
+    boolean existsByPhoneAndIdNot(String phone, UUID id);
+
     /**
      * Loads user with all roles and their permissions eagerly
      * to avoid N+1 when building the security context.

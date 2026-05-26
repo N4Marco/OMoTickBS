@@ -8,47 +8,47 @@
   color-scheme: light;
 
   /* Backgrounds */
-  --bg:              #ffffff;
-  --bg-subtle:       #f8fafc;
-  --surface:         #f1f5f9;
-  --surface-raised:  #ffffff;
+  --bg: #ffffff;
+  --bg-subtle: #f8fafc;
+  --surface: #f1f5f9;
+  --surface-raised: #ffffff;
 
   /* Text */
-  --text:            #0f172a;
-  --text-muted:      #64748b;
-  --text-subtle:     #94a3b8;
-  --text-inverse:    #ffffff;
+  --text: #0f172a;
+  --text-muted: #64748b;
+  --text-subtle: #94a3b8;
+  --text-inverse: #ffffff;
 
   /* Borders */
-  --border:          #e2e8f0;
-  --border-strong:   #94a3b8;
+  --border: #e2e8f0;
+  --border-strong: #94a3b8;
 
   /* Brand */
-  --brand:           #2563eb;
-  --brand-hover:     #1d4ed8;
-  --brand-subtle:    #eff6ff;
+  --brand: #2563eb;
+  --brand-hover: #1d4ed8;
+  --brand-subtle: #eff6ff;
 }
 
 /* ─── Dark mode (.dark class on <html>) ─────────────────────────────────────── */
 .dark {
   color-scheme: dark;
 
-  --bg:              #0f172a;
-  --bg-subtle:       #1e293b;
-  --surface:         #1e293b;
-  --surface-raised:  #334155;
+  --bg: #000000;
+  --bg-subtle: #121212;
+  --surface: #1a1a1a;
+  --surface-raised: #262626;
 
-  --text:            #f1f5f9;
-  --text-muted:      #94a3b8;
-  --text-subtle:     #475569;
-  --text-inverse:    #0f172a;
+  --text: #ffffff;
+  --text-muted: #a3a3a3;
+  --text-subtle: #525252;
+  --text-inverse: #000000;
 
-  --border:          #334155;
-  --border-strong:   #475569;
+  --border: #262626;
+  --border-strong: #404040;
 
-  --brand:           #3b82f6;
-  --brand-hover:     #60a5fa;
-  --brand-subtle:    #1e3a8a;
+  --brand: #3b82f6;
+  --brand-hover: #60a5fa;
+  --brand-subtle: #1f2937;
 }
 
 /* ─── OS-level fallback (when no .light / .dark class is set) ───────────────── */
@@ -56,29 +56,29 @@
   :root:not(.light) {
     color-scheme: dark;
 
-    --bg:              #0f172a;
-    --bg-subtle:       #1e293b;
-    --surface:         #1e293b;
-    --surface-raised:  #334155;
+    --bg: #000000;
+    --bg-subtle: #121212;
+    --surface: #1a1a1a;
+    --surface-raised: #262626;
 
-    --text:            #f1f5f9;
-    --text-muted:      #94a3b8;
-    --text-subtle:     #475569;
-    --text-inverse:    #0f172a;
+    --text: #ffffff;
+    --text-muted: #a3a3a3;
+    --text-subtle: #525252;
+    --text-inverse: #000000;
 
-    --border:          #334155;
-    --border-strong:   #475569;
+    --border: #262626;
+    --border-strong: #404040;
 
-    --brand:           #3b82f6;
-    --brand-hover:     #60a5fa;
-    --brand-subtle:    #1e3a8a;
+    --brand: #3b82f6;
+    --brand-hover: #60a5fa;
+    --brand-subtle: #1f2937;
   }
 }
 
 /* ─── Tailwind design tokens ─────────────────────────────────────────────────── */
 @theme {
   /* ── Static palette: Primary / Blue ── */
-  --color-primary-50:  #eff6ff;
+  --color-primary-50: #eff6ff;
   --color-primary-100: #dbeafe;
   --color-primary-200: #bfdbfe;
   --color-primary-300: #93c5fd;
@@ -91,7 +91,7 @@
   --color-primary-950: #172554;
 
   /* ── Static palette: Neutral / Slate ── */
-  --color-neutral-50:  #f8fafc;
+  --color-neutral-50: #f8fafc;
   --color-neutral-100: #f1f5f9;
   --color-neutral-200: #e2e8f0;
   --color-neutral-300: #cbd5e1;
@@ -104,39 +104,39 @@
   --color-neutral-950: #020617;
 
   /* ── Static palette: Status ── */
-  --color-success-50:  #f0fdf4;
+  --color-success-50: #f0fdf4;
   --color-success-500: #22c55e;
   --color-success-700: #15803d;
 
-  --color-warning-50:  #fffbeb;
+  --color-warning-50: #fffbeb;
   --color-warning-500: #f59e0b;
   --color-warning-700: #b45309;
 
-  --color-error-50:  #fef2f2;
+  --color-error-50: #fef2f2;
   --color-error-500: #ef4444;
   --color-error-700: #b91c1c;
 
-  --color-info-50:  #ecfeff;
+  --color-info-50: #ecfeff;
   --color-info-500: #06b6d4;
   --color-info-700: #0e7490;
 
   /* ── Semantic colors (adaptive — reference CSS vars above) ── */
-  --color-bg:             var(--bg);
-  --color-bg-subtle:      var(--bg-subtle);
-  --color-surface:        var(--surface);
+  --color-bg: var(--bg);
+  --color-bg-subtle: var(--bg-subtle);
+  --color-surface: var(--surface);
   --color-surface-raised: var(--surface-raised);
 
-  --color-text:           var(--text);
-  --color-text-muted:     var(--text-muted);
-  --color-text-subtle:    var(--text-subtle);
-  --color-text-inverse:   var(--text-inverse);
+  --color-text: var(--text);
+  --color-text-muted: var(--text-muted);
+  --color-text-subtle: var(--text-subtle);
+  --color-text-inverse: var(--text-inverse);
 
-  --color-border:         var(--border);
-  --color-border-strong:  var(--border-strong);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
 
-  --color-brand:          var(--brand);
-  --color-brand-hover:    var(--brand-hover);
-  --color-brand-subtle:   var(--brand-subtle);
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-subtle: var(--brand-subtle);
 
   /* ── Typography ── */
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;

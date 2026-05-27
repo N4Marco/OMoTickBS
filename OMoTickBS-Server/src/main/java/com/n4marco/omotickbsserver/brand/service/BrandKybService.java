@@ -159,7 +159,7 @@ public class BrandKybService {
         if (logoFile != null && !logoFile.isEmpty()) {
             String logoUrl = storageService.uploadFile(logoFile, StorageService.BRAND_LOGOS_FOLDER);
             brand.setLogoUrl(logoUrl);
-        } else if (request.removeLogo() == true) {
+        } else if (request.removeLogo() != null && request.removeLogo()) {
             brand.setLogoUrl(null);
         }
 
@@ -215,11 +215,11 @@ public class BrandKybService {
         BrandDocument doc = BrandDocument.builder()
                 .brand(brand)
                 .documentType(docType)
-                .documentNumber(request.documentNumber())
-                .legalRepresentativeName(request.legalRepresentativeName())
-                .issueDate(request.issueDate() != null ? LocalDate.parse(request.issueDate()) : null)
-                .expiryDate(request.expiryDate() != null ? LocalDate.parse(request.expiryDate()) : null)
-                .documentNote(request.note())
+                .documentNumber(request != null ? request.documentNumber() : null)
+                .legalRepresentativeName(request != null ? request.legalRepresentativeName() : null)
+                .issueDate(request != null && request.issueDate() != null ? LocalDate.parse(request.issueDate()) : null)
+                .expiryDate(request != null && request.expiryDate() != null ? LocalDate.parse(request.expiryDate()) : null)
+                .documentNote(request != null ? request.note() : null)
                 .build();
         brandDocumentRepository.save(doc);
         brand.getDocuments().add(doc);
@@ -291,11 +291,11 @@ public class BrandKybService {
         }
 
         // Cập nhật các trường metadata khác
-        currentDoc.setDocumentNote(request.note());
-        currentDoc.setDocumentNumber(request.documentNumber());
-        currentDoc.setLegalRepresentativeName(request.legalRepresentativeName());
-        currentDoc.setIssueDate(request.issueDate() != null ? LocalDate.parse(request.issueDate()) : null);
-        currentDoc.setExpiryDate(request.expiryDate() != null ? LocalDate.parse(request.expiryDate()) : null);
+        currentDoc.setDocumentNote(request != null ? request.note() : null);
+        currentDoc.setDocumentNumber(request != null ? request.documentNumber() : null);
+        currentDoc.setLegalRepresentativeName(request != null ? request.legalRepresentativeName() : null);
+        currentDoc.setIssueDate(request != null && request.issueDate() != null ? LocalDate.parse(request.issueDate()) : null);
+        currentDoc.setExpiryDate(request != null && request.expiryDate() != null ? LocalDate.parse(request.expiryDate()) : null);
 
         // Xóa các file yêu cầu xóa
         if (!safeDeletedIds.isEmpty()) {

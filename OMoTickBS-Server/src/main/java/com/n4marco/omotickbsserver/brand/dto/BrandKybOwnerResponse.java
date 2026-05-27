@@ -87,7 +87,7 @@ record BOPrimaryCinemaDto(
         String address,
         String provinceName,
         BigDecimal lat,
-        BigDecimal longitude,
+        BigDecimal lng,
         List<BOCinemaDocDto> documents
 ) {
     public static BOPrimaryCinemaDto from(Cinema cinema) {
@@ -114,7 +114,7 @@ record BOCinemaDocDto(
         LocalDate expiryDate,
         VerificationStatus verificationStatus,
         String documentNote,
-        List<BOVerificationMediaDto> verificationMedias
+        List<BOVerificationMediaDto> medias
 ) {
     public static BOCinemaDocDto from(CinemaDocument cinemaDocument) {
         return new BOCinemaDocDto(

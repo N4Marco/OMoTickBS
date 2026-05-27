@@ -284,7 +284,7 @@ class AuthServiceTest {
                 .fullName("Test User")
                 .passwordHash(PASSWORD_HASH)
                 .isActive(true)
-                .userRoleScopes(List.of(scope))
+                .userRoleScopes(Set.of(scope))
                 .build();
     }
 
@@ -301,7 +301,7 @@ class AuthServiceTest {
                 .fullName("Test User")
                 .passwordHash(PASSWORD_HASH)
                 .isActive(false)
-                .userRoleScopes(List.of(scope))
+                .userRoleScopes(Set.of(scope))
                 .build();
     }
 

@@ -2,6 +2,7 @@ package com.n4marco.omotickbsserver.user.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 import org.springframework.security.core.GrantedAuthority;
@@ -12,6 +13,7 @@ import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -58,7 +60,7 @@ public class User implements UserDetails {
     private OffsetDateTime updatedAt;
 
     @OneToMany(mappedBy = "user", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<UserRoleScope> userRoleScopes;
+    private Set<UserRoleScope> userRoleScopes;
 
     // ─── UserDetails ─────────────────────────────────────────────────────────
 
@@ -122,9 +124,19 @@ public class User implements UserDetails {
 
     /**
      * Trả về role đầu tiên (hoặc primary) của user, hoặc null.
+     * Ưu tiên các role có quyền cao hơn (SUPER_ADMIN > BRAND_ADMIN > CINEMA_MANAGER > TICKET_STAFF > MEMBER).
      */
     public String getPrimaryRole() {
         if (userRoleScopes == null || userRoleScopes.isEmpty()) return null;
-        return userRoleScopes.get(0).getRole().getRoleName();
+        
+        List<String> rolePriority = List.of("SUPER_ADMIN", "BRAND_ADMIN", "CINEMA_MANAGER", "TICKET_STAFF", "MEMBER");
+        
+        return userRoleScopes.stream()
+                .map(userRoleScope -> userRoleScope.getRole().getRoleName())
+                .min(java.util.Comparator.comparingInt(roleName -> {
+                    int index = rolePriority.indexOf(roleName);
+                    return index == -1 ? Integer.MAX_VALUE : index;
+                }))
+                .orElse(null);
     }
 }

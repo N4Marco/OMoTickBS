@@ -46,12 +46,18 @@ public class UserService {
             user.setPhone(request.phone().trim());
         }
 
-        if (user.getAvatarUrl() != null) {
+        if (Boolean.TRUE.equals(request.removeLogo()) && user.getAvatarUrl() != null) {
+            storageService.deleteFile(user.getAvatarUrl());
+            user.setAvatarUrl(null);
+        }
+
+        if (avatar != null) {
             if (avatar.isEmpty()) {
                 throw new AppException(ErrorCode.VALIDATION);
             }
-
-            storageService.deleteFile(user.getAvatarUrl());
+            if (user.getAvatarUrl() != null) {
+                storageService.deleteFile(user.getAvatarUrl());
+            }
             user.setAvatarUrl(storageService.uploadFile(avatar, StorageService.USER_AVATARS_FOLDER));
         }
 

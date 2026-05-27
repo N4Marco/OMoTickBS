@@ -7,5 +7,6 @@ public record UpdateProfileRequest(
         @Size(min = 1, max = 100)
         String fullName,
         @Size(min = 1, max = 15)
-        String phone
+        String phone,
+        Boolean removeLogo
 ) {}

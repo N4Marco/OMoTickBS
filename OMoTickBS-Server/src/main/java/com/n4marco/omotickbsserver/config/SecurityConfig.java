@@ -52,6 +52,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/cinemas/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/genres/**").permitAll()
                         .requestMatchers("/admin/**").hasRole("SUPER_ADMIN")
+                        .requestMatchers("/manager/**").hasAnyRole("BRAND_ADMIN", "CINEMA_MANAGER")
                         .requestMatchers(
                                 "/swagger-ui.html",
                                 "/swagger-ui/**",

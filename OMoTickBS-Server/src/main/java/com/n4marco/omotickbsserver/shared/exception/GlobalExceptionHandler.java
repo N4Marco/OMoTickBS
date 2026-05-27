@@ -75,7 +75,7 @@ public class GlobalExceptionHandler {
                 request,
                 HttpStatus.NOT_FOUND,
                 ErrorCode.NOT_FOUND.name(),
-                buildDiagnosticMessage(ex)
+                null
         );
     }
 

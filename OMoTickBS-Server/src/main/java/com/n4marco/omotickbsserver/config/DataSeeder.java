@@ -95,8 +95,6 @@ public class DataSeeder implements CommandLineRunner {
                 "Starlight - rạp chiếu phim trẻ trung",
                 "https://starlight.vn/favicon.ico"
         );
-        grantRoleScope(lotteOwner, "BRAND_ADMIN", lotte, null);
-        grantRoleScope(starlightOwner, "BRAND_ADMIN", starlight, null);
 
         User lotteManager = ensureUser(
                 "managerlotte@dev.local",
@@ -163,13 +161,16 @@ public class DataSeeder implements CommandLineRunner {
                 false,
                 superAdmin
         );
-        grantRoleScope(lotteOwner, "BRAND_ADMIN", null, lotteMain);
-        grantRoleScope(starlightOwner, "BRAND_ADMIN", null, starlightMain);
 
-        grantRoleScope(lotteManager, "CINEMA_MANAGER", lotte, lotteMain);
-        grantRoleScope(lotteBranchManager, "CINEMA_MANAGER", lotte, lotteBranch);
-        grantRoleScope(starlightManager, "CINEMA_MANAGER", starlight, starlightMain);
-        grantRoleScope(starlightBranchManager, "CINEMA_MANAGER", starlight, starlightBranch);
+        // Đăng ký brand grant cả 2 brand và primary cinema
+        grantRoleScope(lotteOwner, "BRAND_ADMIN", lotte, starlightMain);
+        grantRoleScope(starlightOwner, "BRAND_ADMIN", starlight, starlightBranch);
+
+        // Đăng ký cinema mới cấp quyền manager
+        grantRoleScope(lotteManager, "CINEMA_MANAGER", null, lotteMain);
+        grantRoleScope(lotteBranchManager, "CINEMA_MANAGER", null, lotteBranch);
+        grantRoleScope(starlightManager, "CINEMA_MANAGER", null, starlightMain);
+        grantRoleScope(starlightBranchManager, "CINEMA_MANAGER", null, starlightBranch);
 
         grantRoleScope(ensureUser(
                 "stafflotte@dev.local",
@@ -237,9 +238,6 @@ public class DataSeeder implements CommandLineRunner {
 
     private void grantRoleScope(User user, String roleName, Brand brand, Cinema cinema) {
         Role role = roleRepository.findByRoleName(roleName);
-        if (role == null) {
-            throw new IllegalStateException();
-        }
 
         if (userRoleScopeRepository.existsByUserAndRoleAndBrandAndCinema(user, role, brand, cinema)) {
             return; // already exists

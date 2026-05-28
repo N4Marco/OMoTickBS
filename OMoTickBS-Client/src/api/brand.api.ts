@@ -10,7 +10,9 @@ import type {
   BrandDocKybUploadResponse,
   BrandDocKybUpdateResponse,
   CheckNameResponse,
-  BrandDocumentType
+  BrandDocumentType,
+  BrandDocumentUploadRequest,
+  BrandDocumentUpdateRequest
 } from '@/types/brand/brand.dto'
 
 /**
@@ -66,9 +68,12 @@ export async function updateBrandDraft(
   logoFile?: File | null
 ): Promise<BrandKybUpdateResponse> {
   const formData = new FormData()
-  if (data.name != null) formData.append('name', data.name)
-  if (data.description != null) formData.append('description', data.description)
-  if (data.hotline != null) formData.append('hotline', data.hotline)
+  if (data.name !== undefined && data.name !== null)
+    formData.append('name', data.name)
+  if (data.description !== undefined && data.description !== null)
+    formData.append('description', data.description)
+  if (data.hotline !== undefined && data.hotline !== null)
+    formData.append('hotline', data.hotline)
   if (logoFile) {
     formData.append('logo', logoFile)
   } else if (data.removeLogo) {
@@ -86,28 +91,22 @@ export async function updateBrandDraft(
  * Tạo mới tài liệu pháp lý cho đúng một loại document.
  * @param {string} brandId - ID của thương hiệu.
  * @param {BrandDocumentType} documentType - Loại tài liệu cần tạo mới.
- * @param {File[]} newFiles - Các file cần tải lên.
- * @param {string} [note] - Ghi chú tùy chọn.
+ * @param {BrandDocumentUploadRequest} dto - Dữ liệu tài liệu tải lên.
  * @returns {Promise<BrandDocKybUploadResponse>} Thông tin tài liệu sau khi lưu.
  */
 export async function uploadBrandDocument(
   brandId: string,
   documentType: BrandDocumentType,
-  newFiles: File[],
-  note?: string,
-  documentNumber?: string,
-  legalRepresentativeName?: string,
-  issueDate?: string,
-  expiryDate?: string
+  dto: BrandDocumentUploadRequest
 ): Promise<BrandDocKybUploadResponse> {
   const formData = new FormData()
-  newFiles.forEach((file) => formData.append('new_files', file))
-  formData.append('note', note ?? '')
-  if (documentNumber) formData.append('documentNumber', documentNumber)
-  if (legalRepresentativeName)
-    formData.append('legalRepresentativeName', legalRepresentativeName)
-  if (issueDate) formData.append('issueDate', issueDate)
-  if (expiryDate) formData.append('expiryDate', expiryDate)
+  dto.newFiles.forEach((file) => formData.append('new_files', file))
+  if (dto.note) formData.append('note', dto.note)
+  if (dto.documentNumber) formData.append('documentNumber', dto.documentNumber)
+  if (dto.legalRepresentativeName)
+    formData.append('legalRepresentativeName', dto.legalRepresentativeName)
+  if (dto.issueDate) formData.append('issueDate', dto.issueDate)
+  if (dto.expiryDate) formData.append('expiryDate', dto.expiryDate)
 
   const res = await apiClient.post<ApiResponse<BrandDocKybUploadResponse>>(
     `/brands/kyb/${brandId}/documents/${documentType}`,
@@ -120,39 +119,31 @@ export async function uploadBrandDocument(
  * Cập nhật tài liệu pháp lý cho đúng một loại document.
  * @param {string} brandId - ID của thương hiệu.
  * @param {BrandDocumentType} documentType - Loại tài liệu cần cập nhật.
- * @param {File[]} [newFiles] - Các file mới cần tải lên.
- * @param {string[]} [retainedIds] - ID của các file giữ lại.
- * @param {string[]} [deletedIds] - ID của các file bị xóa.
- * @param {string} [note] - Ghi chú tùy chọn.
- * @param {string} [documentNumber] - Số tài liệu.
- * @param {string} [legalRepresentativeName] - Người đại diện pháp luật.
- * @param {string} [issueDate] - Ngày cấp.
- * @param {string} [expiryDate] - Ngày hết hạn.
+ * @param {BrandDocumentUpdateRequest} dto - Dữ liệu tài liệu cập nhật.
  * @returns {Promise<BrandDocKybUpdateResponse | null>} Thông tin tài liệu sau khi lưu, hoặc null nếu đã xóa hết.
  */
 export async function updateBrandDocument(
   brandId: string,
   documentType: BrandDocumentType,
-  newFiles?: File[],
-  retainedIds?: string[],
-  deletedIds?: string[],
-  note?: string,
-  documentNumber?: string,
-  legalRepresentativeName?: string,
-  issueDate?: string,
-  expiryDate?: string
+  dto: BrandDocumentUpdateRequest
 ): Promise<BrandDocKybUpdateResponse | null> {
   const formData = new FormData()
-  newFiles?.forEach((file) => formData.append('new_files', file))
-  retainedIds?.forEach((id) => formData.append('retained_ids', id))
-  deletedIds?.forEach((id) => formData.append('deleted_ids', id))
-  formData.append('note', note ?? '')
-  if (documentNumber !== undefined)
-    formData.append('documentNumber', documentNumber)
-  if (legalRepresentativeName !== undefined)
-    formData.append('legalRepresentativeName', legalRepresentativeName)
-  if (issueDate !== undefined) formData.append('issueDate', issueDate ?? '')
-  if (expiryDate !== undefined) formData.append('expiryDate', expiryDate ?? '')
+  dto.newFiles?.forEach((file) => formData.append('new_files', file))
+  dto.retainedIds?.forEach((id) => formData.append('retained_ids', id))
+  dto.deletedIds?.forEach((id) => formData.append('deleted_ids', id))
+  if (dto.note !== undefined && dto.note !== null)
+    formData.append('note', dto.note)
+  if (dto.documentNumber !== undefined && dto.documentNumber !== null)
+    formData.append('documentNumber', dto.documentNumber)
+  if (
+    dto.legalRepresentativeName !== undefined &&
+    dto.legalRepresentativeName !== null
+  )
+    formData.append('legalRepresentativeName', dto.legalRepresentativeName)
+  if (dto.issueDate !== undefined && dto.issueDate !== null)
+    formData.append('issueDate', dto.issueDate)
+  if (dto.expiryDate !== undefined && dto.expiryDate !== null)
+    formData.append('expiryDate', dto.expiryDate)
 
   const res = await apiClient.patch<
     ApiResponse<BrandDocKybUpdateResponse | null>

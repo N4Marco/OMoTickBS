@@ -12,7 +12,9 @@ import type {
   CinemaDocKybUploadResponse,
   CinemaDocKybUpdateResponse,
   CinemaReviewSummaryResponse,
-  CinemaDocumentType
+  CinemaDocumentType,
+  CinemaDocumentUploadRequest,
+  CinemaDocumentUpdateRequest
 } from '@/types/cinema/cinema.dto'
 
 // ─── Public Endpoints ─────────────────────────────────────────────────────────
@@ -88,28 +90,22 @@ export async function updateCinemaDraft(
  * Tải lên tài liệu mới cho Cinema (lần đầu cho loại đó).
  * @param cinemaId - ID của rạp cần tải lên tài liệu.
  * @param documentType - Loại tài liệu cần tải lên.
- * @param files - Các tệp tin cần tải lên.
- * @param note - Ghi chú (tùy chọn).
+ * @param dto - Dữ liệu tài liệu tải lên.
  * @returns Thông tin về tài liệu đã được tải lên.
  */
 export async function uploadCinemaDocuments(
   cinemaId: string,
   documentType: CinemaDocumentType,
-  files: File[],
-  note?: string,
-  documentNumber?: string,
-  legalRepresentativeName?: string,
-  issueDate?: string,
-  expiryDate?: string
+  dto: CinemaDocumentUploadRequest
 ): Promise<CinemaDocKybUploadResponse> {
   const formData = new FormData()
-  files.forEach((file) => formData.append('new_files', file))
-  if (note) formData.append('note', note)
-  if (documentNumber) formData.append('documentNumber', documentNumber)
-  if (legalRepresentativeName)
-    formData.append('legalRepresentativeName', legalRepresentativeName)
-  if (issueDate) formData.append('issueDate', issueDate)
-  if (expiryDate) formData.append('expiryDate', expiryDate)
+  dto.files.forEach((file) => formData.append('new_files', file))
+  if (dto.note) formData.append('note', dto.note)
+  if (dto.documentNumber) formData.append('documentNumber', dto.documentNumber)
+  if (dto.legalRepresentativeName)
+    formData.append('legalRepresentativeName', dto.legalRepresentativeName)
+  if (dto.issueDate) formData.append('issueDate', dto.issueDate)
+  if (dto.expiryDate) formData.append('expiryDate', dto.expiryDate)
 
   const res = await apiClient.post<ApiResponse<CinemaDocKybUploadResponse>>(
     `/cinemas/kyb/${cinemaId}/documents/${documentType}`,
@@ -122,48 +118,38 @@ export async function uploadCinemaDocuments(
  * Cập nhật tài liệu Cinema.
  * @param cinemaId - ID của rạp cần cập nhật tài liệu.
  * @param documentType - Loại tài liệu cần cập nhật.
- * @param newFiles - Các tệp tin mới (tùy chọn).
- * @param retainedIds - ID của các tệp tin giữ lại (tùy chọn).
- * @param deletedIds - ID của các tệp tin bị xóa (tùy chọn).
- * @param note - Ghi chú (tùy chọn).
- * @param documentNumber - Số tài liệu (tùy chọn).
- * @param legalRepresentativeName - Người đại diện pháp luật (tùy chọn).
- * @param issueDate - Ngày cấp (tùy chọn).
- * @param expiryDate - Ngày hết hạn (tùy chọn).
+ * @param dto - Dữ liệu tài liệu cập nhật.
  * @returns Thông tin về tài liệu đã được cập nhật, hoặc null nếu đã xóa hết.
  */
 export async function updateCinemaDocument(
   cinemaId: string,
   documentType: CinemaDocumentType,
-  newFiles?: File[],
-  retainedIds?: string[],
-  deletedIds?: string[],
-  note?: string,
-  documentNumber?: string,
-  legalRepresentativeName?: string,
-  issueDate?: string,
-  expiryDate?: string
+  dto: CinemaDocumentUpdateRequest
 ): Promise<CinemaDocKybUpdateResponse | null> {
   const formData = new FormData()
 
-  if (newFiles && newFiles.length > 0) {
-    newFiles.forEach((file) => formData.append('new_files', file))
+  if (dto.newFiles && dto.newFiles.length > 0) {
+    dto.newFiles.forEach((file) => formData.append('new_files', file))
   }
-  if (retainedIds && retainedIds.length > 0) {
-    retainedIds.forEach((id) => formData.append('retained_ids', id))
+  if (dto.retainedIds && dto.retainedIds.length > 0) {
+    dto.retainedIds.forEach((id) => formData.append('retained_ids', id))
   }
-  if (deletedIds && deletedIds.length > 0) {
-    deletedIds.forEach((id) => formData.append('deleted_ids', id))
+  if (dto.deletedIds && dto.deletedIds.length > 0) {
+    dto.deletedIds.forEach((id) => formData.append('deleted_ids', id))
   }
-  if (note) {
-    formData.append('note', note)
-  }
-  if (documentNumber !== undefined)
-    formData.append('documentNumber', documentNumber)
-  if (legalRepresentativeName !== undefined)
-    formData.append('legalRepresentativeName', legalRepresentativeName)
-  if (issueDate !== undefined) formData.append('issueDate', issueDate ?? '')
-  if (expiryDate !== undefined) formData.append('expiryDate', expiryDate ?? '')
+  if (dto.note !== undefined && dto.note !== null)
+    formData.append('note', dto.note)
+  if (dto.documentNumber !== undefined && dto.documentNumber !== null)
+    formData.append('documentNumber', dto.documentNumber)
+  if (
+    dto.legalRepresentativeName !== undefined &&
+    dto.legalRepresentativeName !== null
+  )
+    formData.append('legalRepresentativeName', dto.legalRepresentativeName)
+  if (dto.issueDate !== undefined && dto.issueDate !== null)
+    formData.append('issueDate', dto.issueDate)
+  if (dto.expiryDate !== undefined && dto.expiryDate !== null)
+    formData.append('expiryDate', dto.expiryDate)
 
   const res = await apiClient.patch<
     ApiResponse<CinemaDocKybUpdateResponse | null>

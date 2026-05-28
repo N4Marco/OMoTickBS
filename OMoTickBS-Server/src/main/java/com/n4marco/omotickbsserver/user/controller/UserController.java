@@ -12,8 +12,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.multipart.MultipartFile;
-
 @RestController
 @RequestMapping("/users")
 @RequiredArgsConstructor
@@ -40,15 +38,10 @@ public class UserController {
      */
     @PatchMapping(value = "/profile", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ApiResponse<UserProfileResponse>> updateProfile(
-            @Valid @RequestBody UpdateProfileRequest updateProfileRequest,
-            @RequestParam(value = "avatar", required = false) MultipartFile avatar,
+            @Valid @ModelAttribute UpdateProfileRequest updateProfileRequest,
             @AuthenticationPrincipal User currentUser
     ) {
-        UserProfileResponse profile = userService.updateProfile(
-                currentUser,
-                updateProfileRequest,
-                avatar
-        );
+        UserProfileResponse profile = userService.updateProfile(currentUser, updateProfileRequest);
         return ResponseEntity.ok(ApiResponse.success(profile));
     }
 }

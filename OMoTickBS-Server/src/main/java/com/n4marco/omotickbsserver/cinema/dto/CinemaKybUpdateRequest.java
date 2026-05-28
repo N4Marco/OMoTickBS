@@ -6,28 +6,34 @@ import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import java.util.Optional;
+
 /**
  * Request dto cho update info của cinema
  */
-public record CinemaKybUpdateRequest(
+@Data
+@NoArgsConstructor
+public class CinemaKybUpdateRequest {
         @Size(max = 100)
-        String name,
+        private Optional<String> name = Optional.empty();
 
-        String description,
+        private Optional<String> description = Optional.empty();
 
         @Size(max = 20)
-        String hotline,
+        private Optional<String> hotline = Optional.empty();
 
-        String address,
+        private Optional<String> address = Optional.empty();
 
         @Size(max = 100)
-        String provinceName,
+        private Optional<String> provinceName = Optional.empty();
 
         @DecimalMin(value = "-90.0")
         @DecimalMax(value = "90.0")
-        BigDecimal lat,
+        private Optional<BigDecimal> lat = Optional.empty();
 
         @DecimalMin(value = "-180.0")
         @DecimalMax(value = "180.0")
-        BigDecimal lng
-) {}
+        private Optional<BigDecimal> lng = Optional.empty();
+}

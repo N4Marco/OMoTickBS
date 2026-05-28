@@ -27,30 +27,32 @@ public class UserService {
     }
 
     @Transactional
-    public UserProfileResponse updateProfile(
-            User currentUser,
-            UpdateProfileRequest request,
-            MultipartFile avatar
-    ) {
+    public UserProfileResponse updateProfile(User currentUser, UpdateProfileRequest request) {
         User user = userRepository.findByEmailWithRoles(currentUser.getEmail())
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
 
-        if (request.fullName() != null) {
-            user.setFullName(request.fullName().trim());
+        if (request.getFullName() != null) {
+            user.setFullName(request.getFullName().trim());
         }
 
-        if (request.phone() != null) {
-            if (userRepository.existsByPhoneAndIdNot(request.phone(), user.getId())) {
-                throw new AppException(ErrorCode.CONFLICT);
+        if (request.getPhone() != null) {
+            String phone = request.getPhone().trim();
+            if (phone.isEmpty()) {
+                user.setPhone(null);
+            } else {
+                if (userRepository.existsByPhoneAndIdNot(phone, user.getId())) {
+                    throw new AppException(ErrorCode.CONFLICT);
+                }
+                user.setPhone(phone);
             }
-            user.setPhone(request.phone().trim());
         }
 
-        if (Boolean.TRUE.equals(request.removeLogo()) && user.getAvatarUrl() != null) {
+        if (Boolean.TRUE.equals(request.getRemoveAvatar()) && user.getAvatarUrl() != null) {
             storageService.deleteFile(user.getAvatarUrl());
             user.setAvatarUrl(null);
         }
 
+        MultipartFile avatar = request.getAvatar();
         if (avatar != null) {
             if (avatar.isEmpty()) {
                 throw new AppException(ErrorCode.VALIDATION);

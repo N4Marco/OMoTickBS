@@ -76,12 +76,11 @@ public class BrandKybService {
      *
      * @param request Thông tin cơ bản để tạo Brand (tên, mô tả)
      * @param currentUser Người dùng đang thực hiện yêu cầu
-     * @param logoFile File logo tải lên (nếu có)
      * @return Đối tượng chứa thông tin Brand vừa tạo
      * @throws AppException nếu tên Brand đã tồn tại và đang hoạt động
      */
     @Transactional
-    public BrandKybCreateResponse createInfoDraft(BrandKybCreateRequest request, User currentUser, MultipartFile logoFile) {
+    public BrandKybCreateResponse createInfoDraft(BrandKybCreateRequest request, User currentUser) {
         // Ràng buộc: tài khoản chỉ được thuộc 1 scope brand
         if (userRoleScopeRepository.existsByUserAndBrandIsNotNull(currentUser)) {
             throw new AppException(ErrorCode.CONFLICT);
@@ -93,18 +92,18 @@ public class BrandKybService {
         }
 
         if (brandRepository.existsByNameIgnoreCaseAndStatusIn(
-                request.name(), List.of(BrandStatus.PENDING, BrandStatus.ACTIVE))
+                request.getName(), List.of(BrandStatus.PENDING, BrandStatus.ACTIVE))
         ) {
             throw new AppException(ErrorCode.CONFLICT);
         }
 
         Brand brand = Brand.builder()
-                .name(request.name())
-                .description(request.description())
-                .hotline(request.hotline())
+                .name(request.getName())
+                .description(request.getDescription())
+                .hotline(request.getHotline())
                 .owner(currentUser)
                 .status(BrandStatus.DRAFT)
-                .logoUrl(storageService.uploadFile(logoFile, StorageService.BRAND_DOCS_FOLDER))
+                .logoUrl(storageService.uploadFile(request.getLogo(), StorageService.BRAND_DOCS_FOLDER))
                 .build();
 
         return BrandKybCreateResponse.from(brandRepository.save(brand));
@@ -115,7 +114,6 @@ public class BrandKybService {
      *
      * @param brandId ID của Brand cần cập nhật
      * @param request Thông tin cập nhật (tên, mô tả, yêu cầu xóa logo)
-     * @param logoFile File logo tải lên thay thế (nếu có)
      * @param currentUser user thực hiện hành động
      * @return Đối tượng chứa thông tin Brand sau khi cập nhật
      * @throws AppException nếu Brand không tồn tại, không ở trạng thái ACTIVE hoặc tên Brand mới đã bị trùng
@@ -124,7 +122,6 @@ public class BrandKybService {
     public BrandKybUpdateResponse updateInfoDraft(
             UUID brandId,
             BrandKybUpdateRequest request,
-            MultipartFile logoFile,
             User currentUser
     ) {
         Brand brand = brandRepository.findById(brandId)
@@ -137,37 +134,38 @@ public class BrandKybService {
             throw new AppException(ErrorCode.INVALID_STATE);
         }
 
-        if (request.name() != null) {
-            if (request.name().isBlank()) {
+        if (request.getName() != null) {
+            if (request.getName().isBlank()) {
                 throw new AppException(ErrorCode.VALIDATION);
             }
             // Nếu là draft muốn đổi thông tin thì phải check trùng cả trong pending và active
             if (brand.getStatus() != BrandStatus.ACTIVE) {
                 if (brandRepository.existsByNameIgnoreCaseAndStatusInAndIdNot(
-                        request.name(), List.of(BrandStatus.PENDING, BrandStatus.ACTIVE), brand.getId())
+                        request.getName(), List.of(BrandStatus.PENDING, BrandStatus.ACTIVE), brand.getId())
                 ) {
                     throw new AppException(ErrorCode.CONFLICT);
                 }
             } else {
-                if (brandRepository.existsByNameIgnoreCaseAndIdNot(request.name(), brand.getId())) {
+                if (brandRepository.existsByNameIgnoreCaseAndIdNot(request.getName(), brand.getId())) {
                     throw new AppException(ErrorCode.CONFLICT);
                 }
             }
-            brand.setName(request.name());
+            brand.setName(request.getName());
         }
 
+        MultipartFile logoFile = request.getLogo();
         if (logoFile != null && !logoFile.isEmpty()) {
             String logoUrl = storageService.uploadFile(logoFile, StorageService.BRAND_LOGOS_FOLDER);
             brand.setLogoUrl(logoUrl);
-        } else if (request.removeLogo() != null && request.removeLogo()) {
+        } else if (request.getRemoveLogo() != null && request.getRemoveLogo()) {
             brand.setLogoUrl(null);
         }
 
-        if (request.description() != null) {
-            brand.setDescription(request.description());
+        if (request.getDescription() != null) {
+            brand.setDescription(request.getDescription().isEmpty() ? null : request.getDescription());
         }
-        if (request.hotline() != null) {
-            brand.setHotline(request.hotline());
+        if (request.getHotline() != null) {
+            brand.setHotline(request.getHotline().isEmpty() ? null : request.getHotline());
         }
         return BrandKybUpdateResponse.from(brandRepository.save(brand));
     }
@@ -177,7 +175,6 @@ public class BrandKybService {
      *
      * @param brandId ID của Brand
      * @param documentType Loại tài liệu (VD: BUSINESS_REGISTRATION_CERTIFICATE)
-     * @param files Danh sách file tải lên
      * @param request Dữ liệu gửi lên
      * @param currentUser user thực hiện hành động
      * @return Danh sách ID của các tài liệu đã tải lên
@@ -187,7 +184,6 @@ public class BrandKybService {
     public BrandDocKybUploadResponse uploadDocumentsDraft(
             UUID brandId,
             String documentType,
-            List<MultipartFile> files,
             BrandDocKybRequest request,
             User currentUser
     ) {
@@ -205,6 +201,7 @@ public class BrandKybService {
         }
 
         // Normalize
+        List<MultipartFile> files = request != null ? request.getNewFiles() : null;
         List<MultipartFile> newFiles = files == null ? List.of() : files.stream()
                 .filter(file -> file != null && !file.isEmpty())
                 .toList();
@@ -215,11 +212,11 @@ public class BrandKybService {
         BrandDocument doc = BrandDocument.builder()
                 .brand(brand)
                 .documentType(docType)
-                .documentNumber(request != null ? request.documentNumber() : null)
-                .legalRepresentativeName(request != null ? request.legalRepresentativeName() : null)
-                .issueDate(request != null && request.issueDate() != null ? LocalDate.parse(request.issueDate()) : null)
-                .expiryDate(request != null && request.expiryDate() != null ? LocalDate.parse(request.expiryDate()) : null)
-                .documentNote(request != null ? request.note() : null)
+                .documentNumber(request != null && request.getDocumentNumber() != null && !request.getDocumentNumber().isEmpty() ? request.getDocumentNumber() : null)
+                .legalRepresentativeName(request != null && request.getLegalRepresentativeName() != null && !request.getLegalRepresentativeName().isEmpty() ? request.getLegalRepresentativeName() : null)
+                .issueDate(request != null && request.getIssueDate() != null && !request.getIssueDate().isEmpty() ? LocalDate.parse(request.getIssueDate()) : null)
+                .expiryDate(request != null && request.getExpiryDate() != null && !request.getExpiryDate().isEmpty() ? LocalDate.parse(request.getExpiryDate()) : null)
+                .documentNote(request != null && request.getNote() != null && !request.getNote().isEmpty() ? request.getNote() : null)
                 .build();
         brandDocumentRepository.save(doc);
         brand.getDocuments().add(doc);
@@ -234,9 +231,6 @@ public class BrandKybService {
      *
      * @param brandId ID của Brand
      * @param documentType Loại tài liệu
-     * @param files Danh sách file tải lên mới
-     * @param retainedIds Danh sách ID các file muốn giữ lại
-     * @param deletedIds Danh sách ID các file muốn xóa
      * @param request DTO chứa metadata tài liệu
      * @param currentUser user thực hiện hành động
      * @return Danh sách ID của các tài liệu sau khi cập nhật
@@ -246,9 +240,6 @@ public class BrandKybService {
     public BrandDocKybUpdateResponse updateDocumentDraft(
             UUID brandId,
             String documentType,
-            List<MultipartFile> files,
-            List<UUID> retainedIds,
-            List<UUID> deletedIds,
             BrandDocKybRequest request,
             User currentUser
     ) {
@@ -270,9 +261,12 @@ public class BrandKybService {
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
 
         // Normalize
+        List<MultipartFile> files = request != null ? request.getNewFiles() : null;
         List<MultipartFile> newFiles = files == null ? List.of() : files.stream()
                 .filter(file -> file != null && !file.isEmpty())
                 .toList();
+        List<UUID> retainedIds = request != null ? request.getRetainedIds() : null;
+        List<UUID> deletedIds = request != null ? request.getDeletedIds() : null;
         List<UUID> safeRetainedIds = retainedIds == null ? List.of() : retainedIds;
         List<UUID> safeDeletedIds = deletedIds == null ? List.of() : deletedIds;
 
@@ -290,12 +284,13 @@ public class BrandKybService {
             return null;
         }
 
-        // Cập nhật các trường metadata khác
-        currentDoc.setDocumentNote(request != null ? request.note() : null);
-        currentDoc.setDocumentNumber(request != null ? request.documentNumber() : null);
-        currentDoc.setLegalRepresentativeName(request != null ? request.legalRepresentativeName() : null);
-        currentDoc.setIssueDate(request != null && request.issueDate() != null ? LocalDate.parse(request.issueDate()) : null);
-        currentDoc.setExpiryDate(request != null && request.expiryDate() != null ? LocalDate.parse(request.expiryDate()) : null);
+        if (request != null) {
+            if (request.getNote() != null) currentDoc.setDocumentNote(request.getNote().isEmpty() ? null : request.getNote());
+            if (request.getDocumentNumber() != null) currentDoc.setDocumentNumber(request.getDocumentNumber().isEmpty() ? null : request.getDocumentNumber());
+            if (request.getLegalRepresentativeName() != null) currentDoc.setLegalRepresentativeName(request.getLegalRepresentativeName().isEmpty() ? null : request.getLegalRepresentativeName());
+            if (request.getIssueDate() != null) currentDoc.setIssueDate(request.getIssueDate().isEmpty() ? null : LocalDate.parse(request.getIssueDate()));
+            if (request.getExpiryDate() != null) currentDoc.setExpiryDate(request.getExpiryDate().isEmpty() ? null : LocalDate.parse(request.getExpiryDate()));
+        }
 
         // Xóa các file yêu cầu xóa
         if (!safeDeletedIds.isEmpty()) {

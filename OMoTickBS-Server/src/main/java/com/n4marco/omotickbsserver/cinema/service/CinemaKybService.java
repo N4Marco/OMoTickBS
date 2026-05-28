@@ -50,7 +50,7 @@ public class CinemaKybService {
      * @throws AppException nếu không tìm thấy Brand hoặc Brand đang ở trạng thái chờ duyệt/bị khóa
      */
     @Transactional
-    public CinemaKybCreateResponse createInfoDraft(UUID brandId, CinemaKybCreateRequest request, MultipartFile logoFile) {
+    public CinemaKybCreateResponse createInfoDraft(UUID brandId, CinemaKybCreateRequest request) {
         Brand brand = brandRepository.findById(brandId)
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
 
@@ -60,16 +60,16 @@ public class CinemaKybService {
         }
 
         Cinema cinema = Cinema.builder()
-                .name(request.name())
-                .description(request.description())
-                .hotline(request.hotline())
-                .address(request.address())
-                .logoUrl(request.sameAsBrand()
+                .name(request.getName())
+                .description(request.getDescription())
+                .hotline(request.getHotline())
+                .address(request.getAddress())
+                .logoUrl(request.getSameAsBrand()
                         ? brand.getLogoUrl()
-                        : storageService.uploadFile(logoFile, StorageService.BRAND_DOCS_FOLDER))
-                .provinceName(request.provinceName())
-                .lat(request.lat())
-                .lng(request.lng())
+                        : storageService.uploadFile(request.getLogo(), StorageService.BRAND_DOCS_FOLDER))
+                .provinceName(request.getProvinceName())
+                .lat(request.getLat())
+                .lng(request.getLng())
                 .status(CinemaStatus.DRAFT)
                 .isPrimary(true)
                 .brand(brand)
@@ -95,29 +95,32 @@ public class CinemaKybService {
             throw new AppException(ErrorCode.INVALID_STATE);
         }
 
-        if (request.name() != null) {
-            if (request.name().isBlank()) throw new AppException(ErrorCode.VALIDATION);
-            cinema.setName(request.name());
+        if (request.getName().isPresent()) {
+            String name = request.getName().get();
+            if (name == null || name.isBlank()) throw new AppException(ErrorCode.VALIDATION);
+            cinema.setName(name);
         }
-        if (request.description() != null) {
-            cinema.setDescription(request.description());
+        if (request.getDescription().isPresent()) {
+            cinema.setDescription(request.getDescription().get());
         }
-        if (request.hotline() != null) {
-            cinema.setHotline(request.hotline());
+        if (request.getHotline().isPresent()) {
+            cinema.setHotline(request.getHotline().get());
         }
-        if (request.address() != null) {
-            if (request.address().isBlank()) throw new AppException(ErrorCode.VALIDATION);
-            cinema.setAddress(request.address());
+        if (request.getAddress().isPresent()) {
+            String address = request.getAddress().get();
+            if (address == null || address.isBlank()) throw new AppException(ErrorCode.VALIDATION);
+            cinema.setAddress(address);
         }
-        if (request.provinceName() != null) {
-            if (request.provinceName().isBlank()) throw new AppException(ErrorCode.VALIDATION);
-            cinema.setProvinceName(request.provinceName());
+        if (request.getProvinceName().isPresent()) {
+            String provinceName = request.getProvinceName().get();
+            if (provinceName == null || provinceName.isBlank()) throw new AppException(ErrorCode.VALIDATION);
+            cinema.setProvinceName(provinceName);
         }
-        if (request.lat() != null) {
-            cinema.setLat(request.lat());
+        if (request.getLat().isPresent()) {
+            cinema.setLat(request.getLat().get());
         }
-        if (request.lng() != null) {
-            cinema.setLng(request.lng());
+        if (request.getLng().isPresent()) {
+            cinema.setLng(request.getLng().get());
         }
         return CinemaKybUpdateResponse.from(cinemaRepository.save(cinema));
     }
@@ -125,8 +128,6 @@ public class CinemaKybService {
     /**
      * Tải lên tài liệu pháp lý cho một loại tài liệu cụ thể của Cinema.
      *
-     * @param     * @param note Ghi chú về tài liệu
-     * @param documentNumber Số tài liệu
      * @param request DTO chứa metadata tài liệu
      * @return Danh sách ID của các tài liệu đã tải lên
      * @throws AppException nếu ID không hợp lệ hoặc tải file thất bại
@@ -135,7 +136,6 @@ public class CinemaKybService {
     public CinemaDocKybUploadResponse uploadDocumentsDraft(
             UUID cinemaId,
             String documentType,
-            List<MultipartFile> files,
             CinemaDocKybRequest request
     ) {
         Cinema cinema = cinemaRepository.findById(cinemaId)
@@ -153,6 +153,7 @@ public class CinemaKybService {
         }
 
         // Normalize
+        List<MultipartFile> files = request != null ? request.getNewFiles() : null;
         List<MultipartFile> newFiles = files == null ? List.of() : files.stream()
                 .filter(file -> file != null && !file.isEmpty())
                 .toList();
@@ -163,11 +164,11 @@ public class CinemaKybService {
         CinemaDocument doc = CinemaDocument.builder()
                 .cinema(cinema)
                 .documentType(docType)
-                .documentNumber(request != null ? request.documentNumber() : null)
-                .legalRepresentativeName(request != null ? request.legalRepresentativeName() : null)
-                .issueDate(request != null && request.issueDate() != null ? LocalDate.parse(request.issueDate()) : null)
-                .expiryDate(request != null && request.expiryDate() != null ? LocalDate.parse(request.expiryDate()) : null)
-                .documentNote(request != null ? request.note() : null)
+                .documentNumber(request != null && request.getDocumentNumber() != null && !request.getDocumentNumber().isEmpty() ? request.getDocumentNumber() : null)
+                .legalRepresentativeName(request != null && request.getLegalRepresentativeName() != null && !request.getLegalRepresentativeName().isEmpty() ? request.getLegalRepresentativeName() : null)
+                .issueDate(request != null && request.getIssueDate() != null && !request.getIssueDate().isEmpty() ? LocalDate.parse(request.getIssueDate()) : null)
+                .expiryDate(request != null && request.getExpiryDate() != null && !request.getExpiryDate().isEmpty() ? LocalDate.parse(request.getExpiryDate()) : null)
+                .documentNote(request != null && request.getNote() != null && !request.getNote().isEmpty() ? request.getNote() : null)
                 .build();
         cinemaDocumentRepository.save(doc);
         cinema.getDocuments().add(doc);
@@ -182,9 +183,6 @@ public class CinemaKybService {
      *
      * @param cinemaId ID của cinema
      * @param documentType Loại tài liệu
-     * @param files Danh sách file tải lên mới
-     * @param retainedIds Danh sách ID các file muốn giữ lại
-     * @param deletedIds Danh sách ID các file muốn xóa
      * @param request DTO chứa metadata tài liệu
      * @return Danh sách ID của các tài liệu sau khi cập nhật
      * @throws AppException nếu số lượng file vượt quá giới hạn
@@ -193,9 +191,6 @@ public class CinemaKybService {
     public CinemaDocKybUpdateResponse updateDocumentDraft(
             UUID cinemaId,
             String documentType,
-            List<MultipartFile> files,
-            List<UUID> retainedIds,
-            List<UUID> deletedIds,
             CinemaDocKybRequest request
     ) {
         Cinema cinema = cinemaRepository.findById(cinemaId)
@@ -210,9 +205,12 @@ public class CinemaKybService {
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
 
         // Normalize
+        List<MultipartFile> files = request != null ? request.getNewFiles() : null;
         List<MultipartFile> newFiles = files == null ? List.of() : files.stream()
                 .filter(file -> file != null && !file.isEmpty())
                 .toList();
+        List<UUID> retainedIds = request != null ? request.getRetainedIds() : null;
+        List<UUID> deletedIds = request != null ? request.getDeletedIds() : null;
         List<UUID> safeRetainedIds = retainedIds == null ? List.of() : retainedIds;
         List<UUID> safeDeletedIds = deletedIds == null ? List.of() : deletedIds;
 
@@ -230,12 +228,13 @@ public class CinemaKybService {
             return null;
         }
 
-        // Cập nhật các trường metadata khác
-        currentDoc.setDocumentNote(request != null ? request.note() : null);
-        currentDoc.setDocumentNumber(request != null ? request.documentNumber() : null);
-        currentDoc.setLegalRepresentativeName(request != null ? request.legalRepresentativeName() : null);
-        currentDoc.setIssueDate(request != null && request.issueDate() != null ? LocalDate.parse(request.issueDate()) : null);
-        currentDoc.setExpiryDate(request != null && request.expiryDate() != null ? LocalDate.parse(request.expiryDate()) : null);
+        if (request != null) {
+            if (request.getNote() != null) currentDoc.setDocumentNote(request.getNote().isEmpty() ? null : request.getNote());
+            if (request.getDocumentNumber() != null) currentDoc.setDocumentNumber(request.getDocumentNumber().isEmpty() ? null : request.getDocumentNumber());
+            if (request.getLegalRepresentativeName() != null) currentDoc.setLegalRepresentativeName(request.getLegalRepresentativeName().isEmpty() ? null : request.getLegalRepresentativeName());
+            if (request.getIssueDate() != null) currentDoc.setIssueDate(request.getIssueDate().isEmpty() ? null : LocalDate.parse(request.getIssueDate()));
+            if (request.getExpiryDate() != null) currentDoc.setExpiryDate(request.getExpiryDate().isEmpty() ? null : LocalDate.parse(request.getExpiryDate()));
+        }
 
         // Xóa các file yêu cầu xóa
         if (!safeDeletedIds.isEmpty()) {

@@ -3,7 +3,6 @@ package com.n4marco.omotickbsserver.brand.controller;
 import com.n4marco.omotickbsserver.brand.dto.*;
 import com.n4marco.omotickbsserver.brand.service.BrandKybService;
 import com.n4marco.omotickbsserver.brand.entity.BrandDocumentType;
-import com.n4marco.omotickbsserver.shared.validation.ValidFileSize;
 import com.n4marco.omotickbsserver.shared.validation.ValueOfEnum;
 import com.n4marco.omotickbsserver.shared.response.ApiResponse;
 import com.n4marco.omotickbsserver.user.entity.User;
@@ -17,9 +16,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.multipart.MultipartFile;
 
-import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -52,10 +49,9 @@ public class BrandKybController {
     @PostMapping(value = "/draft", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ApiResponse<BrandKybCreateResponse>> createInfoDraft(
             @Valid @ModelAttribute BrandKybCreateRequest request,
-            @ValidFileSize @RequestPart(value = "logo", required = false) MultipartFile logoFile,
             @AuthenticationPrincipal User currentUser
     ) {
-        BrandKybCreateResponse result = brandKybService.createInfoDraft(request, currentUser, logoFile);
+        BrandKybCreateResponse result = brandKybService.createInfoDraft(request, currentUser);
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(result));
     }
 
@@ -68,10 +64,9 @@ public class BrandKybController {
     public ResponseEntity<ApiResponse<BrandKybUpdateResponse>> updateInfoDraft(
             @PathVariable UUID brandId,
             @Valid @ModelAttribute BrandKybUpdateRequest request,
-            @ValidFileSize @RequestPart(required = false) MultipartFile logo,
             @AuthenticationPrincipal User currentUser
     ) {
-        return ResponseEntity.ok(ApiResponse.success(brandKybService.updateInfoDraft(brandId, request, logo, currentUser)));
+        return ResponseEntity.ok(ApiResponse.success(brandKybService.updateInfoDraft(brandId, request, currentUser)));
     }
 
     /**
@@ -83,14 +78,12 @@ public class BrandKybController {
     public ResponseEntity<ApiResponse<BrandDocKybUploadResponse>> uploadDocumentsDraft(
             @PathVariable UUID brandId,
             @PathVariable @ValueOfEnum(enumClass = BrandDocumentType.class) String documentType,
-            @ValidFileSize @RequestPart(value = "new_files") List<MultipartFile> newFiles,
             @Valid @ModelAttribute BrandDocKybRequest request,
             @AuthenticationPrincipal User currentUser
     ) {
         BrandDocKybUploadResponse result = brandKybService.uploadDocumentsDraft(
                 brandId,
                 documentType,
-                newFiles,
                 request,
                 currentUser
         );
@@ -106,18 +99,12 @@ public class BrandKybController {
     public ResponseEntity<ApiResponse<BrandDocKybUpdateResponse>> updateDocumentDraft(
             @PathVariable UUID brandId,
             @PathVariable @ValueOfEnum(enumClass = BrandDocumentType.class) String documentType,
-            @ValidFileSize @RequestPart(value = "new_files", required = false) List<MultipartFile> newFiles,
-            @RequestParam(value = "retained_ids", required = false) List<UUID> retainedIds,
-            @RequestParam(value = "deleted_ids", required = false) List<UUID> deletedIds,
             @Valid @ModelAttribute BrandDocKybRequest request,
             @AuthenticationPrincipal User currentUser
     ) {
         BrandDocKybUpdateResponse result = brandKybService.updateDocumentDraft(
                 brandId,
                 documentType,
-                newFiles,
-                retainedIds,
-                deletedIds,
                 request,
                 currentUser
         );

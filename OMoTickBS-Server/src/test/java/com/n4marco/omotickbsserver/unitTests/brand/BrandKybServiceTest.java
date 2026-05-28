@@ -154,8 +154,8 @@ public class BrandKybServiceTest {
         @DisplayName("thông tin hợp lệ tạo thành công bản nháp brand và tải lên logo")
         void createInfoDraft_validRequest_shouldCreateDraft() {
             User user = buildUser(UUID.randomUUID(), "owner@example.com");
-            BrandKybCreateRequest request = new BrandKybCreateRequest("Brand A", "Desc", "123456");
             MultipartFile logoFile = mock(MultipartFile.class);
+            BrandKybCreateRequest request = new BrandKybCreateRequest("Brand A", "Desc", "123456", logoFile);
 
             when(userRoleScopeRepository.existsByUserAndBrandIsNotNull(user)).thenReturn(false);
             when(brandRepository.existsByOwner(user)).thenReturn(false);
@@ -163,7 +163,7 @@ public class BrandKybServiceTest {
             when(storageService.uploadFile(any(), anyString())).thenReturn("http://logo.url");
             when(brandRepository.save(any(Brand.class))).thenAnswer(i -> i.getArgument(0));
 
-            BrandKybCreateResponse response = brandKybService.createInfoDraft(request, user, logoFile);
+            BrandKybCreateResponse response = brandKybService.createInfoDraft(request, user);
 
             assertThat(response).isNotNull();
             assertThat(response.name()).isEqualTo("Brand A");
@@ -174,11 +174,11 @@ public class BrandKybServiceTest {
         @DisplayName("user đã thuộc một scope brand khác ném AppException CONFLICT")
         void createInfoDraft_userHasBrandScope_shouldThrowConflict() {
             User user = buildUser(UUID.randomUUID(), "owner@example.com");
-            BrandKybCreateRequest request = new BrandKybCreateRequest("Brand A", "Desc", "123456");
+            BrandKybCreateRequest request = new BrandKybCreateRequest("Brand A", "Desc", "123456", null);
 
             when(userRoleScopeRepository.existsByUserAndBrandIsNotNull(user)).thenReturn(true);
 
-            assertThatThrownBy(() -> brandKybService.createInfoDraft(request, user, null))
+            assertThatThrownBy(() -> brandKybService.createInfoDraft(request, user))
                     .isInstanceOf(AppException.class)
                     .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.CONFLICT));
         }
@@ -187,12 +187,12 @@ public class BrandKybServiceTest {
         @DisplayName("user đã sở hữu một brand khác ném AppException CONFLICT")
         void createInfoDraft_userOwnsBrand_shouldThrowConflict() {
             User user = buildUser(UUID.randomUUID(), "owner@example.com");
-            BrandKybCreateRequest request = new BrandKybCreateRequest("Brand A", "Desc", "123456");
+            BrandKybCreateRequest request = new BrandKybCreateRequest("Brand A", "Desc", "123456", null);
 
             when(userRoleScopeRepository.existsByUserAndBrandIsNotNull(user)).thenReturn(false);
             when(brandRepository.existsByOwner(user)).thenReturn(true);
 
-            assertThatThrownBy(() -> brandKybService.createInfoDraft(request, user, null))
+            assertThatThrownBy(() -> brandKybService.createInfoDraft(request, user))
                     .isInstanceOf(AppException.class)
                     .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.CONFLICT));
         }
@@ -201,13 +201,13 @@ public class BrandKybServiceTest {
         @DisplayName("tên brand đã tồn tại ở trạng thái PENDING hoặc ACTIVE ném AppException CONFLICT")
         void createInfoDraft_brandNameConflict_shouldThrowConflict() {
             User user = buildUser(UUID.randomUUID(), "owner@example.com");
-            BrandKybCreateRequest request = new BrandKybCreateRequest("Brand A", "Desc", "123456");
+            BrandKybCreateRequest request = new BrandKybCreateRequest("Brand A", "Desc", "123456", null);
 
             when(userRoleScopeRepository.existsByUserAndBrandIsNotNull(user)).thenReturn(false);
             when(brandRepository.existsByOwner(user)).thenReturn(false);
             when(brandRepository.existsByNameIgnoreCaseAndStatusIn("Brand A", List.of(BrandStatus.PENDING, BrandStatus.ACTIVE))).thenReturn(true);
 
-            assertThatThrownBy(() -> brandKybService.createInfoDraft(request, user, null))
+            assertThatThrownBy(() -> brandKybService.createInfoDraft(request, user))
                     .isInstanceOf(AppException.class)
                     .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.CONFLICT));
         }
@@ -223,13 +223,13 @@ public class BrandKybServiceTest {
             UUID id = UUID.randomUUID();
             User user = buildUser(id, "owner@example.com");
             Brand brand = buildBrand(UUID.randomUUID(), "Brand A", BrandStatus.DRAFT, user);
-            BrandKybUpdateRequest request = new BrandKybUpdateRequest("Brand B", "New Desc", "654321", false);
+            BrandKybUpdateRequest request = new BrandKybUpdateRequest("Brand B", "New Desc", "654321", false, null);
 
             when(brandRepository.findById(brand.getId())).thenReturn(Optional.of(brand));
             when(brandRepository.existsByNameIgnoreCaseAndStatusInAndIdNot(anyString(), anyList(), any())).thenReturn(false);
             when(brandRepository.save(any(Brand.class))).thenAnswer(i -> i.getArgument(0));
 
-            BrandKybUpdateResponse response = brandKybService.updateInfoDraft(brand.getId(), request, null, user);
+            BrandKybUpdateResponse response = brandKybService.updateInfoDraft(brand.getId(), request, user);
 
             assertThat(response).isNotNull();
             assertThat(response.name()).isEqualTo("Brand B");
@@ -242,13 +242,13 @@ public class BrandKybServiceTest {
             UUID id = UUID.randomUUID();
             User user = buildUser(id, "owner@example.com");
             Brand brand = buildBrand(UUID.randomUUID(), "Brand A", BrandStatus.ACTIVE, user);
-            BrandKybUpdateRequest request = new BrandKybUpdateRequest("Brand B", "New Desc", "654321", false);
+            BrandKybUpdateRequest request = new BrandKybUpdateRequest("Brand B", "New Desc", "654321", false, null);
 
             when(brandRepository.findById(brand.getId())).thenReturn(Optional.of(brand));
             when(brandRepository.existsByNameIgnoreCaseAndIdNot(anyString(), any())).thenReturn(false);
             when(brandRepository.save(any(Brand.class))).thenAnswer(i -> i.getArgument(0));
 
-            BrandKybUpdateResponse response = brandKybService.updateInfoDraft(brand.getId(), request, null, user);
+            BrandKybUpdateResponse response = brandKybService.updateInfoDraft(brand.getId(), request, user);
 
             assertThat(response).isNotNull();
             assertThat(response.name()).isEqualTo("Brand B");
@@ -259,11 +259,11 @@ public class BrandKybServiceTest {
         void updateInfoDraft_brandNotFound_shouldThrowNotFound() {
             UUID brandId = UUID.randomUUID();
             User user = buildUser(UUID.randomUUID(), "owner@example.com");
-            BrandKybUpdateRequest request = new BrandKybUpdateRequest("Brand B", "Desc", "123", false);
+            BrandKybUpdateRequest request = new BrandKybUpdateRequest("Brand B", "Desc", "123", false, null);
 
             when(brandRepository.findById(brandId)).thenReturn(Optional.empty());
 
-            assertThatThrownBy(() -> brandKybService.updateInfoDraft(brandId, request, null, user))
+            assertThatThrownBy(() -> brandKybService.updateInfoDraft(brandId, request, user))
                     .isInstanceOf(AppException.class)
                     .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.NOT_FOUND));
         }
@@ -274,11 +274,11 @@ public class BrandKybServiceTest {
             User owner = buildUser(UUID.randomUUID(), "owner@example.com");
             User other = buildUser(UUID.randomUUID(), "other@example.com");
             Brand brand = buildBrand(UUID.randomUUID(), "Brand A", BrandStatus.DRAFT, owner);
-            BrandKybUpdateRequest request = new BrandKybUpdateRequest("Brand B", "Desc", "123", false);
+            BrandKybUpdateRequest request = new BrandKybUpdateRequest("Brand B", "Desc", "123", false, null);
 
             when(brandRepository.findById(brand.getId())).thenReturn(Optional.of(brand));
 
-            assertThatThrownBy(() -> brandKybService.updateInfoDraft(brand.getId(), request, null, other))
+            assertThatThrownBy(() -> brandKybService.updateInfoDraft(brand.getId(), request, other))
                     .isInstanceOf(AppException.class)
                     .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN));
         }
@@ -288,11 +288,11 @@ public class BrandKybServiceTest {
         void updateInfoDraft_brandIsPending_shouldThrowInvalidState() {
             User owner = buildUser(UUID.randomUUID(), "owner@example.com");
             Brand brand = buildBrand(UUID.randomUUID(), "Brand A", BrandStatus.PENDING, owner);
-            BrandKybUpdateRequest request = new BrandKybUpdateRequest("Brand B", "Desc", "123", false);
+            BrandKybUpdateRequest request = new BrandKybUpdateRequest("Brand B", "Desc", "123", false, null);
 
             when(brandRepository.findById(brand.getId())).thenReturn(Optional.of(brand));
 
-            assertThatThrownBy(() -> brandKybService.updateInfoDraft(brand.getId(), request, null, owner))
+            assertThatThrownBy(() -> brandKybService.updateInfoDraft(brand.getId(), request, owner))
                     .isInstanceOf(AppException.class)
                     .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.INVALID_STATE));
         }
@@ -303,11 +303,11 @@ public class BrandKybServiceTest {
             UUID id = UUID.randomUUID();
             User user = buildUser(id, "owner@example.com");
             Brand brand = buildBrand(UUID.randomUUID(), "Brand A", BrandStatus.DRAFT, user);
-            BrandKybUpdateRequest request = new BrandKybUpdateRequest("", "Desc", "123", false);
+            BrandKybUpdateRequest request = new BrandKybUpdateRequest("", "Desc", "123", false, null);
 
             when(brandRepository.findById(brand.getId())).thenReturn(Optional.of(brand));
 
-            assertThatThrownBy(() -> brandKybService.updateInfoDraft(brand.getId(), request, null, user))
+            assertThatThrownBy(() -> brandKybService.updateInfoDraft(brand.getId(), request, user))
                     .isInstanceOf(AppException.class)
                     .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.VALIDATION));
         }
@@ -318,13 +318,13 @@ public class BrandKybServiceTest {
             UUID id = UUID.randomUUID();
             User user = buildUser(id, "owner@example.com");
             Brand brand = buildBrand(UUID.randomUUID(), "Brand A", BrandStatus.DRAFT, user);
-            BrandKybUpdateRequest request = new BrandKybUpdateRequest("Brand B", "Desc", "123", false);
+            BrandKybUpdateRequest request = new BrandKybUpdateRequest("Brand B", "Desc", "123", false, null);
 
             when(brandRepository.findById(brand.getId())).thenReturn(Optional.of(brand));
             when(brandRepository.existsByNameIgnoreCaseAndStatusInAndIdNot("Brand B", List.of(BrandStatus.PENDING, BrandStatus.ACTIVE), brand.getId()))
                     .thenReturn(true);
 
-            assertThatThrownBy(() -> brandKybService.updateInfoDraft(brand.getId(), request, null, user))
+            assertThatThrownBy(() -> brandKybService.updateInfoDraft(brand.getId(), request, user))
                     .isInstanceOf(AppException.class)
                     .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.CONFLICT));
         }
@@ -335,13 +335,13 @@ public class BrandKybServiceTest {
             UUID id = UUID.randomUUID();
             User user = buildUser(id, "owner@example.com");
             Brand brand = buildBrand(UUID.randomUUID(), "Brand A", BrandStatus.ACTIVE, user);
-            BrandKybUpdateRequest request = new BrandKybUpdateRequest("Brand B", "Desc", "123", false);
+            BrandKybUpdateRequest request = new BrandKybUpdateRequest("Brand B", "Desc", "123", false, null);
 
             when(brandRepository.findById(brand.getId())).thenReturn(Optional.of(brand));
             when(brandRepository.existsByNameIgnoreCaseAndIdNot("Brand B", brand.getId()))
                     .thenReturn(true);
 
-            assertThatThrownBy(() -> brandKybService.updateInfoDraft(brand.getId(), request, null, user))
+            assertThatThrownBy(() -> brandKybService.updateInfoDraft(brand.getId(), request, user))
                     .isInstanceOf(AppException.class)
                     .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.CONFLICT));
         }
@@ -352,15 +352,15 @@ public class BrandKybServiceTest {
             UUID id = UUID.randomUUID();
             User user = buildUser(id, "owner@example.com");
             Brand brand = buildBrand(UUID.randomUUID(), "Brand A", BrandStatus.DRAFT, user);
-            BrandKybUpdateRequest request = new BrandKybUpdateRequest(null, null, null, false);
             MultipartFile file = mock(MultipartFile.class);
             when(file.isEmpty()).thenReturn(false);
+            BrandKybUpdateRequest request = new BrandKybUpdateRequest(null, null, null, false, file);
 
             when(brandRepository.findById(brand.getId())).thenReturn(Optional.of(brand));
             when(storageService.uploadFile(file, StorageService.BRAND_LOGOS_FOLDER)).thenReturn("http://newlogo.url");
             when(brandRepository.save(any(Brand.class))).thenAnswer(i -> i.getArgument(0));
 
-            BrandKybUpdateResponse response = brandKybService.updateInfoDraft(brand.getId(), request, file, user);
+            BrandKybUpdateResponse response = brandKybService.updateInfoDraft(brand.getId(), request, user);
 
             assertThat(response.logoUrl()).isEqualTo("http://newlogo.url");
         }
@@ -372,12 +372,12 @@ public class BrandKybServiceTest {
             User user = buildUser(id, "owner@example.com");
             Brand brand = buildBrand(UUID.randomUUID(), "Brand A", BrandStatus.DRAFT, user);
             brand.setLogoUrl("http://logo.url");
-            BrandKybUpdateRequest request = new BrandKybUpdateRequest(null, null, null, true);
+            BrandKybUpdateRequest request = new BrandKybUpdateRequest(null, null, null, true, null);
 
             when(brandRepository.findById(brand.getId())).thenReturn(Optional.of(brand));
             when(brandRepository.save(any(Brand.class))).thenAnswer(i -> i.getArgument(0));
 
-            BrandKybUpdateResponse response = brandKybService.updateInfoDraft(brand.getId(), request, null, user);
+            BrandKybUpdateResponse response = brandKybService.updateInfoDraft(brand.getId(), request, user);
 
             assertThat(response.logoUrl()).isNull();
         }
@@ -403,7 +403,7 @@ public class BrandKybServiceTest {
             when(brandDocumentRepository.save(any(BrandDocument.class))).thenAnswer(i -> i.getArgument(0));
 
             BrandDocKybUploadResponse response = brandKybService.uploadDocumentsDraft(
-                    brand.getId(), "BUSINESS_REGISTRATION_CERTIFICATE", List.of(file), new BrandDocKybRequest(null, null, null, null, "note"), user);
+                    brand.getId(), "BUSINESS_REGISTRATION_CERTIFICATE", new BrandDocKybRequest(null, null, null, null, "note", List.of(file), null, null), user);
 
             assertThat(response).isNotNull();
             verify(brandDocumentRepository, times(2)).save(any(BrandDocument.class));
@@ -418,7 +418,7 @@ public class BrandKybServiceTest {
 
             when(brandRepository.findById(brandId)).thenReturn(Optional.empty());
 
-            assertThatThrownBy(() -> brandKybService.uploadDocumentsDraft(brandId, "BUSINESS_REGISTRATION_CERTIFICATE", List.of(), new BrandDocKybRequest(null, null, null, null, "note"), user))
+            assertThatThrownBy(() -> brandKybService.uploadDocumentsDraft(brandId, "BUSINESS_REGISTRATION_CERTIFICATE", new BrandDocKybRequest(null, null, null, null, "note", List.of(), null, null), user))
                     .isInstanceOf(AppException.class)
                     .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.NOT_FOUND));
         }
@@ -432,7 +432,7 @@ public class BrandKybServiceTest {
 
             when(brandRepository.findById(brand.getId())).thenReturn(Optional.of(brand));
 
-            assertThatThrownBy(() -> brandKybService.uploadDocumentsDraft(brand.getId(), "BUSINESS_REGISTRATION_CERTIFICATE", List.of(), new BrandDocKybRequest(null, null, null, null, "note"), other))
+            assertThatThrownBy(() -> brandKybService.uploadDocumentsDraft(brand.getId(), "BUSINESS_REGISTRATION_CERTIFICATE", new BrandDocKybRequest(null, null, null, null, "note", List.of(), null, null), other))
                     .isInstanceOf(AppException.class)
                     .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN));
         }
@@ -447,7 +447,7 @@ public class BrandKybServiceTest {
             when(brandRepository.findById(brand.getId())).thenReturn(Optional.of(brand));
             when(brandDocumentRepository.existsByBrandAndDocumentType(brand, BrandDocumentType.BUSINESS_REGISTRATION_CERTIFICATE)).thenReturn(true);
 
-            assertThatThrownBy(() -> brandKybService.uploadDocumentsDraft(brand.getId(), "BUSINESS_REGISTRATION_CERTIFICATE", List.of(), new BrandDocKybRequest(null, null, null, null, "note"), user))
+            assertThatThrownBy(() -> brandKybService.uploadDocumentsDraft(brand.getId(), "BUSINESS_REGISTRATION_CERTIFICATE", new BrandDocKybRequest(null, null, null, null, "note", List.of(), null, null), user))
                     .isInstanceOf(AppException.class)
                     .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.CONFLICT));
         }
@@ -465,7 +465,7 @@ public class BrandKybServiceTest {
             when(brandRepository.findById(brand.getId())).thenReturn(Optional.of(brand));
             when(brandDocumentRepository.existsByBrandAndDocumentType(brand, BrandDocumentType.BUSINESS_REGISTRATION_CERTIFICATE)).thenReturn(false);
 
-            assertThatThrownBy(() -> brandKybService.uploadDocumentsDraft(brand.getId(), "BUSINESS_REGISTRATION_CERTIFICATE", List.of(f1, f2, f3), new BrandDocKybRequest(null, null, null, null, "note"), user))
+            assertThatThrownBy(() -> brandKybService.uploadDocumentsDraft(brand.getId(), "BUSINESS_REGISTRATION_CERTIFICATE", new BrandDocKybRequest(null, null, null, null, "note", List.of(f1, f2, f3), null, null), user))
                     .isInstanceOf(AppException.class)
                     .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.FILE_LIMIT));
         }
@@ -503,7 +503,7 @@ public class BrandKybServiceTest {
             when(brandDocumentRepository.save(doc)).thenReturn(doc);
 
             BrandDocKybUpdateResponse response = brandKybService.updateDocumentDraft(
-                    brand.getId(), "BUSINESS_REGISTRATION_CERTIFICATE", List.of(file), List.of(mId1), List.of(mId2), new BrandDocKybRequest(null, null, null, null, "new note"), user);
+                    brand.getId(), "BUSINESS_REGISTRATION_CERTIFICATE", new BrandDocKybRequest(null, null, null, null, "new note", List.of(file), List.of(mId1), List.of(mId2)), user);
 
             assertThat(response).isNotNull();
             assertThat(response.documentNote()).isEqualTo("new note");
@@ -533,7 +533,7 @@ public class BrandKybServiceTest {
                     .thenReturn(Optional.of(doc));
 
             BrandDocKybUpdateResponse response = brandKybService.updateDocumentDraft(
-                    brand.getId(), "BUSINESS_REGISTRATION_CERTIFICATE", List.of(), List.of(), List.of(mId1), new BrandDocKybRequest(null, null, null, null, "new note"), user);
+                    brand.getId(), "BUSINESS_REGISTRATION_CERTIFICATE", new BrandDocKybRequest(null, null, null, null, "new note", List.of(), List.of(), List.of(mId1)), user);
 
             assertThat(response).isNull();
             assertThat(brand.getDocuments()).doesNotContain(doc);
@@ -549,7 +549,7 @@ public class BrandKybServiceTest {
 
             when(brandRepository.findById(brandId)).thenReturn(Optional.empty());
 
-            assertThatThrownBy(() -> brandKybService.updateDocumentDraft(brandId, "BUSINESS_REGISTRATION_CERTIFICATE", List.of(), List.of(), List.of(), new BrandDocKybRequest(null, null, null, null, "note"), user))
+            assertThatThrownBy(() -> brandKybService.updateDocumentDraft(brandId, "BUSINESS_REGISTRATION_CERTIFICATE", new BrandDocKybRequest(null, null, null, null, "note", List.of(), List.of(), List.of()), user))
                     .isInstanceOf(AppException.class)
                     .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.NOT_FOUND));
         }
@@ -563,7 +563,7 @@ public class BrandKybServiceTest {
 
             when(brandRepository.findById(brand.getId())).thenReturn(Optional.of(brand));
 
-            assertThatThrownBy(() -> brandKybService.updateDocumentDraft(brand.getId(), "BUSINESS_REGISTRATION_CERTIFICATE", List.of(), List.of(), List.of(), new BrandDocKybRequest(null, null, null, null, "note"), user))
+            assertThatThrownBy(() -> brandKybService.updateDocumentDraft(brand.getId(), "BUSINESS_REGISTRATION_CERTIFICATE", new BrandDocKybRequest(null, null, null, null, "note", List.of(), List.of(), List.of()), user))
                     .isInstanceOf(AppException.class)
                     .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.INVALID_STATE));
         }
@@ -577,7 +577,7 @@ public class BrandKybServiceTest {
 
             when(brandRepository.findById(brand.getId())).thenReturn(Optional.of(brand));
 
-            assertThatThrownBy(() -> brandKybService.updateDocumentDraft(brand.getId(), "BUSINESS_REGISTRATION_CERTIFICATE", List.of(), List.of(), List.of(), new BrandDocKybRequest(null, null, null, null, "note"), other))
+            assertThatThrownBy(() -> brandKybService.updateDocumentDraft(brand.getId(), "BUSINESS_REGISTRATION_CERTIFICATE", new BrandDocKybRequest(null, null, null, null, "note", List.of(), List.of(), List.of()), other))
                     .isInstanceOf(AppException.class)
                     .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN));
         }
@@ -598,7 +598,6 @@ public class BrandKybServiceTest {
                     .documentType(BrandDocumentType.BUSINESS_REGISTRATION_CERTIFICATE)
                     .mediaList(new ArrayList<>(List.of(media1, media2)))
                     .build();
-
             MultipartFile file = mock(MultipartFile.class);
             when(file.isEmpty()).thenReturn(false);
 
@@ -606,7 +605,7 @@ public class BrandKybServiceTest {
             when(brandDocumentRepository.findByBrandAndDocumentType(brand, BrandDocumentType.BUSINESS_REGISTRATION_CERTIFICATE))
                     .thenReturn(Optional.of(doc));
 
-            assertThatThrownBy(() -> brandKybService.updateDocumentDraft(brand.getId(), "BUSINESS_REGISTRATION_CERTIFICATE", List.of(file), List.of(mId1, mId2), List.of(), new BrandDocKybRequest(null, null, null, null, "note"), user))
+            assertThatThrownBy(() -> brandKybService.updateDocumentDraft(brand.getId(), "BUSINESS_REGISTRATION_CERTIFICATE", new BrandDocKybRequest(null, null, null, null, "note", List.of(file), List.of(mId1, mId2), List.of()), user))
                     .isInstanceOf(AppException.class)
                     .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.FILE_LIMIT));
         }

@@ -80,13 +80,13 @@ class UserServiceTest {
         user.setFullName("Old Name");
         user.setPhone("0123456789");
 
-        UpdateProfileRequest request = new UpdateProfileRequest("New Name", "0987654321", null);
+        UpdateProfileRequest request = new UpdateProfileRequest("New Name", "0987654321", null, null);
 
         when(userRepository.findByEmailWithRoles(EMAIL)).thenReturn(Optional.of(user));
         when(userRepository.existsByPhoneAndIdNot("0987654321", USER_ID)).thenReturn(false);
         when(userRepository.save(any(User.class))).thenReturn(user);
 
-        UserProfileResponse response = userService.updateProfile(user, request, null);
+        UserProfileResponse response = userService.updateProfile(user, request);
 
         assertThat(response.fullName()).isEqualTo("New Name");
         assertThat(response.phone()).isEqualTo("0987654321");
@@ -100,12 +100,12 @@ class UserServiceTest {
         user.setId(USER_ID);
         user.setEmail(EMAIL);
 
-        UpdateProfileRequest request = new UpdateProfileRequest("New Name", "0987654321", null);
+        UpdateProfileRequest request = new UpdateProfileRequest("New Name", "0987654321", null, null);
 
         when(userRepository.findByEmailWithRoles(EMAIL)).thenReturn(Optional.of(user));
         when(userRepository.existsByPhoneAndIdNot("0987654321", USER_ID)).thenReturn(true);
 
-        assertThatThrownBy(() -> userService.updateProfile(user, request, null))
+        assertThatThrownBy(() -> userService.updateProfile(user, request))
                 .isInstanceOf(AppException.class)
                 .satisfies(ex -> {
                     AppException appEx = (AppException) ex;
@@ -121,15 +121,15 @@ class UserServiceTest {
         user.setEmail(EMAIL);
         user.setAvatarUrl("old-avatar-url");
 
-        UpdateProfileRequest request = new UpdateProfileRequest(null, null, null);
         MockMultipartFile avatar = new MockMultipartFile("avatar", "new.jpg", "image/jpeg", "test".getBytes());
+        UpdateProfileRequest request = new UpdateProfileRequest(null, null, null, avatar);
 
         when(userRepository.findByEmailWithRoles(EMAIL)).thenReturn(Optional.of(user));
         doNothing().when(storageService).deleteFile("old-avatar-url");
         when(storageService.uploadFile(any(MultipartFile.class), eq(StorageService.USER_AVATARS_FOLDER))).thenReturn("new-avatar-url");
         when(userRepository.save(any(User.class))).thenReturn(user);
 
-        UserProfileResponse response = userService.updateProfile(user, request, avatar);
+        UserProfileResponse response = userService.updateProfile(user, request);
 
         assertThat(response.avatarUrl()).isEqualTo("new-avatar-url");
         verify(storageService).deleteFile("old-avatar-url");
@@ -145,12 +145,12 @@ class UserServiceTest {
         user.setEmail(EMAIL);
         user.setAvatarUrl("old-avatar-url");
 
-        UpdateProfileRequest request = new UpdateProfileRequest(null, null, null);
         MockMultipartFile avatar = new MockMultipartFile("avatar", new byte[0]); // empty
+        UpdateProfileRequest request = new UpdateProfileRequest(null, null, null, avatar);
 
         when(userRepository.findByEmailWithRoles(EMAIL)).thenReturn(Optional.of(user));
 
-        assertThatThrownBy(() -> userService.updateProfile(user, request, avatar))
+        assertThatThrownBy(() -> userService.updateProfile(user, request))
                 .isInstanceOf(AppException.class)
                 .satisfies(ex -> {
                     AppException appEx = (AppException) ex;
@@ -159,20 +159,20 @@ class UserServiceTest {
     }
 
     @Test
-    @DisplayName("updateProfile - success with removeLogo")
-    void updateProfile_success_withRemoveLogo() {
+    @DisplayName("updateProfile - success with removeAvatar")
+    void updateProfile_success_withRemoveAvatar() {
         User user = new User();
         user.setId(USER_ID);
         user.setEmail(EMAIL);
         user.setAvatarUrl("old-avatar-url");
 
-        UpdateProfileRequest request = new UpdateProfileRequest(null, null, true);
+        UpdateProfileRequest request = new UpdateProfileRequest(null, null, true, null);
 
         when(userRepository.findByEmailWithRoles(EMAIL)).thenReturn(Optional.of(user));
         doNothing().when(storageService).deleteFile("old-avatar-url");
         when(userRepository.save(any(User.class))).thenReturn(user);
 
-        UserProfileResponse response = userService.updateProfile(user, request, null);
+        UserProfileResponse response = userService.updateProfile(user, request);
 
         assertThat(response.avatarUrl()).isNull();
         verify(storageService).deleteFile("old-avatar-url");

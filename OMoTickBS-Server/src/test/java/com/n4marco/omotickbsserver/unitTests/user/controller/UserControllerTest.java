@@ -57,16 +57,16 @@ class UserControllerTest {
     @DisplayName("updateProfile - success")
     void updateProfile_success() {
         User currentUser = new User();
-        UpdateProfileRequest request = new UpdateProfileRequest("New Name", null, null);
         MultipartFile avatar = new MockMultipartFile("avatar", "test.jpg", "image/jpeg", "test".getBytes());
-        
+        UpdateProfileRequest request = new UpdateProfileRequest("New Name", null, null, avatar);
+
         UserProfileResponse mockResponse = new UserProfileResponse(
                 USER_ID, "test@example.com", "New Name", "Phone", "url", true, OffsetDateTime.now()
         );
 
-        when(userService.updateProfile(eq(currentUser), eq(request), eq(avatar))).thenReturn(mockResponse);
+        when(userService.updateProfile(eq(currentUser), eq(request))).thenReturn(mockResponse);
 
-        ResponseEntity<ApiResponse<UserProfileResponse>> response = userController.updateProfile(request, avatar, currentUser);
+        ResponseEntity<ApiResponse<UserProfileResponse>> response = userController.updateProfile(request, currentUser);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getBody()).isNotNull();

@@ -1,20 +1,34 @@
 package com.n4marco.omotickbsserver.brand.dto;
 
 import jakarta.validation.constraints.Size;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import org.springframework.web.multipart.MultipartFile;
 
-public record BrandDocKybRequest(
-        @Size(min = 1, max = 100)
-        String documentNumber,
+import java.util.List;
+import java.util.UUID;
 
-        @Size(min = 1, max = 100)
-        String legalRepresentativeName,
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+public class BrandDocKybRequest {
+    @Size(min = 1, max = 100)
+    private String documentNumber;
 
-        @Size(min = 1, max = 50)
-        String issueDate,
+    @Size(min = 1, max = 100)
+    private String legalRepresentativeName;
 
-        @Size(min = 1, max = 50)
-        String expiryDate,
+    @Size(min = 1, max = 50)
+    private String issueDate;
 
-        @Size(min = 1, max = 2000)
-        String note
-) {}
+    @Size(min = 1, max = 50)
+    private String expiryDate;
+
+    @Size(min = 1, max = 2000)
+    private String note;
+
+    private List<MultipartFile> newFiles;
+    private List<UUID> retainedIds;
+    private List<UUID> deletedIds;
+}

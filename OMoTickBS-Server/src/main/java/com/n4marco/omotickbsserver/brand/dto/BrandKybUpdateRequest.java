@@ -1,18 +1,27 @@
 package com.n4marco.omotickbsserver.brand.dto;
 
 import jakarta.validation.constraints.*;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
  * Dto khi member muốn update thông tin brand cơ bản của họ.
  */
-public record BrandKybUpdateRequest(
-        @Size(max = 100)
-        String name,
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+public class BrandKybUpdateRequest {
+    
+    @Size(max = 100)
+    private String name;
 
-        String description,
+    private String description;
 
-        @Size(max = 20)
-        String hotline,
+    @Size(max = 20)
+    private String hotline;
 
-        Boolean removeLogo
-) {}
+    private Boolean removeLogo;
+    private MultipartFile logo;
+}

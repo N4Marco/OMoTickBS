@@ -1,38 +1,48 @@
 package com.n4marco.omotickbsserver.cinema.dto;
 
 import jakarta.validation.constraints.*;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.math.BigDecimal;
 
 /**
- * Payload JSON trong request body khi tạo chi nhánh rạp mới.
+ * Payload trong request khi tạo chi nhánh rạp mới.
  */
-public record CinemaKybCreateRequest(
-        @NotBlank
-        @Size(max = 100)
-        String name,
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+public class CinemaKybCreateRequest {
+    
+    @NotBlank
+    @Size(max = 100)
+    private String name;
 
-        Boolean sameAsBrand,
+    private Boolean sameAsBrand;
 
-        String description,
+    private String description;
 
-        @Size(max = 20)
-        String hotline,
+    @Size(max = 20)
+    private String hotline;
 
-        @NotBlank
-        String address,
+    @NotBlank
+    private String address;
 
-        @NotBlank
-        @Size(max = 100)
-        String provinceName,
+    @NotBlank
+    @Size(max = 100)
+    private String provinceName;
 
-        @NotNull
-        @DecimalMin(value = "-90.0")
-        @DecimalMax(value = "90.0")
-        BigDecimal lat,
+    @NotNull
+    @DecimalMin(value = "-90.0")
+    @DecimalMax(value = "90.0")
+    private BigDecimal lat;
 
-        @NotNull
-        @DecimalMin(value = "-180.0")
-        @DecimalMax(value = "180.0")
-        BigDecimal lng
-) {}
+    @NotNull
+    @DecimalMin(value = "-180.0")
+    @DecimalMax(value = "180.0")
+    private BigDecimal lng;
+
+    private MultipartFile logo;
+}

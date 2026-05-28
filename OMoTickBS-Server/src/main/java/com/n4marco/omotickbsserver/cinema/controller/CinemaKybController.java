@@ -4,7 +4,6 @@ import com.n4marco.omotickbsserver.cinema.dto.*;
 import com.n4marco.omotickbsserver.cinema.entity.CinemaDocumentType;
 import com.n4marco.omotickbsserver.cinema.service.CinemaKybService;
 import com.n4marco.omotickbsserver.shared.response.ApiResponse;
-import com.n4marco.omotickbsserver.shared.validation.ValidFileSize;
 import com.n4marco.omotickbsserver.shared.validation.ValueOfEnum;
 import com.n4marco.omotickbsserver.user.entity.User;
 import jakarta.validation.Valid;
@@ -15,7 +14,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.UUID;
@@ -35,13 +33,12 @@ public class CinemaKybController {
      * <p> Tạo mới hồ sơ rạp chiếu phim (Cinema Draft).
      */
     @PreAuthorize("@securityCheckService.hasBrandPermission(#brandId,'cinema:create')")
-    @PostMapping(value = "/{brandId}/draft")
+    @PostMapping(value = "/{brandId}/draft", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ApiResponse<CinemaKybCreateResponse>> createInfoDraft(
             @PathVariable UUID brandId,
-            @Valid @RequestBody CinemaKybCreateRequest request,
-            @ValidFileSize @RequestPart(value = "logo", required = false) MultipartFile logoFile
+            @Valid @ModelAttribute CinemaKybCreateRequest request
     ) {
-        CinemaKybCreateResponse result = cinemaKybService.createInfoDraft(brandId, request, logoFile);
+        CinemaKybCreateResponse result = cinemaKybService.createInfoDraft(brandId, request);
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(result));
     }
 
@@ -69,13 +66,11 @@ public class CinemaKybController {
     public ResponseEntity<ApiResponse<CinemaDocKybUploadResponse>> uploadDocumentsDraft(
             @PathVariable UUID cinemaId,
             @PathVariable @ValueOfEnum(enumClass = CinemaDocumentType.class) String documentType,
-            @ValidFileSize @RequestPart(value = "new_files") List<MultipartFile> newFiles,
             @Valid @ModelAttribute CinemaDocKybRequest request
     ) {
         CinemaDocKybUploadResponse result = cinemaKybService.uploadDocumentsDraft(
                 cinemaId,
                 documentType,
-                newFiles,
                 request
         );
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(result));
@@ -91,17 +86,11 @@ public class CinemaKybController {
     public ResponseEntity<ApiResponse<CinemaDocKybUpdateResponse>> updateDocumentDraft(
             @PathVariable UUID cinemaId,
             @PathVariable String documentType,
-            @ValidFileSize @RequestPart(value = "new_files", required = false) List<MultipartFile> newFiles,
-            @RequestParam(value = "retained_ids", required = false) List<UUID> retainedIds,
-            @RequestParam(value = "deleted_ids", required = false) List<UUID> deletedIds,
             @Valid @ModelAttribute CinemaDocKybRequest request
     ) {
         CinemaDocKybUpdateResponse result = cinemaKybService.updateDocumentDraft(
                 cinemaId,
                 documentType,
-                newFiles,
-                retainedIds,
-                deletedIds,
                 request
         );
         return ResponseEntity.ok(ApiResponse.success(result));

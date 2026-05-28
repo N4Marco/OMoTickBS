@@ -91,7 +91,7 @@ public class CinemaKybServiceTest {
         void createInfoDraft_sameAsBrand_shouldCreateUsingBrandLogo() {
             UUID brandId = UUID.randomUUID();
             Brand brand = buildBrand(brandId, "Brand A", BrandStatus.ACTIVE);
-            CinemaKybCreateRequest request = new CinemaKybCreateRequest("Cinema A", true, "Desc", "19001", "Addr", "HCM", BigDecimal.ONE, BigDecimal.ONE);
+            CinemaKybCreateRequest request = new CinemaKybCreateRequest("Cinema A", true, "Desc", "19001", "Addr", "HCM", BigDecimal.ONE, BigDecimal.ONE, null);
 
             when(brandRepository.findById(brandId)).thenReturn(Optional.of(brand));
             when(cinemaRepository.save(any(Cinema.class))).thenAnswer(i -> {
@@ -100,7 +100,7 @@ public class CinemaKybServiceTest {
                 return c;
             });
 
-            CinemaKybCreateResponse response = cinemaKybService.createInfoDraft(brandId, request, null);
+            CinemaKybCreateResponse response = cinemaKybService.createInfoDraft(brandId, request);
 
             assertThat(response).isNotNull();
             assertThat(response.name()).isEqualTo("Cinema A");
@@ -113,8 +113,8 @@ public class CinemaKybServiceTest {
         void createInfoDraft_customLogo_shouldCreateAndUploadLogo() {
             UUID brandId = UUID.randomUUID();
             Brand brand = buildBrand(brandId, "Brand A", BrandStatus.ACTIVE);
-            CinemaKybCreateRequest request = new CinemaKybCreateRequest("Cinema A", false, "Desc", "19001", "Addr", "HCM", BigDecimal.ONE, BigDecimal.ONE);
             MultipartFile logoFile = mock(MultipartFile.class);
+            CinemaKybCreateRequest request = new CinemaKybCreateRequest("Cinema A", false, "Desc", "19001", "Addr", "HCM", BigDecimal.ONE, BigDecimal.ONE, logoFile);
 
             when(brandRepository.findById(brandId)).thenReturn(Optional.of(brand));
             when(storageService.uploadFile(logoFile, StorageService.BRAND_DOCS_FOLDER)).thenReturn("http://custom.logo");
@@ -124,7 +124,7 @@ public class CinemaKybServiceTest {
                 return c;
             });
 
-            CinemaKybCreateResponse response = cinemaKybService.createInfoDraft(brandId, request, logoFile);
+            CinemaKybCreateResponse response = cinemaKybService.createInfoDraft(brandId, request);
 
             assertThat(response).isNotNull();
             assertThat(response.name()).isEqualTo("Cinema A");
@@ -136,11 +136,11 @@ public class CinemaKybServiceTest {
         @DisplayName("không tìm thấy brand ném AppException NOT_FOUND")
         void createInfoDraft_brandNotFound_shouldThrowNotFound() {
             UUID brandId = UUID.randomUUID();
-            CinemaKybCreateRequest request = new CinemaKybCreateRequest("Cinema A", true, "Desc", "19001", "Addr", "HCM", BigDecimal.ONE, BigDecimal.ONE);
+            CinemaKybCreateRequest request = new CinemaKybCreateRequest("Cinema A", true, "Desc", "19001", "Addr", "HCM", BigDecimal.ONE, BigDecimal.ONE, null);
 
             when(brandRepository.findById(brandId)).thenReturn(Optional.empty());
 
-            assertThatThrownBy(() -> cinemaKybService.createInfoDraft(brandId, request, null))
+            assertThatThrownBy(() -> cinemaKybService.createInfoDraft(brandId, request))
                     .isInstanceOf(AppException.class)
                     .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.NOT_FOUND));
         }
@@ -150,11 +150,11 @@ public class CinemaKybServiceTest {
         void createInfoDraft_brandIsPending_shouldThrowInvalidState() {
             UUID brandId = UUID.randomUUID();
             Brand brand = buildBrand(brandId, "Brand A", BrandStatus.PENDING);
-            CinemaKybCreateRequest request = new CinemaKybCreateRequest("Cinema A", true, "Desc", "19001", "Addr", "HCM", BigDecimal.ONE, BigDecimal.ONE);
+            CinemaKybCreateRequest request = new CinemaKybCreateRequest("Cinema A", true, "Desc", "19001", "Addr", "HCM", BigDecimal.ONE, BigDecimal.ONE, null);
 
             when(brandRepository.findById(brandId)).thenReturn(Optional.of(brand));
 
-            assertThatThrownBy(() -> cinemaKybService.createInfoDraft(brandId, request, null))
+            assertThatThrownBy(() -> cinemaKybService.createInfoDraft(brandId, request))
                     .isInstanceOf(AppException.class)
                     .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.INVALID_STATE));
         }
@@ -170,7 +170,14 @@ public class CinemaKybServiceTest {
             UUID cinemaId = UUID.randomUUID();
             Brand brand = buildBrand(UUID.randomUUID(), "Brand A", BrandStatus.ACTIVE);
             Cinema cinema = buildCinema(cinemaId, "Old Name", CinemaStatus.DRAFT, brand);
-            CinemaKybUpdateRequest request = new CinemaKybUpdateRequest("New Name", "New Desc", "12345", "New Addr", "New Prov", BigDecimal.ONE, BigDecimal.ONE);
+            CinemaKybUpdateRequest request = new CinemaKybUpdateRequest();
+            request.setName(Optional.of("New Name"));
+            request.setDescription(Optional.of("New Desc"));
+            request.setHotline(Optional.of("12345"));
+            request.setAddress(Optional.of("New Addr"));
+            request.setProvinceName(Optional.of("New Prov"));
+            request.setLat(Optional.of(BigDecimal.ONE));
+            request.setLng(Optional.of(BigDecimal.ONE));
 
             when(cinemaRepository.findById(cinemaId)).thenReturn(Optional.of(cinema));
             when(cinemaRepository.save(any(Cinema.class))).thenAnswer(i -> i.getArgument(0));
@@ -195,7 +202,8 @@ public class CinemaKybServiceTest {
         @DisplayName("không tìm thấy rạp ném AppException NOT_FOUND")
         void updateInfoDraft_cinemaNotFound_shouldThrowNotFound() {
             UUID cinemaId = UUID.randomUUID();
-            CinemaKybUpdateRequest request = new CinemaKybUpdateRequest("New Name", null, null, null, null, null, null);
+            CinemaKybUpdateRequest request = new CinemaKybUpdateRequest();
+            request.setName(Optional.of("New Name"));
 
             when(cinemaRepository.findById(cinemaId)).thenReturn(Optional.empty());
 
@@ -210,7 +218,8 @@ public class CinemaKybServiceTest {
             UUID cinemaId = UUID.randomUUID();
             Brand brand = buildBrand(UUID.randomUUID(), "Brand A", BrandStatus.ACTIVE);
             Cinema cinema = buildCinema(cinemaId, "Cinema A", CinemaStatus.ACTIVE, brand);
-            CinemaKybUpdateRequest request = new CinemaKybUpdateRequest("New Name", null, null, null, null, null, null);
+            CinemaKybUpdateRequest request = new CinemaKybUpdateRequest();
+            request.setName(Optional.of("New Name"));
 
             when(cinemaRepository.findById(cinemaId)).thenReturn(Optional.of(cinema));
 
@@ -229,17 +238,23 @@ public class CinemaKybServiceTest {
             when(cinemaRepository.findById(cinemaId)).thenReturn(Optional.of(cinema));
 
             // blank name
-            assertThatThrownBy(() -> cinemaKybService.updateInfoDraft(cinemaId, new CinemaKybUpdateRequest(" ", null, null, null, null, null, null)))
+            CinemaKybUpdateRequest req1 = new CinemaKybUpdateRequest();
+            req1.setName(Optional.of(" "));
+            assertThatThrownBy(() -> cinemaKybService.updateInfoDraft(cinemaId, req1))
                     .isInstanceOf(AppException.class)
                     .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.VALIDATION));
 
             // blank address
-            assertThatThrownBy(() -> cinemaKybService.updateInfoDraft(cinemaId, new CinemaKybUpdateRequest(null, null, null, " ", null, null, null)))
+            CinemaKybUpdateRequest req2 = new CinemaKybUpdateRequest();
+            req2.setAddress(Optional.of(" "));
+            assertThatThrownBy(() -> cinemaKybService.updateInfoDraft(cinemaId, req2))
                     .isInstanceOf(AppException.class)
                     .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.VALIDATION));
 
             // blank provinceName
-            assertThatThrownBy(() -> cinemaKybService.updateInfoDraft(cinemaId, new CinemaKybUpdateRequest(null, null, null, null, " ", null, null)))
+            CinemaKybUpdateRequest req3 = new CinemaKybUpdateRequest();
+            req3.setProvinceName(Optional.of(" "));
+            assertThatThrownBy(() -> cinemaKybService.updateInfoDraft(cinemaId, req3))
                     .isInstanceOf(AppException.class)
                     .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.VALIDATION));
         }
@@ -268,7 +283,7 @@ public class CinemaKybServiceTest {
                 return doc;
             });
 
-            CinemaDocKybUploadResponse response = cinemaKybService.uploadDocumentsDraft(cinemaId, "BRANCH_BUSINESS_CERTIFICATE", List.of(file), new CinemaDocKybRequest(null, null, null, null, "note"));
+            CinemaDocKybUploadResponse response = cinemaKybService.uploadDocumentsDraft(cinemaId, "BRANCH_BUSINESS_CERTIFICATE", new CinemaDocKybRequest(null, null, null, null, "note", List.of(file), null, null));
 
             assertThat(response).isNotNull();
             verify(cinemaDocumentRepository, times(2)).save(any(CinemaDocument.class));
@@ -281,7 +296,7 @@ public class CinemaKybServiceTest {
             UUID cinemaId = UUID.randomUUID();
             when(cinemaRepository.findById(cinemaId)).thenReturn(Optional.empty());
 
-            assertThatThrownBy(() -> cinemaKybService.uploadDocumentsDraft(cinemaId, "BRANCH_BUSINESS_CERTIFICATE", List.of(), new CinemaDocKybRequest(null, null, null, null, "note")))
+            assertThatThrownBy(() -> cinemaKybService.uploadDocumentsDraft(cinemaId, "BRANCH_BUSINESS_CERTIFICATE", new CinemaDocKybRequest(null, null, null, null, "note", List.of(), null, null)))
                     .isInstanceOf(AppException.class)
                     .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.NOT_FOUND));
         }
@@ -295,7 +310,7 @@ public class CinemaKybServiceTest {
 
             when(cinemaRepository.findById(cinemaId)).thenReturn(Optional.of(cinema));
 
-            assertThatThrownBy(() -> cinemaKybService.uploadDocumentsDraft(cinemaId, "BRANCH_BUSINESS_CERTIFICATE", List.of(), new CinemaDocKybRequest(null, null, null, null, "note")))
+            assertThatThrownBy(() -> cinemaKybService.uploadDocumentsDraft(cinemaId, "BRANCH_BUSINESS_CERTIFICATE", new CinemaDocKybRequest(null, null, null, null, "note", List.of(), null, null)))
                     .isInstanceOf(AppException.class)
                     .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.INVALID_STATE));
         }
@@ -310,7 +325,7 @@ public class CinemaKybServiceTest {
             when(cinemaRepository.findById(cinemaId)).thenReturn(Optional.of(cinema));
             when(cinemaDocumentRepository.existsByCinemaAndDocumentType(cinema, CinemaDocumentType.BRANCH_BUSINESS_CERTIFICATE)).thenReturn(true);
 
-            assertThatThrownBy(() -> cinemaKybService.uploadDocumentsDraft(cinemaId, "BRANCH_BUSINESS_CERTIFICATE", List.of(), new CinemaDocKybRequest(null, null, null, null, "note")))
+            assertThatThrownBy(() -> cinemaKybService.uploadDocumentsDraft(cinemaId, "BRANCH_BUSINESS_CERTIFICATE", new CinemaDocKybRequest(null, null, null, null, "note", List.of(), null, null)))
                     .isInstanceOf(AppException.class)
                     .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.CONFLICT));
         }
@@ -329,7 +344,7 @@ public class CinemaKybServiceTest {
             when(cinemaRepository.findById(cinemaId)).thenReturn(Optional.of(cinema));
             when(cinemaDocumentRepository.existsByCinemaAndDocumentType(cinema, CinemaDocumentType.BRANCH_BUSINESS_CERTIFICATE)).thenReturn(false);
 
-            assertThatThrownBy(() -> cinemaKybService.uploadDocumentsDraft(cinemaId, "BRANCH_BUSINESS_CERTIFICATE", List.of(f1, f2), new CinemaDocKybRequest(null, null, null, null, "note")))
+            assertThatThrownBy(() -> cinemaKybService.uploadDocumentsDraft(cinemaId, "BRANCH_BUSINESS_CERTIFICATE", new CinemaDocKybRequest(null, null, null, null, "note", List.of(f1, f2), null, null)))
                     .isInstanceOf(AppException.class)
                     .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.FILE_LIMIT));
         }
@@ -365,7 +380,7 @@ public class CinemaKybServiceTest {
             when(cinemaDocumentRepository.save(doc)).thenReturn(doc);
 
             CinemaDocKybUpdateResponse response = cinemaKybService.updateDocumentDraft(
-                    cinemaId, "BRANCH_BUSINESS_CERTIFICATE", List.of(file), List.of(), List.of(mediaId2), new CinemaDocKybRequest(null, null, null, null, "new note"));
+                    cinemaId, "BRANCH_BUSINESS_CERTIFICATE", new CinemaDocKybRequest(null, null, null, null, "new note", List.of(file), List.of(), List.of(mediaId2)));
 
             assertThat(response).isNotNull();
             assertThat(response.documentNote()).isEqualTo("new note");
@@ -395,7 +410,7 @@ public class CinemaKybServiceTest {
                     .thenReturn(Optional.of(doc));
 
             CinemaDocKybUpdateResponse response = cinemaKybService.updateDocumentDraft(
-                    cinemaId, "BRANCH_BUSINESS_CERTIFICATE", List.of(), List.of(), List.of(mediaId1), new CinemaDocKybRequest(null, null, null, null, "new note"));
+                    cinemaId, "BRANCH_BUSINESS_CERTIFICATE", new CinemaDocKybRequest(null, null, null, null, "new note", List.of(), List.of(), List.of(mediaId1)));
 
             assertThat(response).isNull();
             assertThat(cinema.getDocuments()).doesNotContain(doc);
@@ -409,7 +424,7 @@ public class CinemaKybServiceTest {
             UUID cinemaId = UUID.randomUUID();
             when(cinemaRepository.findById(cinemaId)).thenReturn(Optional.empty());
 
-            assertThatThrownBy(() -> cinemaKybService.updateDocumentDraft(cinemaId, "BRANCH_BUSINESS_CERTIFICATE", List.of(), List.of(), List.of(), new CinemaDocKybRequest(null, null, null, null, "note")))
+            assertThatThrownBy(() -> cinemaKybService.updateDocumentDraft(cinemaId, "BRANCH_BUSINESS_CERTIFICATE", new CinemaDocKybRequest(null, null, null, null, "note", List.of(), List.of(), List.of())))
                     .isInstanceOf(AppException.class)
                     .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.NOT_FOUND));
         }
@@ -423,7 +438,7 @@ public class CinemaKybServiceTest {
 
             when(cinemaRepository.findById(cinemaId)).thenReturn(Optional.of(cinema));
 
-            assertThatThrownBy(() -> cinemaKybService.updateDocumentDraft(cinemaId, "BRANCH_BUSINESS_CERTIFICATE", List.of(), List.of(), List.of(), new CinemaDocKybRequest(null, null, null, null, "note")))
+            assertThatThrownBy(() -> cinemaKybService.updateDocumentDraft(cinemaId, "BRANCH_BUSINESS_CERTIFICATE", new CinemaDocKybRequest(null, null, null, null, "note", List.of(), List.of(), List.of())))
                     .isInstanceOf(AppException.class)
                     .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.INVALID_STATE));
         }
@@ -452,7 +467,7 @@ public class CinemaKybServiceTest {
             when(cinemaDocumentRepository.findByCinemaAndDocumentType(cinema, CinemaDocumentType.BRANCH_BUSINESS_CERTIFICATE))
                     .thenReturn(Optional.of(doc));
 
-            assertThatThrownBy(() -> cinemaKybService.updateDocumentDraft(cinemaId, "BRANCH_BUSINESS_CERTIFICATE", List.of(file), List.of(mediaId1, mediaId2), List.of(), new CinemaDocKybRequest(null, null, null, null, "note")))
+            assertThatThrownBy(() -> cinemaKybService.updateDocumentDraft(cinemaId, "BRANCH_BUSINESS_CERTIFICATE", new CinemaDocKybRequest(null, null, null, null, "note", List.of(file), List.of(mediaId1, mediaId2), List.of())))
                     .isInstanceOf(AppException.class)
                     .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.FILE_LIMIT));
         }

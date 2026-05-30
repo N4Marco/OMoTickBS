@@ -100,7 +100,7 @@ export async function uploadBrandDocument(
   dto: BrandDocumentUploadRequest
 ): Promise<BrandDocKybUploadResponse> {
   const formData = new FormData()
-  dto.newFiles.forEach((file) => formData.append('new_files', file))
+  dto.newFiles.forEach((file) => formData.append('newFiles', file))
   if (dto.note) formData.append('note', dto.note)
   if (dto.documentNumber) formData.append('documentNumber', dto.documentNumber)
   if (dto.legalRepresentativeName)
@@ -128,9 +128,9 @@ export async function updateBrandDocument(
   dto: BrandDocumentUpdateRequest
 ): Promise<BrandDocKybUpdateResponse | null> {
   const formData = new FormData()
-  dto.newFiles?.forEach((file) => formData.append('new_files', file))
-  dto.retainedIds?.forEach((id) => formData.append('retained_ids', id))
-  dto.deletedIds?.forEach((id) => formData.append('deleted_ids', id))
+  dto.newFiles?.forEach((file) => formData.append('newFiles', file))
+  dto.retainedIds?.forEach((id) => formData.append('retainedIds', id))
+  dto.deletedIds?.forEach((id) => formData.append('deletedIds', id))
   if (dto.note !== undefined && dto.note !== null)
     formData.append('note', dto.note)
   if (dto.documentNumber !== undefined && dto.documentNumber !== null)

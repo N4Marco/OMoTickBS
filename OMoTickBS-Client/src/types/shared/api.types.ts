@@ -13,15 +13,3 @@ export interface ApiResponse<T> {
   data: T | null
   error?: ApiResponseError
 }
-
-/**
- * Cấu trúc dữ liệu phân trang dùng chung.
- */
-export interface PaginatedResponse<T> {
-  content: T[]
-  page: number
-  size: number
-  totalElements: number
-  totalPages: number
-  last: boolean
-}

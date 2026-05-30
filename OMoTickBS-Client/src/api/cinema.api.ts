@@ -41,13 +41,15 @@ export async function getPublicCinemas({
  * Tạo mới hồ sơ rạp (Cinema Draft) cho một brand.
  * @param brandId - ID của thương hiệu sở hữu rạp này.
  * @param request - Dữ liệu cần thiết để tạo rạp mới.
- * @param logoFile - File logo (tùy chọn).
+ * @param sameAsBrand - Dùng logo thương hiệu thay vì upload logo riêng.
+ * @param logoFile - File logo riêng cho rạp (chỉ dùng khi sameAsBrand = false).
  * @returns Thông tin của rạp vừa được tạo.
  */
 export async function createCinemaDraft(
   brandId: string,
   request: CinemaKybCreateRequest,
-  logoFile?: File | null
+  sameAsBrand: boolean = true,
+  logoFile?: File
 ): Promise<CinemaKybCreateResponse> {
   const formData = new FormData()
   formData.append('name', request.name)
@@ -55,12 +57,11 @@ export async function createCinemaDraft(
   formData.append('provinceName', request.provinceName)
   formData.append('lat', String(request.lat))
   formData.append('lng', String(request.lng))
-  if (request.sameAsBrand != null)
-    formData.append('sameAsBrand', String(request.sameAsBrand))
+  formData.append('sameAsBrand', String(sameAsBrand))
   if (request.description != null)
     formData.append('description', request.description)
   if (request.hotline != null) formData.append('hotline', request.hotline)
-  if (logoFile) formData.append('logo', logoFile)
+  if (!sameAsBrand && logoFile) formData.append('logo', logoFile)
 
   const res = await apiClient.post<ApiResponse<CinemaKybCreateResponse>>(
     `/cinemas/kyb/${brandId}/draft`,
@@ -99,7 +100,7 @@ export async function uploadCinemaDocuments(
   dto: CinemaDocumentUploadRequest
 ): Promise<CinemaDocKybUploadResponse> {
   const formData = new FormData()
-  dto.files.forEach((file) => formData.append('new_files', file))
+  dto.files.forEach((file) => formData.append('newFiles', file))
   if (dto.note) formData.append('note', dto.note)
   if (dto.documentNumber) formData.append('documentNumber', dto.documentNumber)
   if (dto.legalRepresentativeName)
@@ -129,13 +130,13 @@ export async function updateCinemaDocument(
   const formData = new FormData()
 
   if (dto.newFiles && dto.newFiles.length > 0) {
-    dto.newFiles.forEach((file) => formData.append('new_files', file))
+    dto.newFiles.forEach((file) => formData.append('newFiles', file))
   }
   if (dto.retainedIds && dto.retainedIds.length > 0) {
-    dto.retainedIds.forEach((id) => formData.append('retained_ids', id))
+    dto.retainedIds.forEach((id) => formData.append('retainedIds', id))
   }
   if (dto.deletedIds && dto.deletedIds.length > 0) {
-    dto.deletedIds.forEach((id) => formData.append('deleted_ids', id))
+    dto.deletedIds.forEach((id) => formData.append('deletedIds', id))
   }
   if (dto.note !== undefined && dto.note !== null)
     formData.append('note', dto.note)

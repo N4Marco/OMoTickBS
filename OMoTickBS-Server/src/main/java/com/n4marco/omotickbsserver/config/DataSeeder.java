@@ -284,6 +284,7 @@ public class DataSeeder implements CommandLineRunner {
                         .name(name)
                         .address(address)
                         .provinceName(provinceName)
+                        .logoUrl(brand.getLogoUrl())
                         .lat(new BigDecimal(lat))
                         .lng(new BigDecimal(lng))
                         .hotline(hotline)

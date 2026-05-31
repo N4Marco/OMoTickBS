@@ -212,6 +212,7 @@ public class BrandKybService {
         BrandDocument doc = BrandDocument.builder()
                 .brand(brand)
                 .documentType(docType)
+                .verificationStatus(VerificationStatus.DRAFT)
                 .documentNumber(request != null && request.getDocumentNumber() != null && !request.getDocumentNumber().isEmpty() ? request.getDocumentNumber() : null)
                 .legalRepresentativeName(request != null && request.getLegalRepresentativeName() != null && !request.getLegalRepresentativeName().isEmpty() ? request.getLegalRepresentativeName() : null)
                 .issueDate(request != null && request.getIssueDate() != null && !request.getIssueDate().isEmpty() ? LocalDate.parse(request.getIssueDate()) : null)
@@ -291,6 +292,8 @@ public class BrandKybService {
             if (request.getIssueDate() != null) currentDoc.setIssueDate(request.getIssueDate().isEmpty() ? null : LocalDate.parse(request.getIssueDate()));
             if (request.getExpiryDate() != null) currentDoc.setExpiryDate(request.getExpiryDate().isEmpty() ? null : LocalDate.parse(request.getExpiryDate()));
         }
+
+        currentDoc.setVerificationStatus(VerificationStatus.DRAFT);
 
         // Xóa các file yêu cầu xóa
         if (!safeDeletedIds.isEmpty()) {

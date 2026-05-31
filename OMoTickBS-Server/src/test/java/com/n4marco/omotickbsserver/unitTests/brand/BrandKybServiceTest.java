@@ -406,7 +406,7 @@ public class BrandKybServiceTest {
                     brand.getId(), "BUSINESS_REGISTRATION_CERTIFICATE", new BrandDocKybRequest(null, null, null, null, "note", List.of(file), null, null), user);
 
             assertThat(response).isNotNull();
-            verify(brandDocumentRepository, times(2)).save(any(BrandDocument.class));
+            verify(brandDocumentRepository, times(2)).save(argThat(d -> d.getVerificationStatus() == VerificationStatus.DRAFT));
             verify(verificationMediaRepository).save(any(VerificationMedia.class));
         }
 

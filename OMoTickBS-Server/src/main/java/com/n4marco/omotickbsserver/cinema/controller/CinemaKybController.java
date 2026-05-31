@@ -48,10 +48,10 @@ public class CinemaKybController {
      * <p> Cập nhật thông tin cơ bản cho rạp.
      */
     @PreAuthorize("@securityCheckService.hasCinemaPermission(#cinemaId,'cinema:update')")
-    @PatchMapping(value = "/{cinemaId}/draft")
+    @PatchMapping(value = "/{cinemaId}/draft", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ApiResponse<CinemaKybUpdateResponse>> updateInfoDraft(
             @PathVariable UUID cinemaId,
-            @Valid @RequestBody CinemaKybUpdateRequest request
+            @Valid @ModelAttribute CinemaKybUpdateRequest request
     ) {
         return ResponseEntity.ok(ApiResponse.success(cinemaKybService.updateInfoDraft(cinemaId, request)));
     }

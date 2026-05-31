@@ -12,6 +12,7 @@ import com.n4marco.omotickbsserver.cinema.repository.CinemaDocumentRepository;
 import com.n4marco.omotickbsserver.cinema.repository.CinemaRepository;
 import com.n4marco.omotickbsserver.shared.entity.MediaType;
 import com.n4marco.omotickbsserver.shared.entity.VerificationMedia;
+import com.n4marco.omotickbsserver.shared.entity.VerificationStatus;
 import com.n4marco.omotickbsserver.shared.exception.AppException;
 import com.n4marco.omotickbsserver.shared.exception.ErrorCode;
 import com.n4marco.omotickbsserver.shared.repository.VerificationMediaRepository;
@@ -95,33 +96,42 @@ public class CinemaKybService {
             throw new AppException(ErrorCode.INVALID_STATE);
         }
 
-        if (request.getName().isPresent()) {
-            String name = request.getName().get();
-            if (name == null || name.isBlank()) throw new AppException(ErrorCode.VALIDATION);
+        if (request.getName() != null) {
+            String name = request.getName();
+            if (name.isBlank()) throw new AppException(ErrorCode.VALIDATION);
             cinema.setName(name);
         }
-        if (request.getDescription().isPresent()) {
-            cinema.setDescription(request.getDescription().get());
+        if (request.getDescription() != null) {
+            cinema.setDescription(request.getDescription());
         }
-        if (request.getHotline().isPresent()) {
-            cinema.setHotline(request.getHotline().get());
+        if (request.getHotline() != null) {
+            cinema.setHotline(request.getHotline());
         }
-        if (request.getAddress().isPresent()) {
-            String address = request.getAddress().get();
-            if (address == null || address.isBlank()) throw new AppException(ErrorCode.VALIDATION);
+        if (request.getAddress() != null) {
+            String address = request.getAddress();
+            if (address.isBlank()) throw new AppException(ErrorCode.VALIDATION);
             cinema.setAddress(address);
         }
-        if (request.getProvinceName().isPresent()) {
-            String provinceName = request.getProvinceName().get();
-            if (provinceName == null || provinceName.isBlank()) throw new AppException(ErrorCode.VALIDATION);
+        if (request.getProvinceName() != null) {
+            String provinceName = request.getProvinceName();
+            if (provinceName.isBlank()) throw new AppException(ErrorCode.VALIDATION);
             cinema.setProvinceName(provinceName);
         }
-        if (request.getLat().isPresent()) {
-            cinema.setLat(request.getLat().get());
+        if (request.getLat() != null) {
+            cinema.setLat(request.getLat());
         }
-        if (request.getLng().isPresent()) {
-            cinema.setLng(request.getLng().get());
+        if (request.getLng() != null) {
+            cinema.setLng(request.getLng());
         }
+
+        // Cập nhật logo
+        if (Boolean.TRUE.equals(request.getSameAsBrand())) {
+            cinema.setLogoUrl(cinema.getBrand().getLogoUrl());
+        } else if (request.getLogo() != null && !request.getLogo().isEmpty()) {
+            String logoUrl = storageService.uploadFile(request.getLogo(), StorageService.BRAND_LOGOS_FOLDER);
+            cinema.setLogoUrl(logoUrl);
+        }
+
         return CinemaKybUpdateResponse.from(cinemaRepository.save(cinema));
     }
 
@@ -164,6 +174,7 @@ public class CinemaKybService {
         CinemaDocument doc = CinemaDocument.builder()
                 .cinema(cinema)
                 .documentType(docType)
+                .verificationStatus(VerificationStatus.DRAFT)
                 .documentNumber(request != null && request.getDocumentNumber() != null && !request.getDocumentNumber().isEmpty() ? request.getDocumentNumber() : null)
                 .legalRepresentativeName(request != null && request.getLegalRepresentativeName() != null && !request.getLegalRepresentativeName().isEmpty() ? request.getLegalRepresentativeName() : null)
                 .issueDate(request != null && request.getIssueDate() != null && !request.getIssueDate().isEmpty() ? LocalDate.parse(request.getIssueDate()) : null)
@@ -236,6 +247,8 @@ public class CinemaKybService {
             if (request.getExpiryDate() != null) currentDoc.setExpiryDate(request.getExpiryDate().isEmpty() ? null : LocalDate.parse(request.getExpiryDate()));
         }
 
+        currentDoc.setVerificationStatus(VerificationStatus.DRAFT);
+
         // Xóa các file yêu cầu xóa
         if (!safeDeletedIds.isEmpty()) {
             currentDoc.getMediaList().stream()
@@ -270,8 +283,20 @@ public class CinemaKybService {
             throw new AppException(ErrorCode.INVALID_STATE);
         }
 
+        List<CinemaDocument> documents = cinema.getDocuments();
+        if (documents.stream().anyMatch(doc -> doc.getVerificationStatus() != VerificationStatus.DRAFT)) {
+            throw new AppException(ErrorCode.INVALID_STATE);
+        }
+
+        OffsetDateTime now = OffsetDateTime.now();
         cinema.setStatus(CinemaStatus.PENDING);
-        cinema.setSubmittedAt(OffsetDateTime.now());
+        cinema.setSubmittedAt(now);
+        cinema.setRejectionMessage(null);
+
+        documents.forEach(doc -> {
+            doc.setVerificationStatus(VerificationStatus.PENDING);
+            doc.setDocumentNote(null);
+        });
 
         return CinemaKybSubmitResponse.from(cinemaRepository.save(cinema));
     }

@@ -17,7 +17,6 @@ public record CinemaDocKybUpdateResponse(
         LocalDate expiryDate,
         OffsetDateTime createdAt,
         String documentNote,
-        String note,
         List<CDKybUVerificationMediaDto> medias
 ) {
     public static CinemaDocKybUpdateResponse from(CinemaDocument cinemaDoc) {
@@ -27,7 +26,6 @@ public record CinemaDocKybUpdateResponse(
                 cinemaDoc.getIssueDate(),
                 cinemaDoc.getExpiryDate(),
                 cinemaDoc.getCreatedAt(),
-                cinemaDoc.getDocumentNote(),
                 cinemaDoc.getDocumentNote(),
                 NormalizeUtil.mapList(cinemaDoc.getMediaList(), CDKybUVerificationMediaDto::from)
         );

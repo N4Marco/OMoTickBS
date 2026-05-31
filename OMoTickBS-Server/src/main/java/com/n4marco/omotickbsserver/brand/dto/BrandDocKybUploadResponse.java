@@ -21,7 +21,6 @@ public record BrandDocKybUploadResponse(
         LocalDate expiryDate,
         OffsetDateTime createdAt,
         String documentNote,
-        String note,
         List<BDKybUlVerificationMediaDto> medias
 ) {
 
@@ -33,7 +32,6 @@ public record BrandDocKybUploadResponse(
                 brandDoc.getIssueDate(),
                 brandDoc.getExpiryDate(),
                 brandDoc.getCreatedAt(),
-                brandDoc.getDocumentNote(),
                 brandDoc.getDocumentNote(),
                 NormalizeUtil.mapList(brandDoc.getMediaList(),  BDKybUlVerificationMediaDto::from)
         );

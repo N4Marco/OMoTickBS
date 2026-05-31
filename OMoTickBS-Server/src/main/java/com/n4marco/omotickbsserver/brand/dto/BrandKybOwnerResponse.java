@@ -82,6 +82,7 @@ record BODocumentDto(
 record BOPrimaryCinemaDto(
         UUID id,
         String name,
+        String logoUrl,
         String description,
         String hotline,
         String address,
@@ -94,6 +95,7 @@ record BOPrimaryCinemaDto(
         return new BOPrimaryCinemaDto(
                 cinema.getId(),
                 cinema.getName(),
+                cinema.getLogoUrl(),
                 cinema.getDescription(),
                 cinema.getHotline(),
                 cinema.getAddress(),

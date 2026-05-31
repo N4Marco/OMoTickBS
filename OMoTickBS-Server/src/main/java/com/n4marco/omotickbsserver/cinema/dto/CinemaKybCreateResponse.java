@@ -11,8 +11,10 @@ import java.util.UUID;
 public record CinemaKybCreateResponse(
         UUID cinemaId,
         String name,
+        String hotline,
         String address,
         String provinceName,
+        String description,
         Number lat,
         Number lng,
         boolean isPrimary,
@@ -22,8 +24,10 @@ public record CinemaKybCreateResponse(
         return new CinemaKybCreateResponse(
                 cinema.getId(),
                 cinema.getName(),
+                cinema.getHotline(),
                 cinema.getAddress(),
                 cinema.getProvinceName(),
+                cinema.getDescription(),
                 cinema.getLat(),
                 cinema.getLng(),
                 cinema.isPrimary(),

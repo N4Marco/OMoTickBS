@@ -13,19 +13,19 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 public class CinemaDocKybRequest {
-    @Size(min = 1, max = 100)
+    @Size(max = 100)
     private String documentNumber;
 
-    @Size(min = 1, max = 100)
+    @Size(max = 100)
     private String legalRepresentativeName;
 
-    @Size(min = 1, max = 50)
+    @Size(max = 50)
     private String issueDate;
 
-    @Size(min = 1, max = 50)
+    @Size(max = 50)
     private String expiryDate;
 
-    @Size(min = 1, max = 2000)
+    @Size(max = 2000)
     private String note;
 
     private List<MultipartFile> newFiles;

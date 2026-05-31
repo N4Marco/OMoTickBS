@@ -8,7 +8,7 @@ import java.math.BigDecimal;
 
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import java.util.Optional;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
  * Request dto cho update info của cinema
@@ -17,23 +17,26 @@ import java.util.Optional;
 @NoArgsConstructor
 public class CinemaKybUpdateRequest {
         @Size(max = 100)
-        private Optional<String> name = Optional.empty();
+        private String name;
 
-        private Optional<String> description = Optional.empty();
+        private String description;
 
         @Size(max = 20)
-        private Optional<String> hotline = Optional.empty();
+        private String hotline;
 
-        private Optional<String> address = Optional.empty();
+        private String address;
 
         @Size(max = 100)
-        private Optional<String> provinceName = Optional.empty();
+        private String provinceName;
 
         @DecimalMin(value = "-90.0")
         @DecimalMax(value = "90.0")
-        private Optional<BigDecimal> lat = Optional.empty();
+        private BigDecimal lat;
 
         @DecimalMin(value = "-180.0")
         @DecimalMax(value = "180.0")
-        private Optional<BigDecimal> lng = Optional.empty();
+        private BigDecimal lng;
+
+        private Boolean sameAsBrand;
+        private MultipartFile logo;
 }

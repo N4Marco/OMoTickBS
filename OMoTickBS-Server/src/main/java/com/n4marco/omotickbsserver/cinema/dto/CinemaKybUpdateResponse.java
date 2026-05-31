@@ -5,14 +5,17 @@ import com.n4marco.omotickbsserver.cinema.entity.Cinema;
 import java.math.BigDecimal;
 
 /**
- * Request dto cho update info của cinema trong kyb
+ * Response dto cho update info của cinema trong kyb
  */
 public record CinemaKybUpdateResponse(
         String name,
         String address,
         String provinceName,
         BigDecimal lat,
-        BigDecimal lng
+        BigDecimal lng,
+        String logoUrl,
+        String description,
+        String hotline
 ) {
     public static CinemaKybUpdateResponse from(Cinema cinema) {
         return new CinemaKybUpdateResponse(
@@ -20,7 +23,10 @@ public record CinemaKybUpdateResponse(
                 cinema.getAddress(),
                 cinema.getProvinceName(),
                 cinema.getLat(),
-                cinema.getLng()
+                cinema.getLng(),
+                cinema.getLogoUrl(),
+                cinema.getDescription(),
+                cinema.getHotline()
         );
     }
 }

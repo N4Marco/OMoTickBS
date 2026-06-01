@@ -47,12 +47,12 @@ public interface CinemaRepository extends JpaRepository<Cinema, UUID> {
             "SELECT c FROM Cinema c " +
             "LEFT JOIN FETCH c.brand b " +
             "LEFT JOIN FETCH b.owner " +
-            "WHERE c.status = :status",
+            "WHERE c.status = :status AND NOT c.isPrimary",
            countQuery =
             "SELECT COUNT(c) FROM Cinema c " +
             "WHERE c.status = :status"
     )
-    Page<Cinema> findAllByStatusWithBrand(@Param("status") CinemaStatus status, Pageable pageable);
+    Page<Cinema> findAllByStatusWithBrandExceptPrimary(@Param("status") CinemaStatus status, Pageable pageable);
 
     /**
      * Lấy Cinema kèm brand

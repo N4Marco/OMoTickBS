@@ -89,7 +89,7 @@ public class AdminCinemaServiceTest {
             Pageable expectedPageable = PageRequest.of(0, 10, Sort.by("submittedAt").ascending());
 
             Page<Cinema> pageResult = new PageImpl<>(List.of(cinema), expectedPageable, 1);
-            when(cinemaRepository.findAllByStatusWithBrand(CinemaStatus.PENDING, expectedPageable))
+            when(cinemaRepository.findAllByStatusWithBrandExceptPrimary(CinemaStatus.PENDING, expectedPageable))
                     .thenReturn(pageResult);
 
             Page<CinemaReviewSummaryResponse> result = adminCinemaService.getKybQueue(CinemaStatus.PENDING, pageable);
@@ -98,7 +98,7 @@ public class AdminCinemaServiceTest {
             assertThat(result.getContent()).hasSize(1);
             assertThat(result.getContent().get(0).name()).isEqualTo("Cinema A");
             assertThat(((Object) result.getContent().get(0).brand()).toString()).contains("Brand A");
-            verify(cinemaRepository).findAllByStatusWithBrand(CinemaStatus.PENDING, expectedPageable);
+            verify(cinemaRepository).findAllByStatusWithBrandExceptPrimary(CinemaStatus.PENDING, expectedPageable);
         }
 
         @Test
@@ -111,7 +111,7 @@ public class AdminCinemaServiceTest {
             Pageable pageable = PageRequest.of(0, 10, Sort.by("name").descending());
 
             Page<Cinema> pageResult = new PageImpl<>(List.of(cinema), pageable, 1);
-            when(cinemaRepository.findAllByStatusWithBrand(CinemaStatus.PENDING, pageable))
+            when(cinemaRepository.findAllByStatusWithBrandExceptPrimary(CinemaStatus.PENDING, pageable))
                     .thenReturn(pageResult);
 
             Page<CinemaReviewSummaryResponse> result = adminCinemaService.getKybQueue(CinemaStatus.PENDING, pageable);
@@ -119,7 +119,7 @@ public class AdminCinemaServiceTest {
             assertThat(result).isNotNull();
             assertThat(result.getContent()).hasSize(1);
             assertThat(result.getContent().get(0).name()).isEqualTo("Cinema A");
-            verify(cinemaRepository).findAllByStatusWithBrand(CinemaStatus.PENDING, pageable);
+            verify(cinemaRepository).findAllByStatusWithBrandExceptPrimary(CinemaStatus.PENDING, pageable);
         }
     }
 

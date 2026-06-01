@@ -52,7 +52,7 @@ public class AdminCinemaService {
                 Sort.by("submittedAt").ascending())
                 : pageable;
 
-        return cinemaRepository.findAllByStatusWithBrand(status, effective)
+        return cinemaRepository.findAllByStatusWithBrandExceptPrimary(status, effective)
                 .map(CinemaReviewSummaryResponse::from);
     }
 

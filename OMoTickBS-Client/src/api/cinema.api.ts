@@ -80,9 +80,30 @@ export async function updateCinemaDraft(
   cinemaId: string,
   request: CinemaKybUpdateRequest
 ): Promise<CinemaKybUpdateResponse> {
+  const formData = new FormData()
+  if (request.name !== undefined && request.name !== null)
+    formData.append('name', request.name)
+  if (request.description !== undefined && request.description !== null)
+    formData.append('description', request.description)
+  if (request.hotline !== undefined && request.hotline !== null)
+    formData.append('hotline', request.hotline)
+  if (request.address !== undefined && request.address !== null)
+    formData.append('address', request.address)
+  if (request.provinceName !== undefined && request.provinceName !== null)
+    formData.append('provinceName', request.provinceName)
+  if (request.lat !== undefined && request.lat !== null)
+    formData.append('lat', String(request.lat))
+  if (request.lng !== undefined && request.lng !== null)
+    formData.append('lng', String(request.lng))
+  if (request.sameAsBrand !== undefined && request.sameAsBrand !== null)
+    formData.append('sameAsBrand', String(request.sameAsBrand))
+  if (request.logo) {
+    formData.append('logo', request.logo)
+  }
+
   const res = await apiClient.patch<ApiResponse<CinemaKybUpdateResponse>>(
     `/cinemas/kyb/${cinemaId}/draft`,
-    request
+    formData
   )
   return res.data.data!
 }

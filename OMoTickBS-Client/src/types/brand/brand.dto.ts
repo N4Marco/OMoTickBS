@@ -1,4 +1,8 @@
-import type { VerificationStatus, VerificationMediaDto, MediaType } from '@/types/shared/enums'
+import type {
+  VerificationStatus,
+  VerificationMediaDto,
+  MediaType
+} from '@/types/shared/enums'
 
 /**
  * Trạng thái hồ sơ thương hiệu.
@@ -32,6 +36,32 @@ export interface BrandKybUpdateRequest {
   description?: string | null
   hotline?: string | null
   removeLogo?: boolean
+}
+
+/**
+ * Payload tải lên tài liệu pháp lý thương hiệu.
+ */
+export interface BrandDocumentUploadRequest {
+  newFiles: File[]
+  note?: string
+  documentNumber?: string
+  legalRepresentativeName?: string
+  issueDate?: string
+  expiryDate?: string
+}
+
+/**
+ * Payload cập nhật tài liệu pháp lý thương hiệu.
+ */
+export interface BrandDocumentUpdateRequest {
+  newFiles?: File[]
+  retainedIds?: string[]
+  deletedIds?: string[]
+  note?: string
+  documentNumber?: string
+  legalRepresentativeName?: string
+  issueDate?: string
+  expiryDate?: string
 }
 
 // ─── Responses ───────────────────────────────────────────────────────────────
@@ -74,7 +104,6 @@ export interface BrandDocKybUploadResponse {
   expiryDate: string | null
   createdAt: string
   documentNote: string | null
-  note: string | null
   medias: VerificationMediaDto[]
 }
 
@@ -108,23 +137,24 @@ export interface BOCinemaDocDto {
   id: string
   documentType: string
   documentNumber: string | null
-  legalRepresentative: string | null
+  legalRepresentativeName: string | null
   issueDate: string | null
   expiryDate: string | null
   verificationStatus: VerificationStatus
   documentNote: string | null
-  verificationMedias: VerificationMediaDto[]
+  medias: VerificationMediaDto[]
 }
 
 export interface BOPrimaryCinemaDto {
   id: string
   name: string
+  logoUrl: string | null
   description: string | null
   hotline: string | null
   address: string
   provinceName: string
   lat: number
-  longitude: number
+  lng: number
   documents: BOCinemaDocDto[]
 }
 
@@ -221,7 +251,7 @@ export interface BRDCinemaDocDto {
   id: string
   documentType: string
   documentNumber: string | null
-  legalRepresentative: string | null
+  legalRepresentativeName: string | null
   issueDate: string | null
   expiryDate: string | null
   verificationStatus: VerificationStatus

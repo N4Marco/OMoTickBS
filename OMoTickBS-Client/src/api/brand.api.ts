@@ -148,7 +148,7 @@ export async function updateBrandDocument(
   const res = await apiClient.patch<
     ApiResponse<BrandDocKybUpdateResponse | null>
   >(`/brands/kyb/${brandId}/documents/${documentType}`, formData)
-  return res.data.data ?? null
+  return res.data.data!
 }
 
 /**

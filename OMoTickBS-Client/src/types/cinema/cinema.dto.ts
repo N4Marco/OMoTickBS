@@ -1,4 +1,8 @@
-import type { VerificationStatus, VerificationMediaDto, MediaType } from '@/types/shared/enums'
+import type {
+  VerificationStatus,
+  VerificationMediaDto,
+  MediaType
+} from '@/types/shared/enums'
 
 /**
  * Trạng thái hồ sơ rạp chiếu phim.
@@ -22,7 +26,6 @@ export type CinemaDocumentType =
  */
 export interface CinemaKybCreateRequest {
   name: string
-  sameAsBrand?: boolean
   description?: string | null
   hotline?: string | null
   address: string
@@ -42,6 +45,34 @@ export interface CinemaKybUpdateRequest {
   provinceName?: string | null
   lat?: number | null
   lng?: number | null
+  sameAsBrand?: boolean
+  logo?: File | null
+}
+
+/**
+ * Payload tải lên tài liệu pháp lý rạp.
+ */
+export interface CinemaDocumentUploadRequest {
+  files: File[]
+  note?: string
+  documentNumber?: string
+  legalRepresentativeName?: string
+  issueDate?: string
+  expiryDate?: string
+}
+
+/**
+ * Payload cập nhật tài liệu pháp lý rạp.
+ */
+export interface CinemaDocumentUpdateRequest {
+  newFiles?: File[]
+  retainedIds?: string[]
+  deletedIds?: string[]
+  note?: string
+  documentNumber?: string
+  legalRepresentativeName?: string
+  issueDate?: string
+  expiryDate?: string
 }
 
 // ─── Responses ───────────────────────────────────────────────────────────────
@@ -80,7 +111,7 @@ export interface CinemaKybSubmitResponse {
 }
 
 /**
- * Dữ liệu tổng quan rạp dành cho brand owner (dùng trong BrandKybOwnerResponse).
+ * Dữ liệu tổng quan rạp dành cho brand owner.
  */
 export interface CinemaKybOwnerSummaryDto {
   id: string
@@ -143,7 +174,6 @@ export interface CinemaDocKybUploadResponse {
   expiryDate: string | null
   createdAt: string
   documentNote: string | null
-  note: string | null
   medias: VerificationMediaDto[]
 }
 
@@ -157,7 +187,6 @@ export interface CinemaDocKybUpdateResponse {
   expiryDate: string | null
   createdAt: string
   documentNote: string | null
-  note: string | null
   medias: VerificationMediaDto[]
 }
 

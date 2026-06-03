@@ -1,107 +1,219 @@
 @import "tailwindcss";
+@import url('https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@600;700;800;900&family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap');
 
 /* ─── Dark-mode variant: toggle via <html class="dark"> ─────────────────────── */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* ─── Light mode (default) ──────────────────────────────────────────────────── */
+/* ─── Glacier Light Theme (default — light mode for public pages) ───────────────── */
 :root {
   color-scheme: light;
 
-  /* Backgrounds */
-  --bg: #ffffff;
-  --bg-subtle: #f8fafc;
-  --surface: #f1f5f9;
-  --surface-raised: #ffffff;
+  /* Backgrounds — Airy Arctic aesthetic */
+  --bg: #faf8ff;
+  --bg-subtle: #f0f9ff;
+  --surface: rgba(255, 255, 255, 0.7);
+  --surface-raised: rgba(255, 255, 255, 0.85);
 
-  /* Text */
-  --text: #0f172a;
-  --text-muted: #64748b;
-  --text-subtle: #94a3b8;
+  /* Text — Slate cool-toned dark */
+  --text: #131b2e;
+  --text-muted: #3e4850;
+  --text-subtle: #6e7881;
   --text-inverse: #ffffff;
 
-  /* Borders */
-  --border: #dbe0e6;
-  --border-strong: #94a3b8;
+  /* Borders — translucent Arctic frost */
+  --border: rgba(15, 31, 48, 0.08);
+  --border-strong: rgba(15, 31, 48, 0.15);
 
-  /* Brand */
-  --brand: #2563eb;
-  --brand-hover: #1d4ed8;
-  --brand-subtle: #eff6ff;
+  /* Brand — primary/secondary blue */
+  --brand: #0ea5e9;
+  --brand-hover: #006591;
+  --brand-subtle: rgba(14, 165, 233, 0.08);
+
+  /* Tertiary — soft purple */
+  --tertiary: #7c3aed;
+  --tertiary-subtle: rgba(124, 58, 237, 0.08);
+
+  /* Fonts */
+  --font-display: "Hanken Grotesk", sans-serif;
+  --font-sans: "Inter", sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+
+  /* Glass effects */
+  --blur: 20px;
+  --blur-elevated: 24px;
+  --glass-inset: rgba(255, 255, 255, 0.4);
 }
 
-/* ─── Dark mode (.dark class on <html>) ─────────────────────────────────────── */
+/* ─── Neon Dark Mode (enabled via .dark class inside Dashboard) ────────────────── */
 .dark {
   color-scheme: dark;
 
-  --bg: #000000;
-  --bg-subtle: #121212;
-  --surface: #1a1a1a;
-  --surface-raised: #262626;
+  /* Backgrounds — Deep dark navy */
+  --bg: #090e1a;
+  --bg-subtle: #0d1220;
+  --surface: rgba(15, 21, 36, 0.6);
+  --surface-raised: rgba(15, 21, 36, 0.75);
 
-  --text: #ffffff;
-  --text-muted: #a3a3a3;
-  --text-subtle: #525252;
-  --text-inverse: #000000;
+  /* Text */
+  --text: #e8f4fd;
+  --text-muted: #94b4c8;
+  --text-subtle: #5a7a92;
+  --text-inverse: #090e1a;
 
-  --border: #262626;
-  --border-strong: #404040;
+  /* Borders */
+  --border: rgba(125, 211, 252, 0.1);
+  --border-strong: rgba(125, 211, 252, 0.2);
 
-  --brand: #3b82f6;
-  --brand-hover: #60a5fa;
-  --brand-subtle: #1f2937;
+  /* Brand — Neon cyan */
+  --brand: #00f2fe;
+  --brand-hover: #38bdf8;
+  --brand-subtle: rgba(0, 242, 254, 0.1);
+
+  /* Tertiary — soft lavender */
+  --tertiary: #c8a0f0;
+  --tertiary-subtle: rgba(200, 160, 240, 0.08);
+
+  /* Fonts — Dark mode only uses Inter for all text */
+  --font-display: "Inter", sans-serif;
+  --font-sans: "Inter", sans-serif;
+  --font-mono: "Inter", sans-serif;
+
+  /* Glass effects */
+  --blur: 16px;
+  --blur-elevated: 24px;
+  --glass-inset: rgba(125, 211, 252, 0.08);
 }
 
-/* ─── OS-level fallback (when no .light / .dark class is set) ───────────────── */
-@media (prefers-color-scheme: dark) {
-  :root:not(.light) {
-    color-scheme: dark;
+/* ─── Theme Colors customization for light and dark modes ─────────────────────── */
 
-    --bg: #000000;
-    --bg-subtle: #121212;
-    --surface: #1a1a1a;
-    --surface-raised: #262626;
+/* BLUE Theme */
+.theme-blue {
+  --brand: #2563eb;
+  --brand-hover: #1d4ed8;
+  --brand-subtle: rgba(37, 99, 235, 0.08);
+  --border: rgba(37, 99, 235, 0.12);
+  --border-strong: rgba(37, 99, 235, 0.25);
+}
+.dark.theme-blue {
+  --brand: #00f2fe;
+  --brand-hover: #38bdf8;
+  --brand-subtle: rgba(0, 242, 254, 0.1);
+  --border: rgba(0, 242, 254, 0.1);
+  --border-strong: rgba(0, 242, 254, 0.2);
+}
 
-    --text: #ffffff;
-    --text-muted: #a3a3a3;
-    --text-subtle: #525252;
-    --text-inverse: #000000;
+/* PURPLE Theme */
+.theme-purple {
+  --brand: #7c3aed;
+  --brand-hover: #6d28d9;
+  --brand-subtle: rgba(124, 58, 237, 0.08);
+  --border: rgba(124, 58, 237, 0.12);
+  --border-strong: rgba(124, 58, 237, 0.25);
+}
+.dark.theme-purple {
+  --brand: #d946ef;
+  --brand-hover: #f472b6;
+  --brand-subtle: rgba(217, 70, 239, 0.1);
+  --border: rgba(217, 70, 239, 0.1);
+  --border-strong: rgba(217, 70, 239, 0.2);
+}
 
-    --border: #262626;
-    --border-strong: #404040;
+/* GREEN Theme */
+.theme-green {
+  --brand: #16a34a;
+  --brand-hover: #15803d;
+  --brand-subtle: rgba(22, 163, 74, 0.08);
+  --border: rgba(22, 163, 74, 0.12);
+  --border-strong: rgba(22, 163, 74, 0.25);
+}
+.dark.theme-green {
+  --brand: #39ff14;
+  --brand-hover: #22c55e;
+  --brand-subtle: rgba(57, 255, 20, 0.1);
+  --border: rgba(57, 255, 20, 0.1);
+  --border-strong: rgba(57, 255, 20, 0.2);
+}
 
-    --brand: #3b82f6;
-    --brand-hover: #60a5fa;
-    --brand-subtle: #1f2937;
-  }
+/* ORANGE Theme */
+.theme-orange {
+  --brand: #ea580c;
+  --brand-hover: #c2410c;
+  --brand-subtle: rgba(234, 88, 12, 0.08);
+  --border: rgba(234, 88, 12, 0.12);
+  --border-strong: rgba(234, 88, 12, 0.25);
+}
+.dark.theme-orange {
+  --brand: #ff8c00;
+  --brand-hover: #fb923c;
+  --brand-subtle: rgba(255, 140, 0, 0.1);
+  --border: rgba(255, 140, 0, 0.1);
+  --border-strong: rgba(255, 140, 0, 0.2);
+}
+
+/* RED Theme */
+.theme-red {
+  --brand: #dc2626;
+  --brand-hover: #b91c1c;
+  --brand-subtle: rgba(220, 38, 38, 0.08);
+  --border: rgba(220, 38, 38, 0.12);
+  --border-strong: rgba(220, 38, 38, 0.25);
+}
+.dark.theme-red {
+  --brand: #ff0055;
+  --brand-hover: #f43f5e;
+  --brand-subtle: rgba(255, 0, 85, 0.1);
+  --border: rgba(255, 0, 85, 0.1);
+  --border-strong: rgba(255, 0, 85, 0.2);
+}
+
+/* DEFAULT Theme */
+.theme-default {
+  --brand: #0f172a;
+  --brand-hover: #1e293b;
+  --brand-subtle: rgba(15, 23, 42, 0.08);
+  --border: rgba(15, 23, 42, 0.08);
+  --border-strong: rgba(15, 23, 42, 0.16);
+}
+.dark.theme-default {
+  --brand: #ffffff;
+  --brand-hover: #e2e8f0;
+  --brand-subtle: rgba(255, 255, 255, 0.1);
+  --border: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.2);
 }
 
 /* ─── Tailwind design tokens ─────────────────────────────────────────────────── */
 @theme {
-  /* ── Static palette: Primary / Blue ── */
-  --color-primary-50: #eff6ff;
-  --color-primary-100: #dbeafe;
-  --color-primary-200: #bfdbfe;
-  --color-primary-300: #93c5fd;
-  --color-primary-400: #60a5fa;
-  --color-primary-500: #3b82f6;
-  --color-primary-600: #2563eb;
-  --color-primary-700: #1d4ed8;
-  --color-primary-800: #1e40af;
-  --color-primary-900: #1e3a8a;
-  --color-primary-950: #172554;
+  /* ── Glacier Primary palette — Ice Blue ── */
+  --color-primary-50: #f0f9ff;
+  --color-primary-100: #e0f2fe;
+  --color-primary-200: #bae6fd;
+  --color-primary-300: #7dd3fc;
+  --color-primary-400: #38bdf8;
+  --color-primary-500: #0ea5e9;
+  --color-primary-600: #0284c7;
+  --color-primary-700: #0369a1;
+  --color-primary-800: #075985;
+  --color-primary-900: #0c4a6e;
+  --color-primary-950: #082f49;
 
-  /* ── Static palette: Neutral / Slate ── */
-  --color-neutral-50: #f8fafc;
-  --color-neutral-100: #f1f5f9;
-  --color-neutral-200: #e2e8f0;
-  --color-neutral-300: #cbd5e1;
-  --color-neutral-400: #94a3b8;
-  --color-neutral-500: #64748b;
-  --color-neutral-600: #475569;
-  --color-neutral-700: #334155;
-  --color-neutral-800: #1e293b;
-  --color-neutral-900: #0f172a;
-  --color-neutral-950: #020617;
+  /* ── Glacier Tertiary palette — Soft Lavender ── */
+  --color-tertiary-300: #c8a0f0;
+  --color-tertiary-400: #b480e8;
+  --color-tertiary-500: #a060e0;
+
+  /* ── Glacier Neutral palette — Navy tones ── */
+  --color-neutral-50: #f0f4f8;
+  --color-neutral-100: #d9e4f0;
+  --color-neutral-200: #b8c8d8;
+  --color-neutral-300: #94b4c8;
+  --color-neutral-400: #6a8fa8;
+  --color-neutral-500: #4a6a80;
+  --color-neutral-600: #2e4a60;
+  --color-neutral-700: #1c3048;
+  --color-neutral-800: #0f1f30;
+  --color-neutral-900: #0a0e1a;
+  --color-neutral-950: #060810;
 
   /* ── Static palette: Status ── */
   --color-success-50: #f0fdf4;
@@ -138,8 +250,13 @@
   --color-brand-hover: var(--brand-hover);
   --color-brand-subtle: var(--brand-subtle);
 
-  /* ── Typography ── */
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --color-tertiary: var(--tertiary);
+  --color-tertiary-subtle: var(--tertiary-subtle);
+
+  /* ── Typography mappings ── */
+  --font-sans: var(--font-sans);
+  --font-display: var(--font-display);
+  --font-mono: var(--font-mono);
 
   /* ── Border radius ── */
   --radius-sm: 0.375rem;
@@ -149,73 +266,57 @@
   --radius-2xl: 1.5rem;
 }
 
-/* ─── Primary color theme overrides (Light Mode) ────────────────────────────── */
-.theme-purple {
-  --brand: #7c3aed;
-  --brand-hover: #6d28d9;
-  --brand-subtle: #f5f3ff;
-}
-.theme-green {
-  --brand: #16a34a;
-  --brand-hover: #15803d;
-  --brand-subtle: #f0fdf4;
-}
-.theme-orange {
-  --brand: #ea580c;
-  --brand-hover: #c2410c;
-  --brand-subtle: #fff7ed;
-}
-.theme-red {
-  --brand: #dc2626;
-  --brand-hover: #b91c1c;
-  --brand-subtle: #fef2f2;
-}
-.theme-default {
-  --brand: #000000;
-  --brand-hover: #1f2937;
-  --brand-subtle: #f3f4f6;
+/* ─── Adaptive glass effect utilities ────────────────────────────────────────── */
+.glass {
+  background: var(--surface);
+  backdrop-filter: blur(var(--blur, 20px));
+  -webkit-backdrop-filter: blur(var(--blur, 20px));
+  border: 1px solid var(--border);
+  box-shadow: 
+    0 4px 6px -1px rgba(0, 0, 0, 0.02),
+    0 2px 4px -2px rgba(0, 0, 0, 0.02),
+    0 8px 32px 0 rgba(15, 27, 46, 0.03);
 }
 
-/* ─── Primary color theme overrides (Dark Mode) ─────────────────────────────── */
-.dark.theme-purple, .dark .theme-purple {
-  --brand: #a855f7;
-  --brand-hover: #c084fc;
-  --brand-subtle: #2e1065;
-}
-.dark.theme-green, .dark .theme-green {
-  --brand: #22c55e;
-  --brand-hover: #4ade80;
-  --brand-subtle: #064e3b;
-}
-.dark.theme-orange, .dark .theme-orange {
-  --brand: #f97316;
-  --brand-hover: #fb923c;
-  --brand-subtle: #7c2d12;
-}
-.dark.theme-red, .dark .theme-red {
-  --brand: #ef4444;
-  --brand-hover: #f87171;
-  --brand-subtle: #7f1d1d;
-}
-.dark.theme-default, .dark .theme-default {
-  --brand: #ffffff;
-  --brand-hover: #e5e7eb;
-  --brand-subtle: #1f2937;
+.glass-elevated {
+  background: var(--surface-raised);
+  backdrop-filter: blur(var(--blur-elevated, 24px));
+  -webkit-backdrop-filter: blur(var(--blur-elevated, 24px));
+  border: 1px solid var(--border-strong);
+  box-shadow: 
+    0 20px 40px -15px rgba(15, 27, 46, 0.08),
+    0 1px 3px 0 rgba(15, 27, 46, 0.03),
+    inset 0 1px 0 var(--glass-inset);
 }
 
-/* ─── Layout containers ───────────────────────────────────────────────────────── */
+.glass-input {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+.glass-input:focus {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px var(--brand-subtle);
+  outline: none;
+}
+
+
+/* ─── Layout containers ─────────────────────────────────────────────────────── */
 .container-boxed {
   max-width: 1440px;
   margin-left: auto;
   margin-right: auto;
-  box-shadow: 0 0 24px rgba(0, 0, 0, 0.08);
   border-left: 1px solid var(--border);
   border-right: 1px solid var(--border);
   background-color: var(--bg);
 }
 
+
 /* ─── CSS Grid Area Layouts ─────────────────────────────────────────────────── */
 .layout-vertical {
+  display: grid;
   grid-template-rows: 64px 1fr;
   grid-template-columns: auto 1fr;
   grid-template-areas:
@@ -224,6 +325,7 @@
 }
 
 .layout-mixed {
+  display: grid;
   grid-template-rows: 64px 1fr;
   grid-template-columns: auto 1fr;
   grid-template-areas:
@@ -232,6 +334,7 @@
 }
 
 .layout-horizontal {
+  display: grid;
   grid-template-rows: 64px 1fr;
   grid-template-columns: 1fr;
   grid-template-areas:
@@ -249,44 +352,163 @@
       background-color 0.2s ease,
       color 0.2s ease;
   }
+}
 
-  /* ── Hide scrollbars by default ── */
-  * {
-    scrollbar-width: none; /* Firefox */
-  }
-  *::-webkit-scrollbar {
-    display: none; /* Chrome/Safari/Webkit */
-  }
+/* ─── Global Custom Scrollbar ─── */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-neutral-200) transparent;
+}
 
-  /* ── Utility to explicitly show scrollbar ── */
-  .show-scrollbar {
-    scrollbar-width: thin;
-  }
-  .show-scrollbar::-webkit-scrollbar {
-    display: block;
-    width: 5px;
-    height: 5px;
-  }
-  .show-scrollbar::-webkit-scrollbar-track {
-    background: transparent;
-  }
-  .show-scrollbar::-webkit-scrollbar-thumb {
-    background-color: var(--color-neutral-200);
-    border-radius: 9999px;
-  }
-  .dark .show-scrollbar::-webkit-scrollbar-thumb {
-    background-color: var(--color-neutral-800);
-  }
-  .show-scrollbar:hover::-webkit-scrollbar-thumb {
-    background-color: var(--color-neutral-300);
-  }
-  .dark .show-scrollbar:hover::-webkit-scrollbar-thumb {
-    background-color: var(--color-neutral-700);
-  }
-  .show-scrollbar::-webkit-scrollbar-thumb:hover {
-    background-color: var(--color-neutral-400);
-  }
-  .dark .show-scrollbar::-webkit-scrollbar-thumb:hover {
-    background-color: var(--color-neutral-500);
-  }
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: var(--color-neutral-200);
+  border-radius: 99px;
+}
+
+.dark * {
+  scrollbar-color: var(--color-neutral-600) transparent;
+}
+.dark *::-webkit-scrollbar-thumb {
+  background-color: var(--color-neutral-600);
+}
+
+.hide-scrollbar {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+.hide-scrollbar::-webkit-scrollbar {
+  display: none !important;
+}
+
+.scroll-hover {
+  scrollbar-color: transparent transparent;
+}
+.scroll-hover::-webkit-scrollbar-thumb {
+  background-color: transparent;
+  transition: background-color 0.2s ease;
+}
+.scroll-hover:hover {
+  scrollbar-color: var(--color-neutral-300) transparent;
+}
+.scroll-hover:hover::-webkit-scrollbar-thumb {
+  background-color: var(--color-neutral-300);
+}
+.dark .scroll-hover:hover {
+  scrollbar-color: var(--color-neutral-600) transparent;
+}
+.dark .scroll-hover:hover::-webkit-scrollbar-thumb {
+  background-color: var(--color-neutral-600);
+}
+
+/* --- Glacier Components -------------------------------------------------------- */
+
+/* Buttons */
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  border-radius: var(--radius-md);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  cursor: pointer;
+  background: var(--brand);
+  color: var(--text-inverse);
+  border: 1px solid transparent;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--brand-hover);
+  box-shadow: 0 4px 12px var(--brand-subtle);
+}
+
+.btn-primary:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.dark .btn-primary {
+  background: var(--brand-subtle);
+  border: 1px solid var(--border-strong);
+  color: var(--brand);
+  box-shadow: 0 0 12px 0 rgba(0, 242, 254, 0.05);
+}
+
+.dark .btn-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--brand) 18%, transparent);
+  border-color: var(--brand);
+  box-shadow: 0 0 16px 0 color-mix(in srgb, var(--brand) 25%, transparent);
+}
+
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  border-radius: var(--radius-md);
+  transition: all 0.2s ease;
+  cursor: pointer;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: var(--bg-subtle);
+  border-color: var(--border-strong);
+}
+
+.btn-secondary:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  border-radius: var(--radius-md);
+  transition: all 0.2s ease;
+  cursor: pointer;
+  background: var(--color-error-500);
+  color: #ffffff;
+  border: 1px solid transparent;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: var(--color-error-700);
+}
+
+.btn-danger:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.dark .btn-danger {
+  background: color-mix(in srgb, var(--color-error-500) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-error-500) 30%, transparent);
+  color: var(--color-error-500);
+}
+
+.dark .btn-danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-error-500) 18%, transparent);
+  border-color: var(--color-error-500);
 }

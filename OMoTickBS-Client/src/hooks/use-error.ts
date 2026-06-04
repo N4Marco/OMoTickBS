@@ -1,22 +1,19 @@
+import { useCallback } from 'react'
+import { getErrorMessage } from '@/constants/error-codes.constants'
 import type { ApiError } from '@/lib/error-handler'
-import { useState, useCallback } from 'react'
+import { toast } from '@/lib/toast'
 
-/**
- * Custom hook xử lý error nghiệp vụ sau khi đã parse từ axios.
- */
 export function useError() {
-  const [error, setError] = useState<ApiError | null>(null)
+  const handleError = useCallback((err: ApiError | null) => {
+    if (!err) return
+    // Nếu là system error (có userMessage), axios interceptor đã hiển thị toast rồi -> bỏ qua
+    if (err.userMessage !== undefined) return
 
-  const handleSetError = useCallback((err: ApiError | null) => {
-    setError(err)
+    const errMsg = getErrorMessage(err.errorCode || '') || 'Đã có lỗi xảy ra.'
+    toast.error(errMsg)
   }, [])
 
-  const clearError = useCallback(() => setError(null), [])
-
   return {
-    error: error?.userMessage ?? null,
-    rawError: error,
-    setError: handleSetError,
-    clearError
+    handleError
   }
 }

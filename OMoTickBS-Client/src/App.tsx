@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { RouterProvider } from 'react-router-dom'
 import { ConfigProvider } from 'antd'
 import { router } from '@/router/routes.config'
+import { MediaPreviewProvider } from '@/components/ui/MediaPreviewProvider'
 import './App.css'
 
 const queryClient = new QueryClient({
@@ -18,7 +19,9 @@ function App() {
   return (
     <ConfigProvider>
       <QueryClientProvider client={queryClient}>
-        <RouterProvider router={router} />
+        <MediaPreviewProvider>
+          <RouterProvider router={router} />
+        </MediaPreviewProvider>
       </QueryClientProvider>
     </ConfigProvider>
   )

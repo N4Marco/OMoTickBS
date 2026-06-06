@@ -103,7 +103,9 @@ public class BrandKybService {
                 .hotline(request.getHotline())
                 .owner(currentUser)
                 .status(BrandStatus.DRAFT)
-                .logoUrl(storageService.uploadFile(request.getLogo(), StorageService.BRAND_DOCS_FOLDER))
+                .logoUrl(request.getLogo() != null
+                        ? storageService.uploadFile(request.getLogo(), StorageService.BRAND_DOCS_FOLDER)
+                        : null)
                 .build();
 
         return BrandKybCreateResponse.from(brandRepository.save(brand));

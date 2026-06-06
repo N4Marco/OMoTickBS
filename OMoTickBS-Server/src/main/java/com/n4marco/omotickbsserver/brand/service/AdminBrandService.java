@@ -161,8 +161,17 @@ public class AdminBrandService {
         roleScope.setUser(brand.getOwner());
         roleScope.setRole(brandAdminRole);
         roleScope.setBrand(brand);
-        roleScope.setCinema(primaryCinema);
+        roleScope.setCinema(null);
         userRoleScopeRepository.save(roleScope);
+
+        // Gán role CINEMA_MANAGER cho owner đối với rạp chính
+        Role cinemaManagerRole = roleRepository.findByRoleName("CINEMA_MANAGER");
+        UserRoleScope cinemaRoleScope = new UserRoleScope();
+        cinemaRoleScope.setUser(brand.getOwner());
+        cinemaRoleScope.setRole(cinemaManagerRole);
+        cinemaRoleScope.setBrand(brand);
+        cinemaRoleScope.setCinema(primaryCinema);
+        userRoleScopeRepository.save(cinemaRoleScope);
 
         // Lưu action log cho brand
         statusActionLogRepository.save(StatusActionLog.builder()

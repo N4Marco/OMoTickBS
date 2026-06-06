@@ -484,12 +484,11 @@ public class CinemaKybServiceTest {
             UUID cinemaId = UUID.randomUUID();
             Brand brand = buildBrand(UUID.randomUUID(), "Brand A", BrandStatus.ACTIVE);
             Cinema cinema = buildCinema(cinemaId, "Cinema A", CinemaStatus.DRAFT, brand);
-            User user = buildUser(UUID.randomUUID(), "admin@example.com");
 
             when(cinemaRepository.findById(cinemaId)).thenReturn(Optional.of(cinema));
             when(cinemaRepository.save(any(Cinema.class))).thenAnswer(i -> i.getArgument(0));
 
-            CinemaKybSubmitResponse response = cinemaKybService.submit(cinemaId, user);
+            CinemaKybSubmitResponse response = cinemaKybService.submit(cinemaId);
 
             assertThat(response).isNotNull();
             assertThat(response.status()).isEqualTo(CinemaStatus.PENDING);
@@ -504,11 +503,10 @@ public class CinemaKybServiceTest {
         @DisplayName("không tìm thấy rạp ném AppException NOT_FOUND")
         void submit_cinemaNotFound_shouldThrowNotFound() {
             UUID cinemaId = UUID.randomUUID();
-            User user = buildUser(UUID.randomUUID(), "admin@example.com");
 
             when(cinemaRepository.findById(cinemaId)).thenReturn(Optional.empty());
 
-            assertThatThrownBy(() -> cinemaKybService.submit(cinemaId, user))
+            assertThatThrownBy(() -> cinemaKybService.submit(cinemaId))
                     .isInstanceOf(AppException.class)
                     .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.NOT_FOUND));
         }
@@ -519,11 +517,10 @@ public class CinemaKybServiceTest {
             UUID cinemaId = UUID.randomUUID();
             Brand brand = buildBrand(UUID.randomUUID(), "Brand A", BrandStatus.ACTIVE);
             Cinema cinema = buildCinema(cinemaId, "Cinema A", CinemaStatus.ACTIVE, brand);
-            User user = buildUser(UUID.randomUUID(), "admin@example.com");
 
             when(cinemaRepository.findById(cinemaId)).thenReturn(Optional.of(cinema));
 
-            assertThatThrownBy(() -> cinemaKybService.submit(cinemaId, user))
+            assertThatThrownBy(() -> cinemaKybService.submit(cinemaId))
                     .isInstanceOf(AppException.class)
                     .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.INVALID_STATE));
         }

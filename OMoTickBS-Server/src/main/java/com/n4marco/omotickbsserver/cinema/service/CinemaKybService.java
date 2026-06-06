@@ -67,7 +67,9 @@ public class CinemaKybService {
                 .address(request.getAddress())
                 .logoUrl(request.getSameAsBrand()
                         ? brand.getLogoUrl()
-                        : storageService.uploadFile(request.getLogo(), StorageService.BRAND_DOCS_FOLDER))
+                        : request.getLogo() != null
+                                ? storageService.uploadFile(request.getLogo(), StorageService.BRAND_DOCS_FOLDER)
+                                : null)
                 .provinceName(request.getProvinceName())
                 .lat(request.getLat())
                 .lng(request.getLng())
@@ -275,7 +277,7 @@ public class CinemaKybService {
      * @throws AppException nếu không tìm thấy rạp hoặc rạp không ở trạng thái DRAFT
      */
     @Transactional
-    public CinemaKybSubmitResponse submit(UUID cinemaId, User currentUser) {
+    public CinemaKybSubmitResponse submit(UUID cinemaId) {
         Cinema cinema = cinemaRepository.findById(cinemaId)
                 .orElseThrow(() -> new AppException(ErrorCode.NOT_FOUND));
 

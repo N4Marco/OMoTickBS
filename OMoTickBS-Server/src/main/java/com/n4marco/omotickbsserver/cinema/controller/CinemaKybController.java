@@ -103,11 +103,8 @@ public class CinemaKybController {
      */
     @PreAuthorize("@securityCheckService.hasCinemaPermission(#cinemaId,'cinema:create')")
     @PostMapping("/{cinemaId}/submit")
-    public ResponseEntity<ApiResponse<CinemaKybSubmitResponse>> submit(
-            @PathVariable UUID cinemaId,
-            @AuthenticationPrincipal User currentUser
-    ) {
-        CinemaKybSubmitResponse result = cinemaKybService.submit(cinemaId, currentUser);
+    public ResponseEntity<ApiResponse<CinemaKybSubmitResponse>> submit(@PathVariable UUID cinemaId) {
+        CinemaKybSubmitResponse result = cinemaKybService.submit(cinemaId);
         return ResponseEntity.ok(ApiResponse.success(result));
     }
 

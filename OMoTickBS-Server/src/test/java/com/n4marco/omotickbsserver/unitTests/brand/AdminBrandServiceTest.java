@@ -218,11 +218,15 @@ class AdminBrandServiceTest {
             Role brandAdminRole = new Role();
             brandAdminRole.setRoleName("BRAND_ADMIN");
 
+            Role cinemaManagerRole = new Role();
+            cinemaManagerRole.setRoleName("CINEMA_MANAGER");
+
             when(brandRepository.findByIdWithOwner(brandId)).thenReturn(Optional.of(brand));
             when(cinemaRepository.findByBrand_IdAndIsPrimaryTrue(brandId)).thenReturn(Optional.of(primaryCinema));
             when(cinemaDocumentRepository.findAllByCinema_IdAndDocumentNumberIsNotNull(primaryCinema.getId()))
                     .thenReturn(List.of(cinemaDoc));
             when(roleRepository.findByRoleName("BRAND_ADMIN")).thenReturn(brandAdminRole);
+            when(roleRepository.findByRoleName("CINEMA_MANAGER")).thenReturn(cinemaManagerRole);
             // --- Act ---
             BrandKybApproveResponse result = adminBrandService.approveBrand(brandId, admin);
 
@@ -253,6 +257,12 @@ class AdminBrandServiceTest {
             verify(userRoleScopeRepository).save(argThat(scope ->
                     owner.equals(scope.getUser()) &&
                             brandAdminRole.equals(scope.getRole()) &&
+                            brand.equals(scope.getBrand()) &&
+                            scope.getCinema() == null
+            ));
+            verify(userRoleScopeRepository).save(argThat(scope ->
+                    owner.equals(scope.getUser()) &&
+                            cinemaManagerRole.equals(scope.getRole()) &&
                             brand.equals(scope.getBrand()) &&
                             primaryCinema.equals(scope.getCinema())
             ));

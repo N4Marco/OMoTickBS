@@ -8,7 +8,7 @@ import {
   useAuthStore
 } from '@/store/auth.store'
 import type { UserRole } from '@/types/auth/auth.dto'
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useError } from '@/hooks/use-error'
 
@@ -39,9 +39,11 @@ export function useAuth() {
   const user = useAuthStore(selectUser)
   const role = useAuthStore(selectUserRole)
   const isAuthenticated = useAuthStore(selectIsAuthenticated)
+  const setAuthModalOpen = useAuthStore((s) => s.setAuthModalOpen)
 
   const navigate = useNavigate()
   const location = useLocation()
+  const queryClient = useQueryClient()
   const from =
     (location.state as { from?: Location })?.from?.pathname ?? ROUTES.HOME
 
@@ -51,6 +53,7 @@ export function useAuth() {
     mutationFn: login,
     onSuccess: ({ accessToken, user }) => {
       setAuth({ accessToken }, user!)
+      setAuthModalOpen(false)
       navigate(resolveRedirect(user!.role, from), { replace: true })
     },
     onError: handleError
@@ -78,8 +81,10 @@ export function useAuth() {
   const logoutMutation = useMutation({
     mutationFn: logout,
     onSuccess: () => {
+      // Clear hết các requests gửi lên còn đang chạy (Vì chạy rồi cũng bị trả 401 do đã clear hết token)
+      queryClient.clear()
       logoutStore()
-      navigate(ROUTES.AUTH.LOGIN, { replace: true })
+      navigate(ROUTES.HOME, { replace: true })
     },
     onError: handleError
   })

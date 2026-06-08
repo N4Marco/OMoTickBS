@@ -11,7 +11,7 @@
   /* Backgrounds — Airy Arctic aesthetic */
   --bg: #faf8ff;
   --bg-subtle: #f0f9ff;
-  --surface: rgba(255, 255, 255, 0.85);
+  --surface: #ffffff;
 
   /* Text — Slate cool-toned dark */
   --text: #131b2e;
@@ -19,28 +19,23 @@
   --text-subtle: #6e7881;
   --text-inverse: #ffffff;
 
-  /* Borders — translucent Arctic frost */
-  --border: rgba(15, 31, 48, 0.08);
-  --border-strong: rgba(15, 31, 48, 0.15);
+  /* Borders — solid colors */
+  --border: #d9e4f0;
+  --border-strong: #b8c8d8;
 
   /* Brand — primary/secondary blue */
   --brand: #0ea5e9;
   --brand-hover: #006591;
-  --brand-subtle: rgba(14, 165, 233, 0.08);
+  --brand-subtle: #e0f2fe;
 
   /* Tertiary — soft purple */
   --tertiary: #7c3aed;
-  --tertiary-subtle: rgba(124, 58, 237, 0.08);
+  --tertiary-subtle: #ebd9fc;
 
   /* Fonts */
   --font-display: "Hanken Grotesk", sans-serif;
   --font-sans: "Inter", sans-serif;
   --font-mono: "JetBrains Mono", monospace;
-
-  /* Glass effects */
-  --blur: 20px;
-  --blur-elevated: 24px;
-  --glass-inset: rgba(255, 255, 255, 0.4);
 }
 
 /* ─── Neon Dark Mode (enabled via .dark class inside Dashboard) ────────────────── */
@@ -48,9 +43,9 @@
   color-scheme: dark;
 
   /* Backgrounds — Deep dark navy */
-  --bg: #090e1a;
-  --bg-subtle: #0d1220;
-  --surface: rgba(15, 21, 36, 0.75);
+  --bg-subtle: #0f1524;
+  --bg: #0d1220;
+  --surface: #090e1a;
 
   /* Text */
   --text: #e8f4fd;
@@ -59,30 +54,18 @@
   --text-inverse: #090e1a;
 
   /* Borders */
-  --border: rgba(125, 211, 252, 0.1);
-  --border-strong: rgba(125, 211, 252, 0.2);
+  --border: #1c3048;
+  --border-strong: #2e4a60;
 
   /* Brand — Neon cyan */
-  --brand: #00f2fe;
-  --brand-hover: #38bdf8;
-  --brand-subtle: rgba(0, 242, 254, 0.1);
+  --brand: #02dce7;
+  --brand-hover: #08bdf8;
+  --brand-subtle: #082f49;
 
   /* Tertiary — soft lavender */
   --tertiary: #c8a0f0;
-  --tertiary-subtle: rgba(200, 160, 240, 0.08);
-
-  /* Fonts — Dark mode only uses Inter for all text */
-  --font-display: "Inter", sans-serif;
-  --font-sans: "Inter", sans-serif;
-  --font-mono: "Inter", sans-serif;
-
-  /* Glass effects */
-  --blur: 16px;
-  --blur-elevated: 24px;
-  --glass-inset: rgba(125, 211, 252, 0.08);
+  --tertiary-subtle: #2e1065;
 }
-
-
 
 /* ─── Tailwind design tokens ─────────────────────────────────────────────────── */
 @theme {
@@ -167,42 +150,6 @@
   --radius-2xl: 1.5rem;
 }
 
-/* ─── Adaptive glass effect utilities ────────────────────────────────────────── */
-.glass {
-  background: var(--surface);
-  backdrop-filter: blur(var(--blur, 20px));
-  -webkit-backdrop-filter: blur(var(--blur, 20px));
-  border: 1px solid var(--border);
-  box-shadow: 
-    0 4px 6px -1px rgba(0, 0, 0, 0.02),
-    0 2px 4px -2px rgba(0, 0, 0, 0.02),
-    0 8px 32px 0 rgba(15, 27, 46, 0.03);
-}
-.glass-elevated {
-  background: var(--surface);
-  backdrop-filter: blur(var(--blur-elevated, 24px));
-  -webkit-backdrop-filter: blur(var(--blur-elevated, 24px));
-  border: 1px solid var(--border-strong);
-  box-shadow: 
-    0 20px 40px -15px rgba(15, 27, 46, 0.08),
-    0 1px 3px 0 rgba(15, 27, 46, 0.03),
-    inset 0 1px 0 var(--glass-inset);
-}
-
-.glass-input {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  transition:
-    border-color 0.2s ease,
-    box-shadow 0.2s ease;
-}
-.glass-input:focus {
-  border-color: var(--brand);
-  box-shadow: 0 0 0 3px var(--brand-subtle);
-  outline: none;
-}
-
-
 /* ─── Layout containers ─────────────────────────────────────────────────────── */
 .container-boxed {
   max-width: 1440px;
@@ -212,7 +159,6 @@
   border-right: 1px solid var(--border);
   background-color: var(--bg);
 }
-
 
 /* ─── CSS Grid Area Layouts ─────────────────────────────────────────────────── */
 .layout-vertical {
@@ -311,74 +257,3 @@
 
 /* --- Glacier Components -------------------------------------------------------- */
 
-/* Buttons */
-.btn-primary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.375rem;
-  font-size: 0.875rem;
-  font-weight: 600;
-  background: var(--brand);
-  cursor: pointer;
-  color: #ffffff;
-  border: 1px solid var(--border);
-}
-
-.btn-primary:hover:not(:disabled) {
-  background: var(--brand-hover);
-  border-color: var(--border-strong);
-}
-
-.btn-primary:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.btn-secondary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.375rem;
-  font-size: 0.875rem;
-  font-weight: 600;
-  transition: all 0.2s ease;
-  background: var(--surface);
-  cursor: pointer;
-  color: var(--text);
-  border: 1px solid var(--border);
-}
-
-.btn-secondary:hover:not(:disabled) {
-  background: var(--bg-subtle);
-  border-color: var(--border-strong);
-}
-
-.btn-secondary:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.btn-danger {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.375rem;
-  font-size: 0.875rem;
-  font-weight: 600;
-  transition: all 0.2s ease;
-  background: var(--color-error-500);
-  cursor: pointer;
-  color: #ffffff;
-  border: 1px solid var(--border);
-}
-
-.btn-danger:hover:not(:disabled) {
-  background: var(--color-error-700);
-  border-color: var(--border-strong);
-}
-
-.btn-danger:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}

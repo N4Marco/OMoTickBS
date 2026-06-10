@@ -1,5 +1,5 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
-import { useAuthStore, selectIsAuthenticated } from '@/store'
+import { useAuth } from '@/components/domain/auth/hooks/useAuth'
 import { ROUTES } from '@/constants/routes.constants'
 
 /**
@@ -7,7 +7,7 @@ import { ROUTES } from '@/constants/routes.constants'
  * Nếu chưa đăng nhập sẽ redirect về trang đăng nhập, kèm theo state vị trí cũ để quay về sau khi login.
  */
 export const ProtectedRoute = () => {
-  const isAuthenticated = useAuthStore(selectIsAuthenticated)
+  const { isAuthenticated } = useAuth()
   const location = useLocation()
 
   if (!isAuthenticated) {

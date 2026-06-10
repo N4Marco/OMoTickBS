@@ -1,5 +1,5 @@
 import { ROUTES } from '@/constants/routes.constants'
-import { selectIsAuthenticated, useAuthStore } from '@/store'
+import { useAuth } from '@/components/domain/auth/hooks/useAuth'
 import { Navigate, Outlet } from 'react-router-dom'
 
 /**
@@ -7,7 +7,7 @@ import { Navigate, Outlet } from 'react-router-dom'
  * Dùng để ngăn truy cập vào auth sau khi đã đăng nhập
  */
 export function GuestRoute() {
-  const isAuthenticated = useAuthStore(selectIsAuthenticated)
+  const { isAuthenticated } = useAuth()
 
   if (isAuthenticated) {
     return <Navigate to={ROUTES.HOME} replace />

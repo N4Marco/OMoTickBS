@@ -46,6 +46,7 @@ export interface CinemaKybUpdateRequest {
   lat?: number | null
   lng?: number | null
   sameAsBrand?: boolean
+  removeLogo?: boolean
   logo?: File | null
 }
 
@@ -87,6 +88,7 @@ export interface CinemaKybCreateResponse {
   provinceName: string
   lat: number
   lng: number
+  logoUrl: string | null
   isPrimary: boolean
   createdAt: string
 }
@@ -100,6 +102,7 @@ export interface CinemaKybUpdateResponse {
   provinceName: string
   lat: number
   lng: number
+  logoUrl: string | null
 }
 
 /**

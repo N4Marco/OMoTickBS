@@ -21,4 +21,5 @@ export type Location = {
   subDivision: string
   lat: number
   lng: number
+  isCurrentLocation?: boolean
 }

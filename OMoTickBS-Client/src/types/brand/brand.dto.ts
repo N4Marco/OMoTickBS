@@ -262,6 +262,7 @@ export interface BRDCinemaDocDto {
 export interface BRDPrimaryCinemaDto {
   id: string
   name: string
+  logoUrl: string | null
   description: string | null
   hotline: string | null
   address: string

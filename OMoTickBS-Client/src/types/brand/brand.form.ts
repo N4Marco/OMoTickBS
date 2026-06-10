@@ -1,16 +1,17 @@
 import type { VerificationMediaDto } from '@/types/shared/enums'
 
 /**
- * Dữ liệu một loại tài liệu trong form upload (UI state, không phải API DTO).
+ * Dữ liệu một loại tài liệu trong form upload.
  */
 export interface DocumentUploadItem {
   files: File[]
-  previewUrls: string[]
   existingFiles: VerificationMediaDto[]
   deletedFileIds: string[]
   note: string
-  isSaved?: boolean
-  hasPersistedDocument?: boolean
+  documentNumber?: string
+  legalRepresentativeName?: string
+  issueDate?: string
+  expiryDate?: string
 }
 
 /**
@@ -19,21 +20,16 @@ export interface DocumentUploadItem {
 export interface BrandBasicInfoValues {
   name: string
   description?: string
-}
-
-/**
- * Dữ liệu bước upload logo trong form onboarding brand.
- */
-export interface BrandLogoValues {
-  logoFile: File | null
-  logoPreviewUrl: string | null
+  hotline?: string
+  logo?: File | null
+  removeLogo?: boolean | null
 }
 
 /**
  * Dữ liệu tổng hợp cho bước tài liệu pháp lý (brand onboarding).
  */
 export interface AllDocumentsFormValues {
-  businessLicense: DocumentUploadItem | null
-  filmLicense: DocumentUploadItem | null
-  trademarkCertificate: DocumentUploadItem | null
+  businessLicense: DocumentUploadItem
+  filmLicense: DocumentUploadItem
+  trademarkCertificate: DocumentUploadItem
 }

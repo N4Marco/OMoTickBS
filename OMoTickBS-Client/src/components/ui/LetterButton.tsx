@@ -7,8 +7,10 @@ interface Props {
 export const LetterButton = ({ label, active, onClick }: Props) => (
   <button
     onClick={onClick}
-    className={`px-2 py-1 text-[10px] font-bold rounded ${
-      active ? 'bg-blue-600 text-white' : 'text-gray-500 hover:bg-gray-200'
+    className={`px-2 py-1 text-[10px] font-bold rounded-sm border transition-all cursor-pointer ${
+      active
+        ? 'bg-brand-subtle text-brand border-brand/30'
+        : 'text-text-subtle border-transparent hover:bg-brand-subtle/50 hover:text-brand'
     }`}
   >
     {label}

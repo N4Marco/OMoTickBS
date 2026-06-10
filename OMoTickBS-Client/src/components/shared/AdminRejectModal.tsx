@@ -1,4 +1,4 @@
-import { Modal, Input, Spin } from 'antd'
+import { Modal, Input, Button } from 'antd'
 import { AlertCircle } from 'lucide-react'
 import { useState } from 'react'
 
@@ -73,22 +73,23 @@ export const AdminRejectModal = ({
         />
 
         <div className='flex justify-end gap-3 pt-4 border-t border-border mt-4'>
-          <button
-            type='button'
+          <Button
+            type='default'
             onClick={onCancel}
-            className='btn-secondary rounded-sm px-6 py-2 shadow-lg'
+            className='rounded-sm shadow-lg'
           >
             Hủy
-          </button>
-          <button
-            type='button'
+          </Button>
+          <Button
+            type='primary'
+            danger
             onClick={handleSubmit}
-            disabled={isRejecting || !rejectReason.trim()}
-            className='btn-danger rounded-sm px-6 py-2 shadow-lg'
+            disabled={!rejectReason.trim()}
+            loading={isRejecting}
+            className='rounded-sm shadow-lg'
           >
-            {isRejecting && <Spin size='small' className='text-white mr-1.5' />}
             Xác nhận từ chối
-          </button>
+          </Button>
         </div>
       </div>
     </Modal>

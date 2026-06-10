@@ -1,4 +1,4 @@
-import { Modal, Spin } from 'antd'
+import { Modal, Button } from 'antd'
 import { Check } from 'lucide-react'
 
 interface AdminApproveModalProps {
@@ -30,26 +30,22 @@ export const AdminApproveModal = ({
       onCancel={onCancel}
       footer={
         <div className='flex justify-end gap-3 pt-4 border-t border-border'>
-          <button
-            type='button'
+          <Button
+            type='default'
             onClick={onCancel}
-            className='btn-secondary rounded-sm px-6 py-2 shadow-lg'
+            className='rounded-sm shadow-lg'
           >
             Hủy
-          </button>
-          <button
-            type='button'
+          </Button>
+          <Button
+            type='primary'
             onClick={onSubmit}
-            disabled={isApproving}
-            className='btn-primary rounded-sm px-6 py-2 shadow-lg'
+            loading={isApproving}
+            className='rounded-sm shadow-lg'
           >
-            {isApproving ? (
-              <Spin size='small' className='text-white mr-1.5' />
-            ) : (
-              <Check className='w-4 h-4' />
-            )}
+            {!isApproving && <Check className='w-4 h-4 mr-1.5' />}
             Xác nhận phê duyệt
-          </button>
+          </Button>
         </div>
       }
       className='max-w-md'

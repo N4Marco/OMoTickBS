@@ -1,6 +1,7 @@
+import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { reverseGeocode } from '@/api/location.api'
-import { useError } from '@/hooks/use-error'
+import { buildApiError } from '@/lib/error-handler'
 import type { Location } from '@/types/location.types'
 
 type Props = {
@@ -9,7 +10,8 @@ type Props = {
 }
 
 export function useReverseGeocode({ setLocation, onCompleted }: Props) {
-  const { error: serverError, setError, clearError } = useError()
+  const [serverError, setServerError] = useState<string | null>(null)
+  const [isLocating, setIsLocating] = useState(false)
 
   const getCoordinates = (): Promise<GeolocationPosition> => {
     return new Promise((resolve, reject) => {
@@ -29,7 +31,8 @@ export function useReverseGeocode({ setLocation, onCompleted }: Props) {
   })
 
   const handleUseCurrentLocation = async () => {
-    clearError()
+    setServerError(null)
+    setIsLocating(true)
 
     try {
       const position = await getCoordinates()
@@ -39,24 +42,27 @@ export function useReverseGeocode({ setLocation, onCompleted }: Props) {
 
       setLocation({
         province: response.province,
-        subDivision: 'Vị trí hiện tại',
+        subDivision: 'Vị trí của tôi',
         lat,
-        lng
+        lng,
+        isCurrentLocation: true
       })
       onCompleted?.()
     } catch (error: unknown) {
       // Chỉ set Error nếu không phải do user chủ động cancel/deny
       // 1 là PERMISSION_DENIED
       if (error instanceof Error && (error as { code?: number }).code !== 1) {
-        setError(error)
+        setServerError(buildApiError(error).userMessage || 'Có lỗi xảy ra.')
       }
       onCompleted?.()
+    } finally {
+      setIsLocating(false)
     }
   }
 
   return {
     serverError,
-    isLoadingLocation: mutation.isPending,
+    isLoadingLocation: isLocating || mutation.isPending,
     handleUseCurrentLocation
   }
 }

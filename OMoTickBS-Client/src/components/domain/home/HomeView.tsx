@@ -1,38 +1,56 @@
 import { InfiniteCarousel } from '@/components/shared/InfiniteCarousel/InfiniteCarousel'
 import { useNavigate } from 'react-router-dom'
 import { ROUTES } from '@/constants/routes.constants'
-import { useLocationStore } from '@/store'
+import { useLocationStore } from '@/store/location.store'
+import type { ReactNode } from 'react'
 
+// ─── Mock data placeholders ─────────────────────────────────────────────────
 const FEATURED_MOVIES = Array.from({ length: 6 }).map((_, i) => (
   <div
     key={`featured-${i}`}
-    className='h-64 w-full bg-blue-100 rounded-xl flex items-center justify-center font-bold text-blue-500 shadow-md'
+    className='relative h-64 w-full overflow-hidden rounded-sm bg-surface border border-border shadow-sm'
   >
-    Phim Nổi Bật {i + 1}
+    {/* Gradient shimmer placeholder */}
+    <div className='absolute inset-0 bg-linear-to-br from-brand-subtle to-tertiary-subtle' />
+    <div className='absolute inset-0 flex flex-col items-center justify-end p-4'>
+      <div className='mb-2 h-2 w-3/4 rounded-full bg-neutral-200' />
+      <div className='h-2 w-1/2 rounded-full bg-neutral-100' />
+    </div>
+    <div className='absolute top-3 right-3 rounded-full bg-brand-subtle px-2 py-0.5 text-xs font-semibold text-brand border border-brand/20'>
+      Phim {i + 1}
+    </div>
   </div>
 ))
 
 const NEARBY_MOVIES = Array.from({ length: 4 }).map((_, i) => (
   <div
     key={`nearby-${i}`}
-    className='h-48 bg-emerald-50 rounded-lg flex flex-col items-center justify-center p-4 border border-emerald-100 text-emerald-600'
+    className='group relative overflow-hidden rounded-sm bg-surface border border-border shadow-sm transition-transform hover:-translate-y-1'
   >
-    <div className='w-full h-32 bg-emerald-200 rounded mb-2'></div>
-    <span className='font-semibold text-sm'>Phim Gần Đây {i + 1}</span>
+    {/* Movie poster placeholder */}
+    <div className='h-44 w-full bg-linear-to-br from-brand-subtle to-tertiary-subtle' />
+    <div className='p-3'>
+      <div className='h-2 w-3/4 rounded-full mb-1.5 bg-neutral-200' />
+      <div className='h-2 w-1/2 rounded-full bg-neutral-100' />
+    </div>
+    <div className='absolute inset-0 rounded-sm bg-brand-subtle border border-brand/20 opacity-0 transition-opacity group-hover:opacity-100' />
   </div>
 ))
 
 const ONGOING_EVENTS = Array.from({ length: 3 }).map((_, i) => (
   <div
     key={`event-${i}`}
-    className='h-32 bg-orange-50 rounded-lg flex items-center p-4 border border-orange-100 text-orange-600'
+    className='group flex items-center gap-4 rounded-sm bg-surface border border-border shadow-sm p-4 transition-all hover:-translate-y-0.5'
   >
-    <div className='w-24 h-24 bg-orange-200 rounded-md mr-4 shrink-0'></div>
-    <div>
-      <h4 className='font-bold'>Sự kiện {i + 1}</h4>
-      <p className='text-sm mt-1 text-orange-500/80'>
+    <div className='h-20 w-20 shrink-0 rounded-sm bg-linear-to-br from-tertiary-subtle to-brand-subtle border border-tertiary-subtle' />
+    <div className='flex-1 min-w-0'>
+      <h4 className='font-semibold truncate text-text'>Sự kiện {i + 1}</h4>
+      <p className='mt-1 text-sm leading-relaxed text-text-muted'>
         Chi tiết sự kiện đang diễn ra với nhiều ưu đãi hấp dẫn.
       </p>
+      <span className='mt-2 inline-block rounded-full bg-tertiary-subtle px-2 py-0.5 text-xs font-medium text-tertiary border border-tertiary-subtle'>
+        Đang diễn ra
+      </span>
     </div>
   </div>
 ))
@@ -42,6 +60,16 @@ const ARTISTS = Array.from({ length: 10 }).map((_, i) => ({
   name: `Nghệ sĩ ${i + 1}`
 }))
 
+// ─── Section header component ────────────────────────────────────────────────
+function SectionTitle({ children }: { children: ReactNode }) {
+  return (
+    <h2 className='text-xl font-semibold tracking-tight text-text'>
+      {children}
+    </h2>
+  )
+}
+
+// ─── Main view ────────────────────────────────────────────────────────────────
 export function HomeView() {
   const navigate = useNavigate()
   const {
@@ -49,70 +77,66 @@ export function HomeView() {
   } = useLocationStore()
 
   return (
-    <div className='grid grid-cols-[1fr_min(100%,64rem)_1fr] gap-y-12 px-4 py-8 *:col-start-2'>
-      {/* 1. Phim Nổi Bật Slider */}
-      <section>
-        <h2 className='text-2xl font-bold mb-4 text-gray-800'>Phim Nổi Bật</h2>
+    <div className='grid grid-cols-[1fr_min(100%,64rem)_1fr] gap-y-10 px-4 py-8 *:col-start-2'>
+      {/* 1. Phim Nổi Bật */}
+      <section className='space-y-4'>
+        <SectionTitle>Phim Nổi Bật</SectionTitle>
         <InfiniteCarousel items={FEATURED_MOVIES} itemWidth={300} gap={16} />
       </section>
 
       {/* 2. Top Phim Gần Bạn */}
-      <section>
-        <div className='flex justify-between items-end mb-4'>
-          <h2 className='text-2xl font-bold text-gray-800'>Top Phim Gần Bạn</h2>
-          <span className='text-sm text-blue-500 font-medium flex items-center cursor-pointer hover:underline'>
-            Vị trí hiện tại:
-            <strong className='ml-1'>{`${subDivision}, ${province}`}</strong>
+      <section className='space-y-4'>
+        <div className='flex items-end justify-between'>
+          <SectionTitle>Top Phim Gần Bạn</SectionTitle>
+          <span className='flex items-center gap-1 text-sm font-medium cursor-pointer text-brand transition-opacity hover:opacity-80'>
+            📍
+            <strong>{`${subDivision}, ${province}`}</strong>
           </span>
         </div>
-        <div className='grid grid-cols-2 md:grid-cols-4 gap-4'>
+        <div className='grid grid-cols-2 gap-4 md:grid-cols-4'>
           {NEARBY_MOVIES}
         </div>
       </section>
 
       {/* 3. Sự Kiện Đang Diễn Ra */}
-      <section>
-        <h2 className='text-2xl font-bold mb-4 text-gray-800'>
-          Sự Kiện Đang Diễn Ra
-        </h2>
-        <div className='flex flex-col gap-4'>{ONGOING_EVENTS}</div>
+      <section className='space-y-4'>
+        <SectionTitle>Sự Kiện Đang Diễn Ra</SectionTitle>
+        <div className='flex flex-col gap-3'>{ONGOING_EVENTS}</div>
       </section>
 
-      {/* 4. Banner Cài App */}
+      {/* 4. Banner Cài App — Glacier style */}
       <section>
-        <div className='w-full h-40 md:h-64 bg-linear-to-r from-purple-500 to-indigo-600 rounded-2xl flex items-center justify-center text-white shadow-lg p-6 relative overflow-hidden'>
-          <div className='absolute -right-10 -top-10 w-48 h-48 bg-white/10 rounded-full blur-2xl'></div>
-          <div className='absolute -left-10 -bottom-10 w-48 h-48 bg-white/10 rounded-full blur-2xl'></div>
-          <div className='text-center z-10'>
-            <h3 className='text-xl md:text-3xl font-extrabold mb-2'>
-              Tải Ứng Dụng Ngay!
+        <div className='relative w-full overflow-hidden rounded-sm bg-linear-to-br from-brand-subtle via-surface to-tertiary-subtle border border-border px-8 py-12 text-center shadow-sm'>
+          {/* Glow orbs */}
+          <div className='pointer-events-none absolute -top-16 -right-16 h-48 w-48 rounded-full bg-brand-subtle blur-3xl' />
+          <div className='pointer-events-none absolute -bottom-16 -left-16 h-48 w-48 rounded-full bg-tertiary-subtle blur-3xl' />
+
+          <div className='relative z-10'>
+            <h3 className='text-2xl font-semibold tracking-tight text-text md:text-3xl'>
+              Tải Ứng Dụng Ngay
             </h3>
-            <p className='text-white/80 md:text-lg mb-4'>
+            <p className='mt-2 text-sm text-text-muted md:text-base'>
               Nhận ngay voucher 50K cho lần đặt vé đầu tiên trên App
             </p>
-            <button className='bg-white text-indigo-600 px-6 py-2 rounded-full font-bold shadow hover:bg-gray-50 transition'>
-              Cài Đặt App
+            <button className='mt-6 rounded-sm bg-brand-subtle px-6 py-2.5 text-sm font-semibold text-brand border border-brand/20 transition-all hover:bg-brand/10'>
+              Cài đặt App
             </button>
           </div>
         </div>
       </section>
 
-      {/* 5. Nghệ Sĩ Nổi Bật Slider */}
-      <section>
-        <h2 className='text-2xl font-bold mb-4 text-gray-800'>
-          Nghệ Sĩ Nổi Bật
-        </h2>
+      {/* 5. Nghệ Sĩ Nổi Bật */}
+      <section className='space-y-4'>
+        <SectionTitle>Nghệ Sĩ Nổi Bật</SectionTitle>
         <InfiniteCarousel
           items={ARTISTS.map((artist) => (
             <div
               key={artist.id}
-              className='flex flex-col items-center cursor-pointer group pointer-events-auto'
+              className='group flex cursor-pointer flex-col items-center pointer-events-auto'
               onClick={() => navigate(ROUTES.ARTIST.DETAIL(artist.id))}
             >
-              <div className='w-32 h-32 rounded-full bg-pink-100 border-4 border-white shadow-md group-hover:border-pink-200 transition-colors mb-3 flex items-center justify-center text-pink-400 font-bold'>
-                Avatar
-              </div>
-              <span className='font-semibold text-gray-700 group-hover:text-pink-600 transition-colors'>
+              <div className='mb-3 h-28 w-28 rounded-full bg-linear-to-br from-tertiary-subtle to-brand-subtle border-2 border-tertiary-subtle transition-all group-hover:scale-105 group-hover:border-tertiary shadow-sm' />
+              <span className='text-sm font-medium text-text-muted transition-colors group-hover:text-brand'>
                 {artist.name}
               </span>
             </div>

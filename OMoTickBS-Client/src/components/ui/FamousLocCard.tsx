@@ -10,8 +10,8 @@ interface Props {
 
 export const FamousLocCard = ({ loc, locImage, active, onSelect }: Props) => (
   <div
-    className={`relative cursor-pointer rounded-xl overflow-hidden border-2 transition-all ${
-      active ? 'border-blue-500' : 'border-transparent'
+    className={`relative cursor-pointer rounded-sm overflow-hidden border-2 transition-all ${
+      active ? 'border-brand' : 'border-transparent'
     }`}
     onClick={() => onSelect(loc)}
   >
@@ -25,10 +25,7 @@ export const FamousLocCard = ({ loc, locImage, active, onSelect }: Props) => (
       {loc.province}
     </span>
     {active && (
-      <CheckCircle2
-        className='absolute top-2 right-2 text-blue-500'
-        size={16}
-      />
+      <CheckCircle2 className='absolute top-2 right-2 text-brand' size={16} />
     )}
   </div>
 )

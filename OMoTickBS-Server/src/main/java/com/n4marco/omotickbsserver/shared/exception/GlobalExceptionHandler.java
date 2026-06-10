@@ -11,6 +11,7 @@ import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
@@ -29,7 +30,7 @@ public class GlobalExceptionHandler {
                 request,
                 HttpStatus.BAD_REQUEST,
                 ErrorCode.VALIDATION.name(),
-                buildDiagnosticMessage(ex)
+                null
         );
     }
 
@@ -42,7 +43,20 @@ public class GlobalExceptionHandler {
                 request,
                 HttpStatus.BAD_REQUEST,
                 ErrorCode.VALIDATION.name(),
-                buildDiagnosticMessage(ex)
+                null
+        );
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiResponse<Void>> handleTypeMismatch(
+            MethodArgumentTypeMismatchException ex,
+            HttpServletRequest request
+    ) {
+        return buildErrorResponse(
+                request,
+                HttpStatus.BAD_REQUEST,
+                ErrorCode.VALIDATION.name(),
+                null
         );
     }
 
@@ -88,7 +102,7 @@ public class GlobalExceptionHandler {
                 request,
                 HttpStatus.METHOD_NOT_ALLOWED,
                 ErrorCode.METHOD_NOT_ALLOWED.name(),
-                buildDiagnosticMessage(ex)
+                null
         );
     }
 

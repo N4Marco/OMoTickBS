@@ -50,7 +50,8 @@ export const ERROR_CODES = {
   ALREADY_EXISTS: 'ERR_ALREADY_EXISTS',
   INVALID_STATE: 'ERR_INVALID_STATE',
   METHOD_NOT_ALLOWED: 'ERR_METHOD_NOT_ALLOWED',
-  ERR_INTERNAL: 'ERR_INTERNAL'
+  ERR_INTERNAL: 'ERR_INTERNAL',
+  ERR_CONNECTION_REFUSED: 'ERR_CONNECTION_REFUSED'
 } as const
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES]
@@ -105,7 +106,9 @@ const ERROR_MESSAGES: Record<ErrorCode, string> = {
   [ERROR_CODES.ALREADY_EXISTS]: 'Dữ liệu đã tồn tại.',
   [ERROR_CODES.INVALID_STATE]: 'Trạng thái không hợp lệ.',
   [ERROR_CODES.METHOD_NOT_ALLOWED]: 'Phương thức không được phép.',
-  [ERROR_CODES.ERR_INTERNAL]: 'Lỗi hệ thống. Vui lòng thử lại sau.'
+  [ERROR_CODES.ERR_INTERNAL]: 'Lỗi hệ thống. Vui lòng thử lại sau.',
+  [ERROR_CODES.ERR_CONNECTION_REFUSED]:
+    'Không thể kết nối đến máy chủ. Vui lòng thử lại sau.'
 }
 
 export const getErrorMessage = (code: string): string => {

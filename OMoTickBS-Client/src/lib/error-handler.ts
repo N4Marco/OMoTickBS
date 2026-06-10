@@ -1,36 +1,112 @@
-import { getErrorMessage } from '@/constants/error-codes.constants'
-import type { ApiResponse } from '@/types/api.types'
+import { getErrorMessage as getErrorMessageByCode } from '@/constants/error-codes.constants'
+import type { ApiResponse } from '@/types/shared/api.types'
 import { AxiosError, isAxiosError } from 'axios'
 
 /**
- * Lỗi API kế thừa từ AxiosError (với body là ApiResponse)
- * và được gắn thêm thông điệp tiếng Việt (userMessage) cho UI.
+ * HTTP status, error code được coi là lỗi hệ thống.
+ */
+export const SYSTEM_ERROR_HTTP = new Set([429, 500, 502, 503, 504])
+export const SYSTEM_ERROR_CODES = new Set([
+  'ERR_CONNECTION_REFUSED',
+  'ERR_TOO_MANY_REQUESTS',
+  'ERR_BAD_GATEWAY',
+  'ERR_SERVICE_UNAVAILABLE'
+])
+
+/**
+ * Lỗi API kế thừa từ AxiosError với các field bổ sung cho UI.
+ *
+ * - `errorCode`  — error code từ response body (ERR_FORBIDDEN, ERR_NOT_FOUND...)
+ * - `httpStatus` — HTTP status code (401, 404, 500...)
+ * - `userMessage` — message tiếng Việt, CHỈ có giá trị nếu là system error.
+ *                   Business error để hook tự lấy qua getErrorMessage(err.errorCode).
  */
 export interface ApiError extends AxiosError<ApiResponse<null>> {
-  userMessage: string
+  errorCode: string | undefined
+  httpStatus: number | undefined
+  userMessage: string | undefined
 }
 
 /**
- * Xử lý và ép kiểu mọi lỗi văng ra thành ApiError chuẩn.
- * Nhận `unknown` để an toàn bọc cả lỗi nội bộ (như lúc catch refresh token).
+ * Bọc mọi error thành ApiError chuẩn mà không mutate object gốc.
  */
+// Dùng Object.create để giữ nguyên prototype chain của AxiosError
+// (isAxiosError, instanceof AxiosError tiếp tục hoạt động đúng).
 export function buildApiError(error: unknown): ApiError {
-  // Nếu là lỗi sinh ra từ Axios
   if (isAxiosError<ApiResponse<null>>(error)) {
-    // TypeScript sẽ tự hiểu data có kiểu ApiResponse<null>
-    const errorCode = error.response?.data?.error?.code
+    const errorCode = error.response
+      ? error.response.data?.error?.code
+      : 'ERR_CONNECTION_REFUSED'
+    const httpStatus = error.response?.status
 
-    const userMessage = errorCode
-      ? getErrorMessage(errorCode)
-      : 'Đã có lỗi xảy ra. Vui lòng thử lại.'
+    const isSystemError =
+      !error.response ||
+      (httpStatus !== undefined && SYSTEM_ERROR_HTTP.has(httpStatus)) ||
+      (errorCode !== undefined && SYSTEM_ERROR_CODES.has(errorCode))
 
-    return Object.assign(error, { userMessage }) as ApiError
+    // userMessage chỉ dành cho system error — business error để hook lo
+    const userMessage = isSystemError
+      ? getErrorMessageByCode(errorCode || '')
+      : undefined
+
+    return Object.create(error, {
+      errorCode: {
+        value: errorCode,
+        enumerable: true,
+        writable: true,
+        configurable: true
+      },
+      httpStatus: {
+        value: httpStatus,
+        enumerable: true,
+        writable: true,
+        configurable: true
+      },
+      userMessage: {
+        value: userMessage,
+        enumerable: true,
+        writable: true,
+        configurable: true
+      }
+    }) as ApiError
   }
 
-  // Nếu là lỗi ngoài Axios (Ví dụ: Runtime JS error, hoặc fetch bị chặn do CORS/trình duyệt)
+  // Lỗi ngoài Axios (Runtime JS, CORS...) — luôn là system error
   const genericError = error instanceof Error ? error : new Error(String(error))
 
-  return Object.assign(genericError, {
-    userMessage: 'Lỗi hệ thống hoặc mất kết nối mạng. Vui lòng thử lại sau.'
+  return Object.create(genericError, {
+    errorCode: {
+      value: undefined,
+      enumerable: true,
+      writable: true,
+      configurable: true
+    },
+    httpStatus: {
+      value: undefined,
+      enumerable: true,
+      writable: true,
+      configurable: true
+    },
+    userMessage: {
+      value: 'Lỗi hệ thống hoặc mất kết nối mạng. Vui lòng thử lại sau.',
+      enumerable: true,
+      writable: true,
+      configurable: true
+    }
   }) as ApiError
+}
+
+// ─── Type guard ───────────────────────────────────────────────────────────────
+
+/**
+ * Kiểm tra một error có phải là ApiError không.
+ */
+export function isApiError(error: unknown): error is ApiError {
+  return (
+    error !== null &&
+    typeof error === 'object' &&
+    'errorCode' in error &&
+    'httpStatus' in error &&
+    'userMessage' in error
+  )
 }

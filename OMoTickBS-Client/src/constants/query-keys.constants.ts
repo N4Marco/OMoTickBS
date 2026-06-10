@@ -3,6 +3,11 @@ export const QUERY_KEYS = {
     me: ['auth', 'me'] as const
   },
 
+  users: {
+    profile: ['user', 'profile'] as const,
+    managerProfile: ['manager', 'profile'] as const
+  },
+
   movies: {
     all: ['movies'] as const,
     lists: () => [...QUERY_KEYS.movies.all, 'list'] as const,
@@ -55,14 +60,18 @@ export const QUERY_KEYS = {
 
   admin: {
     brands: {
+      all: ['admin', 'brands'] as const,
       queue: (status: string, page: number, size: number) =>
-        ['admin', 'brands', 'queue', status, page, size] as const,
-      detail: (id: string) => ['admin', 'brands', 'detail', id] as const
+        [...QUERY_KEYS.admin.brands.all, 'queue', status, page, size] as const,
+      detail: (id: string) =>
+        [...QUERY_KEYS.admin.brands.all, 'detail', id] as const
     },
     cinemas: {
+      all: ['admin', 'cinemas'] as const,
       queue: (status: string, page: number, size: number) =>
-        ['admin', 'cinemas', 'queue', status, page, size] as const,
-      detail: (id: string) => ['admin', 'cinemas', 'detail', id] as const
+        [...QUERY_KEYS.admin.cinemas.all, 'queue', status, page, size] as const,
+      detail: (id: string) =>
+        [...QUERY_KEYS.admin.cinemas.all, 'detail', id] as const
     }
   }
 } as const

@@ -38,5 +38,6 @@ public class CinemaKybUpdateRequest {
         private BigDecimal lng;
 
         private Boolean sameAsBrand;
+        private Boolean removeLogo;
         private MultipartFile logo;
 }

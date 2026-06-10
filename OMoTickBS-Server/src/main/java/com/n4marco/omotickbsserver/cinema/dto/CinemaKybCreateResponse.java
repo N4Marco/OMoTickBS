@@ -18,6 +18,7 @@ public record CinemaKybCreateResponse(
         Number lat,
         Number lng,
         boolean isPrimary,
+        String logoUrl,
         OffsetDateTime createdAt
 ) {
     public static CinemaKybCreateResponse from(Cinema cinema) {
@@ -31,6 +32,7 @@ public record CinemaKybCreateResponse(
                 cinema.getLat(),
                 cinema.getLng(),
                 cinema.isPrimary(),
+                cinema.getLogoUrl(),
                 cinema.getCreatedAt()
         );
     }

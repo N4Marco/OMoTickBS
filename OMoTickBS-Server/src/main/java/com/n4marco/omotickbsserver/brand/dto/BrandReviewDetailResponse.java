@@ -92,6 +92,7 @@ record BRDDocumentDto(
 record BRDPrimaryCinemaDto(
         UUID id,
         String name,
+        String logoUrl,
         String description,
         String hotline,
         String address,
@@ -104,6 +105,7 @@ record BRDPrimaryCinemaDto(
         return new BRDPrimaryCinemaDto(
                 cinema.getId(),
                 cinema.getName(),
+                cinema.getLogoUrl(),
                 cinema.getDescription(),
                 cinema.getHotline(),
                 cinema.getAddress(),

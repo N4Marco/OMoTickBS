@@ -127,7 +127,12 @@ public class CinemaKybService {
         }
 
         // Cập nhật logo
-        if (Boolean.TRUE.equals(request.getSameAsBrand())) {
+        if (Boolean.TRUE.equals(request.getRemoveLogo())) {
+            if (cinema.getLogoUrl() != null && (cinema.getBrand() == null || !cinema.getLogoUrl().equals(cinema.getBrand().getLogoUrl()))) {
+                storageService.deleteFile(cinema.getLogoUrl());
+            }
+            cinema.setLogoUrl(null);
+        } else if (Boolean.TRUE.equals(request.getSameAsBrand())) {
             cinema.setLogoUrl(cinema.getBrand().getLogoUrl());
         } else if (request.getLogo() != null && !request.getLogo().isEmpty()) {
             String logoUrl = storageService.uploadFile(request.getLogo(), StorageService.BRAND_LOGOS_FOLDER);

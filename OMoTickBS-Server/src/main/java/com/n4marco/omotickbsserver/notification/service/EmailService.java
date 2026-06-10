@@ -1,35 +1,28 @@
 package com.n4marco.omotickbsserver.notification.service;
 
+import com.n4marco.omotickbsserver.shared.exception.AppException;
+import com.n4marco.omotickbsserver.shared.exception.ErrorCode;
+import jakarta.mail.internet.MimeMessage;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.MimeMessageHelper;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
-import org.springframework.web.reactive.function.client.WebClient;
-
-import java.util.List;
-import java.util.Map;
 
 @Slf4j
 @Service
 public class EmailService {
 
-    private static final String RESEND_API_URL = "https://api.resend.com/emails";
-
-    private final WebClient webClient;
+    private final JavaMailSender mailSender;
     private final String fromEmail;
 
     public EmailService(
-            WebClient.Builder webClientBuilder,
-            @Value("${resend.api-key}") String apiKey,
-            @Value("${resend.from-email}") String fromEmail
+            JavaMailSender mailSender,
+            @Value("${mail.from}") String fromEmail
     ) {
+        this.mailSender = mailSender;
         this.fromEmail = fromEmail;
-        this.webClient = webClientBuilder
-                .baseUrl(RESEND_API_URL)
-                .defaultHeader(HttpHeaders.AUTHORIZATION, "Bearer " + apiKey)
-                .defaultHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
-                .build();
     }
 
     // ─── Brand Notifications ──────────────────────────────────────────────────
@@ -39,6 +32,7 @@ public class EmailService {
      *
      * @param toEmail Email người nhận
      */
+    @Async
     public void sendBrandApprovedEmail(String toEmail) {
         String subject = "Hồ sơ thương hiệu của bạn đã được duyệt!";
         String html = """
@@ -59,6 +53,7 @@ public class EmailService {
      * @param toEmail Email người nhận
      * @param reason  Lý do từ chối
      */
+    @Async
     public void sendBrandRejectedEmail(String toEmail, String reason) {
         String subject = "Hồ sơ thương hiệu của bạn chưa được duyệt";
         String safeReason = (reason != null && !reason.isBlank()) ? reason : "Vui lòng liên hệ bộ phận hỗ trợ để biết thêm chi tiết.";
@@ -83,6 +78,7 @@ public class EmailService {
      * @param toEmail    Email người nhận
      * @param cinemaName Tên rạp chiếu phim
      */
+    @Async
     public void sendCinemaKybApprovedEmail(String toEmail, String cinemaName) {
         String subject = "Hồ sơ KYB rạp \"%s\" đã được duyệt!".formatted(cinemaName);
         String html = """
@@ -104,6 +100,7 @@ public class EmailService {
      * @param cinemaName Tên rạp chiếu phim
      * @param reason     Lý do từ chối
      */
+    @Async
     public void sendCinemaKybRejectedEmail(String toEmail, String cinemaName, String reason) {
         String subject = "Hồ sơ KYB rạp \"%s\" chưa được duyệt".formatted(cinemaName);
         String safeReason = (reason != null && !reason.isBlank()) ? reason : "Vui lòng liên hệ bộ phận hỗ trợ để biết thêm chi tiết.";
@@ -123,31 +120,23 @@ public class EmailService {
     // ─── Internal ─────────────────────────────────────────────────────────────
 
     /**
-     * Hàm gọi API gửi email nội bộ.
+     * Gửi email qua JavaMailSender (SMTP).
      *
      * @param toEmail Email người nhận
      * @param subject Tiêu đề email
      * @param html    Nội dung email định dạng HTML
-     * @throws Exception nếu quá trình gọi API Resend thất bại
      */
     private void send(String toEmail, String subject, String html) {
-        Map<String, Object> body = Map.of(
-                "from", fromEmail,
-                "to", List.of(toEmail),
-                "subject", subject,
-                "html", html
-        );
         try {
-            webClient.post()
-                    .bodyValue(body)
-                    .retrieve()
-                    .toBodilessEntity()
-                    .block();
-            log.info("Email sent via Resend to={} subject=\"{}\"", toEmail, subject);
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, "UTF-8");
+            helper.setFrom(fromEmail);
+            helper.setTo(toEmail);
+            helper.setSubject(subject);
+            helper.setText(html, true);
+            mailSender.send(message);
         } catch (Exception ex) {
-            log.error("Failed to send email via Resend to={} subject=\"{}\": {}",
-                    toEmail, subject, ex.getMessage(), ex);
-            throw ex;
+            throw new AppException(ErrorCode.INTERNAL);
         }
     }
 }

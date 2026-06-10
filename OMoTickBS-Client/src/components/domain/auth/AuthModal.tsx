@@ -50,7 +50,6 @@ export function AuthModal() {
       width={480}
       centered
       destroyOnHidden
-      className='rounded-sm'
     >
       <div
         className='relative w-full overflow-hidden transition-[height] duration-200 ease-in-out'

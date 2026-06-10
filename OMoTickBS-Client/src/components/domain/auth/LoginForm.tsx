@@ -76,7 +76,7 @@ export function LoginForm() {
           size='large'
           block
           loading={isSubmitting}
-          className='rounded-sm! border border-border! bg-brand! hover:bg-brand-hover! hover:border-border-strong text-white!'
+          type='primary'
         >
           Đăng nhập
         </Button>

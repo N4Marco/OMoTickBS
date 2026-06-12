@@ -291,6 +291,8 @@ public class DataSeeder implements CommandLineRunner {
                         .isPrimary(isPrimary)
                         .status(CinemaStatus.ACTIVE)
                         .activatedBy(manager)
+                        .verifyAt(java.time.OffsetDateTime.now())
+                        .verifyBy("Hệ thống")
                         .build()));
 
         if (!Objects.equals(

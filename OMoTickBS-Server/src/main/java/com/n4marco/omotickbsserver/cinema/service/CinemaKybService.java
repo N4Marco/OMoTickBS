@@ -74,7 +74,7 @@ public class CinemaKybService {
                 .lat(request.getLat())
                 .lng(request.getLng())
                 .status(CinemaStatus.DRAFT)
-                .isPrimary(true)
+                .isPrimary(!cinemaRepository.existsByBrand_Id(brandId))
                 .brand(brand)
                 .build();
 

@@ -145,6 +145,8 @@ public class AdminBrandService {
         // Activate primary cinema
         CinemaStatus previousCinemaStatus = primaryCinema.getStatus();
         primaryCinema.setStatus(CinemaStatus.ACTIVE);
+        primaryCinema.setVerifyAt(now);
+        primaryCinema.setVerifyBy(currentUser.getFullName());
 
         // Lưu action log cho cinema
         statusActionLogRepository.save(StatusActionLog.builder()

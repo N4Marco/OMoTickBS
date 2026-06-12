@@ -383,7 +383,7 @@ public class BrandKybService {
      */
     @Transactional(readOnly = true)
     public BrandKybOwnerResponse getMyBrand(User currentUser) {
-        Brand brand = brandRepository.findByOwner(currentUser)
+        Brand brand = brandRepository.findTop1ByOwner(currentUser)
                 .orElse(null);
         if (brand == null) {
             return null;

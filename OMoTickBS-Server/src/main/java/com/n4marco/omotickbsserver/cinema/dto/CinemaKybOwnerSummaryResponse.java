@@ -9,26 +9,28 @@ import java.util.UUID;
 public record CinemaKybOwnerSummaryResponse(
         UUID id,
         String name,
-        String address,
+        String logoUrl,
+        boolean isPrimary,
         CinemaStatus status,
         OffsetDateTime verifyAt,
         String verifyBy,
-        String rejectionMessage,
         OffsetDateTime submittedAt,
-        OffsetDateTime updatedAt
+        OffsetDateTime createdAt,
+        String rejectionMessage
 ) {
 
     public static CinemaKybOwnerSummaryResponse from(Cinema cinema) {
         return new CinemaKybOwnerSummaryResponse(
                 cinema.getId(),
                 cinema.getName(),
-                cinema.getAddress(),
+                cinema.getLogoUrl(),
+                cinema.isPrimary(),
                 cinema.getStatus(),
                 cinema.getVerifyAt(),
                 cinema.getVerifyBy(),
-                cinema.getRejectionMessage(),
                 cinema.getSubmittedAt(),
-                cinema.getUpdatedAt()
+                cinema.getCreatedAt(),
+                cinema.getRejectionMessage()
         );
     }
 }

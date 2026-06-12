@@ -760,7 +760,7 @@ public class BrandKybServiceTest {
             Brand brand = buildBrand(UUID.randomUUID(), "Brand A", BrandStatus.DRAFT, user);
             Cinema cinema = buildCinema(UUID.randomUUID(), "Cinema A", CinemaStatus.DRAFT, brand, true);
 
-            when(brandRepository.findByOwner(user)).thenReturn(Optional.of(brand));
+            when(brandRepository.findTop1ByOwner(user)).thenReturn(Optional.of(brand));
             when(cinemaRepository.findByBrand_IdAndIsPrimaryTrue(brand.getId())).thenReturn(Optional.of(cinema));
 
             BrandKybOwnerResponse response = brandKybService.getMyBrand(user);
@@ -775,7 +775,7 @@ public class BrandKybServiceTest {
         @DisplayName("trả về null khi user chưa sở hữu brand nào")
         void getMyBrand_notExists_shouldReturnNull() {
             User user = buildUser(UUID.randomUUID(), "owner@example.com");
-            when(brandRepository.findByOwner(user)).thenReturn(Optional.empty());
+            when(brandRepository.findTop1ByOwner(user)).thenReturn(Optional.empty());
 
             BrandKybOwnerResponse response = brandKybService.getMyBrand(user);
 

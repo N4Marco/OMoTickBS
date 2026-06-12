@@ -49,15 +49,6 @@ public class CinemaKybServiceTest {
     @Mock private StorageService storageService;
     @InjectMocks private CinemaKybService cinemaKybService;
 
-    private User buildUser(UUID id, String email) {
-        return User.builder()
-                .id(id)
-                .email(email)
-                .fullName("Test User")
-                .isActive(true)
-                .build();
-    }
-
     private Brand buildBrand(UUID id, String name, BrandStatus status) {
         return Brand.builder()
                 .id(id)

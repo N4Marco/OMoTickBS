@@ -147,6 +147,12 @@
             <optional>true</optional>
         </dependency>
 
+        <!-- Mail (SMTP) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-mail</artifactId>
+        </dependency>
+
         <!-- AOP (for @RequiresPermission aspect) -->
         <dependency>
             <groupId>org.aspectj</groupId>

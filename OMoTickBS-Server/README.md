@@ -28,7 +28,6 @@
 	# Hoặc dùng IDE
 	```
 5. **Kiểm tra log:**
-    - Nếu thấy dòng `🚀 ĐANG ÉP FLYWAY KHỞI ĐỘNG BẰNG TAY...` là đã migrate database vào db thành công.
 	- Nếu thấy dòng `CHẠY DATA SEEDER CHO PROFILE DEV` là đã seed tài khoản test thành công.
 	- API docs: http://localhost:8080/api/v1/swagger-ui.html
 

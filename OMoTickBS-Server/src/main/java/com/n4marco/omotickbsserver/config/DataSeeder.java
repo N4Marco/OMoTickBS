@@ -1,5 +1,12 @@
 package com.n4marco.omotickbsserver.config;
 
+import com.n4marco.omotickbsserver.brand.entity.Brand;
+import com.n4marco.omotickbsserver.brand.entity.BrandStatus;
+import com.n4marco.omotickbsserver.brand.repository.BrandRepository;
+import com.n4marco.omotickbsserver.cinema.entity.Cinema;
+import com.n4marco.omotickbsserver.cinema.entity.CinemaStatus;
+import com.n4marco.omotickbsserver.cinema.repository.CinemaRepository;
+import com.n4marco.omotickbsserver.user.entity.Role;
 import com.n4marco.omotickbsserver.user.entity.User;
 import com.n4marco.omotickbsserver.user.entity.UserRoleScope;
 import com.n4marco.omotickbsserver.user.repository.RoleRepository;
@@ -14,21 +21,10 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.n4marco.omotickbsserver.brand.entity.Brand;
-import com.n4marco.omotickbsserver.brand.entity.BrandStatus;
-import com.n4marco.omotickbsserver.brand.repository.BrandRepository;
-import com.n4marco.omotickbsserver.cinema.entity.Cinema;
-import com.n4marco.omotickbsserver.cinema.entity.CinemaStatus;
-import com.n4marco.omotickbsserver.cinema.repository.CinemaRepository;
-
 import java.math.BigDecimal;
 import java.util.Arrays;
+import java.util.Objects;
 
-/**
- * Seeder xử lý tạo tài khoản mặc định dựa trên Active Profile.
- * - Profile 'dev': Seed dàn tài khoản test đa dạng các role.
- * - Profile 'prod': Chỉ seed 1 Super Admin bảo mật qua biến môi trường.
- */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -58,199 +54,265 @@ public class DataSeeder implements CommandLineRunner {
         boolean isProd = Arrays.asList(environment.getActiveProfiles()).contains("prod");
 
         if (isDev) {
-            log.info("--- CHẠY DATA SEEDER CHO PROFILE DEV ---");
-            seedSuperAdmin();
+            log.info("Chạy seeder cho môi trường dev.");
             seedDevData();
         } else if (isProd) {
-            log.info("--- CHẠY DATA SEEDER CHO PROFILE PROD ---");
-            seedSuperAdmin();
+            log.info("Chạy seeder cho môi trường prod.");
+            seedConfiguredSuperAdmin();
         } else {
-            log.info("Không phát hiện profile 'dev' hay 'prod' — bỏ qua Data Seeder.");
+            log.info("Bỏ qua seeder do không tìm thấy profile.");
         }
     }
 
     private void seedDevData() {
-        // 1. Chỉ tạo tài khoản User cho Brand Owner (Chưa cấp quyền)
-        User brandLotteOwner = createAccountOnly("brandlotte@dev.local", "Brand Admin Lotte");
-        User brandStarlightOwner = createAccountOnly("brandstarlight@dev.local", "Brand Admin Starlight");
-
-        // 2. Tạo Brands (Gắn owner là các User vừa tạo)
-        Brand brandLotte = brandRepository.findByNameIgnoreCase("Lotte Cinema").orElseGet(() ->
-                brandRepository.save(Brand.builder()
-                        .name("Lotte Cinema")
-                        .owner(brandLotteOwner)
-                        .status(BrandStatus.ACTIVE)
-                        .description("Lotte Cinema - hệ thống rạp lớn")
-                        .logoUrl("https://upload.wikimedia.org/wikipedia/commons/6/6b/Lotte_Cinema_logo.png")
-                        .build())
+        User superAdmin = ensureUser(
+                "superadmin@dev.local",
+                "Dev Super Admin",
+                DEFAULT_PASSWORD
         );
-        Brand brandStarlight = brandRepository.findByNameIgnoreCase("Starlight").orElseGet(() ->
-                brandRepository.save(Brand.builder()
-                        .name("Starlight")
-                        .owner(brandStarlightOwner)
-                        .status(BrandStatus.ACTIVE)
-                        .description("Starlight - rạp chiếu phim trẻ trung")
-                        .logoUrl("https://starlight.vn/favicon.ico")
-                        .build())
+        grantRoleScope(superAdmin, "SUPER_ADMIN", null, null);
+
+        User lotteOwner = ensureUser(
+                "brandlotte@dev.local",
+                "Brand Admin Lotte",
+                DEFAULT_PASSWORD
+        );
+        User starlightOwner = ensureUser(
+                "brandstarlight@dev.local",
+                "Brand Admin Starlight",
+                DEFAULT_PASSWORD
         );
 
-        // 2.5 Bây giờ Brand đã tồn tại, ta cấp quyền BRAND_ADMIN cho 2 tài khoản Owner kèm theo Brand chuẩn
-        assignRoleScope(brandLotteOwner, "BRAND_ADMIN", brandLotte, null);
-        assignRoleScope(brandStarlightOwner, "BRAND_ADMIN", brandStarlight, null);
+        Brand lotte = ensureBrand(
+                "Lotte Cinema",
+                lotteOwner,
+                "Lotte Cinema - hệ thống rạp lớn",
+                "https://upload.wikimedia.org/wikipedia/commons/6/6b/Lotte_Cinema_logo.png"
+        );
+        Brand starlight = ensureBrand(
+                "Starlight",
+                starlightOwner,
+                "Starlight - rạp chiếu phim trẻ trung",
+                "https://starlight.vn/favicon.ico"
+        );
 
-        // 3. Tạo Cinemas
-        Cinema cinemaLotteMain = cinemaRepository.findByNameAndBrand_BrandId("Lotte Hà Nội", brandLotte.getBrandId())
-                .orElseGet(() -> cinemaRepository.save(Cinema.builder()
-                        .brand(brandLotte)
-                        .name("Lotte Hà Nội")
-                        .address("123 Đường Láng, Đống Đa, Hà Nội")
-                        .provinceName("Hà Nội")
-                        .lat(new BigDecimal("21.02100000"))
-                        .longitude(new BigDecimal("105.81000000"))
-                        .hotline("02412345678")
-                        .isPrimary(true)
-                        .status(CinemaStatus.ACTIVE)
-                        .build()));
-        Cinema cinemaLotteBranch = cinemaRepository.findByNameAndBrand_BrandId("Lotte Hải Phòng", brandLotte.getBrandId())
-                .orElseGet(() -> cinemaRepository.save(Cinema.builder()
-                        .brand(brandLotte)
-                        .name("Lotte Hải Phòng")
-                        .address("456 Lê Hồng Phong, Hải Phòng")
-                        .provinceName("Hải Phòng")
-                        .lat(new BigDecimal("20.86100000"))
-                        .longitude(new BigDecimal("106.68000000"))
-                        .hotline("022587654321")
-                        .isPrimary(false)
-                        .status(CinemaStatus.ACTIVE)
-                        .build()));
+        User lotteManager = ensureUser(
+                "managerlotte@dev.local",
+                "Cinema Manager Lotte",
+                DEFAULT_PASSWORD
+        );
+        User lotteBranchManager = ensureUser(
+                "managerlottebranch@dev.local",
+                "Cinema Manager Lotte Branch",
+                DEFAULT_PASSWORD
+        );
+        User starlightManager = ensureUser(
+                "managerstarlight@dev.local",
+                "Cinema Manager Starlight",
+                DEFAULT_PASSWORD
+        );
+        User starlightBranchManager = ensureUser(
+                "managerstarlightbranch@dev.local",
+                "Cinema Manager Starlight Branch",
+                DEFAULT_PASSWORD
+        );
 
-        Cinema cinemaStarlightMain = cinemaRepository.findByNameAndBrand_BrandId("Starlight Hồ Chí Minh", brandStarlight.getBrandId())
-                .orElseGet(() -> cinemaRepository.save(Cinema.builder()
-                        .brand(brandStarlight)
-                        .name("Starlight Hồ Chí Minh")
-                        .address("789 Nguyễn Trãi, Quận 5, TP.HCM")
-                        .provinceName("Hồ Chí Minh")
-                        .lat(new BigDecimal("10.76262200"))
-                        .longitude(new BigDecimal("106.66017200"))
-                        .hotline("02811223344")
-                        .isPrimary(true)
-                        .status(CinemaStatus.ACTIVE)
-                        .build()));
-        Cinema cinemaStarlightBranch = cinemaRepository.findByNameAndBrand_BrandId("Starlight Cần Thơ", brandStarlight.getBrandId())
-                .orElseGet(() -> cinemaRepository.save(Cinema.builder()
-                        .brand(brandStarlight)
-                        .name("Starlight Cần Thơ")
-                        .address("321 Lý Tự Trọng, Ninh Kiều, Cần Thơ")
-                        .provinceName("Cần Thơ")
-                        .lat(new BigDecimal("10.04516200"))
-                        .longitude(new BigDecimal("105.74685700"))
-                        .hotline("029255667788")
-                        .isPrimary(false)
-                        .status(CinemaStatus.ACTIVE)
-                        .build()));
+        Cinema lotteMain = ensureCinema(
+                lotte,
+                "Lotte Hà Nội",
+                "123 Đường Láng, Đống Đa, Hà Nội",
+                "Hà Nội",
+                "21.02100000",
+                "105.81000000",
+                "02412345678",
+                true,
+                superAdmin
+        );
+        Cinema lotteBranch = ensureCinema(
+                lotte,
+                "Lotte Hải Phòng",
+                "456 Lê Hồng Phong, Hải Phòng",
+                "Hải Phòng",
+                "20.86100000",
+                "106.68000000",
+                "022587654321",
+                false,
+                superAdmin
+        );
+        Cinema starlightMain = ensureCinema(
+                starlight,
+                "Starlight Hồ Chí Minh",
+                "789 Nguyễn Trãi, Quận 5, TP.HCM",
+                "Hồ Chí Minh",
+                "10.76262200",
+                "106.66017200",
+                "02811223344",
+                true,
+                superAdmin
+        );
+        Cinema starlightBranch = ensureCinema(
+                starlight,
+                "Starlight Cần Thơ",
+                "321 Lý Tự Trọng, Ninh Kiều, Cần Thơ",
+                "Cần Thơ",
+                "10.04516200",
+                "105.74685700",
+                "029255667788",
+                false,
+                superAdmin
+        );
 
-        // 4. Cinema Managers
-        seedUser("managerlotte@dev.local", "Cinema Manager Lotte", "CINEMA_MANAGER", brandLotte, cinemaLotteMain);
-        seedUser("managerlottebranch@dev.local", "Cinema Manager Lotte Branch", "CINEMA_MANAGER", brandLotte, cinemaLotteBranch);
-        seedUser("managerstarlight@dev.local", "Cinema Manager Starlight", "CINEMA_MANAGER", brandStarlight, cinemaStarlightMain);
-        seedUser("managerstarlightbranch@dev.local", "Cinema Manager Starlight Branch", "CINEMA_MANAGER", brandStarlight, cinemaStarlightBranch);
+        // Đăng ký brand grant cả 2 brand và primary cinema
+        grantRoleScope(lotteOwner, "BRAND_ADMIN", lotte, starlightMain);
+        grantRoleScope(starlightOwner, "BRAND_ADMIN", starlight, starlightBranch);
 
-        // 5. Ticket Staff
-        seedUser("stafflotte@dev.local", "Ticket Staff Lotte", "TICKET_STAFF", brandLotte, cinemaLotteMain);
-        seedUser("stafflottebranch@dev.local", "Ticket Staff Lotte Branch", "TICKET_STAFF", brandLotte, cinemaLotteBranch);
-        seedUser("staffstarlight@dev.local", "Ticket Staff Starlight", "TICKET_STAFF", brandStarlight, cinemaStarlightMain);
-        seedUser("staffstarlightbranch@dev.local", "Ticket Staff Starlight Branch", "TICKET_STAFF", brandStarlight, cinemaStarlightBranch);
+        // Đăng ký cinema mới cấp quyền manager
+        grantRoleScope(lotteManager, "CINEMA_MANAGER", null, lotteMain);
+        grantRoleScope(lotteBranchManager, "CINEMA_MANAGER", null, lotteBranch);
+        grantRoleScope(starlightManager, "CINEMA_MANAGER", null, starlightMain);
+        grantRoleScope(starlightBranchManager, "CINEMA_MANAGER", null, starlightBranch);
 
-        // 6. Members
-        seedUser("member1@dev.local", "Member 1", "MEMBER", null, null);
-        seedUser("member2@dev.local", "Member 2", "MEMBER", null, null);
+        grantRoleScope(ensureUser(
+                "stafflotte@dev.local",
+                "Ticket Staff Lotte",
+                DEFAULT_PASSWORD),
+                "TICKET_STAFF",
+                lotte,
+                lotteMain
+        );
+        grantRoleScope(ensureUser(
+                "stafflottebranch@dev.local",
+                "Ticket Staff Lotte Branch",
+                DEFAULT_PASSWORD),
+                "TICKET_STAFF",
+                lotte,
+                lotteBranch
+        );
+        grantRoleScope(ensureUser(
+                "staffstarlight@dev.local",
+                "Ticket Staff Starlight",
+                DEFAULT_PASSWORD),
+                "TICKET_STAFF",
+                starlight,
+                starlightMain
+        );
+        grantRoleScope(ensureUser(
+                "staffstarlightbranch@dev.local",
+                "Ticket Staff Starlight Branch",
+                DEFAULT_PASSWORD),
+                "TICKET_STAFF",
+                starlight,
+                starlightBranch
+        );
+
+        seedUserWithGlobalRole("member1@dev.local", "Member 1", "MEMBER", DEFAULT_PASSWORD);
+        seedUserWithGlobalRole("member2@dev.local", "Member 2", "MEMBER", DEFAULT_PASSWORD);
+
+        log.info("Khởi tạo dữ liệu mẫu thành công.");
     }
 
-    private User createAccountOnly(String email, String fullName) {
-        return userRepository.findByEmail(email).orElseGet(() -> {
-            User user = User.builder()
-                    .email(email)
-                    .fullName(fullName)
-                    .passwordHash(passwordEncoder.encode(DEFAULT_PASSWORD))
-                    .isActive(true)
-                    .build();
-            return userRepository.save(user);
-        });
-    }
-
-    private void assignRoleScope(User user, String roleName, Brand brand, Cinema cinema) {
-        var role = roleRepository.findByRoleName(roleName)
-                .orElseThrow(() -> new IllegalStateException("Role '" + roleName + "' không tìm thấy. Hãy chắc chắn Flyway V1 đã chạy."));
-
-        // Kiểm tra xem user này đã có role này với scope tương tự chưa (Tránh duplicate khi chạy lại seeder)
-        boolean hasScope = userRoleScopeRepository.existsByUserAndRoleAndBrandAndCinema(user, role, brand, cinema);
-        if (!hasScope) {
-            UserRoleScope scope = new UserRoleScope();
-            scope.setUser(user);
-            scope.setRole(role);
-            scope.setBrand(brand);
-            scope.setCinema(cinema);
-            userRoleScopeRepository.save(scope);
-
-            // Tối ưu dòng log để không in ra cả Object lớn
-            String brandName = brand != null ? brand.getName() : "None";
-            String cinemaName = cinema != null ? cinema.getName() : "None";
-            log.info("Cấp quyền [{}] cho {} (Brand: {}, Cinema: {})", roleName, user.getEmail(), brandName, cinemaName);
-        }
-    }
-
-    private void seedSuperAdmin() {
+    private void seedConfiguredSuperAdmin() {
         if (adminEmail == null || adminEmail.isBlank() || adminPassword == null || adminPassword.isBlank()) {
-            log.warn("SETUP_ADMIN_EMAIL hoặc SETUP_ADMIN_PASSWORD chưa được cấu hình — bỏ qua seed Super Admin.");
+            log.warn("Bỏ qua tạo Super Admin do chưa cấu hình.");
             return;
         }
 
         validateAdminCredentials();
-
-        if (userRepository.existsByEmail(adminEmail)) {
-            log.info("Super Admin '{}' đã tồn tại — bỏ qua seed.", adminEmail);
-            return;
-        }
-
-        seedUser(adminEmail, "Quản trị viên hệ thống", "SUPER_ADMIN", null, null, adminPassword);
-        log.info("Super Admin seeded thành công: {}", adminEmail);
+        seedUserWithGlobalRole(adminEmail, "System Administrator", "SUPER_ADMIN", adminPassword);
+        log.info("Tạo Super Admin thành công.");
     }
 
-    private void validateAdminCredentials() {
-        if (!adminEmail.matches(EMAIL_REGEX)) {
-            throw new IllegalStateException("SETUP_ADMIN_EMAIL không hợp lệ: \"" + adminEmail + "\". Kiểm tra lại .env.");
-        }
-        int len = adminPassword.length();
-        if (len < 8 || len > 128) {
-            throw new IllegalStateException("SETUP_ADMIN_PASSWORD phải từ 8 đến 128 ký tự (nhận được: " + len + ").");
-        }
+    private void seedUserWithGlobalRole(String email, String fullName, String roleName, String password) {
+        User user = ensureUser(email, fullName, password);
+        grantRoleScope(user, roleName, null, null);
     }
 
-    /**
-     * Dùng cho profile dev (Sử dụng mật khẩu mặc định "change-me")
-     */
-    private void seedUser(String email, String fullName, String roleName, Brand brand, Cinema cinema) {
-        seedUser(email, fullName, roleName, brand, cinema, DEFAULT_PASSWORD);
-    }
-
-    /**
-     * Hàm dùng chung để khởi tạo User + Role Scope
-     */
-    private void seedUser(String email, String fullName, String roleName, Brand brand, Cinema cinema, String password) {
-        if (userRepository.existsByEmail(email)) {
-            log.debug("Seed skipped — '{}' đã tồn tại.", email);
-            return;
-        }
-
-        // Tái sử dụng logic
-        User user = User.builder()
+    private User ensureUser(String email, String fullName, String password) {
+        return userRepository.findByEmail(email).orElseGet(() -> userRepository.save(User.builder()
                 .email(email)
                 .fullName(fullName)
                 .passwordHash(passwordEncoder.encode(password))
                 .isActive(true)
-                .build();
-        user = userRepository.save(user);
+                .build()));
+    }
 
-        assignRoleScope(user, roleName, brand, cinema);
+    private void grantRoleScope(User user, String roleName, Brand brand, Cinema cinema) {
+        Role role = roleRepository.findByRoleName(roleName);
+
+        if (userRoleScopeRepository.existsByUserAndRoleAndBrandAndCinema(user, role, brand, cinema)) {
+            return; // already exists
+        }
+
+        UserRoleScope assignment = new UserRoleScope();
+        assignment.setUser(user);
+        assignment.setRole(role);
+        assignment.setBrand(brand);
+        assignment.setCinema(cinema);
+        userRoleScopeRepository.save(assignment);
+
+        log.info("Cấp quyền '{}' cho user '{}' (Brand: {}, Cinema: {})",
+                roleName,
+                user.getEmail(),
+                brand != null ? brand.getName() : null,
+                cinema != null ? cinema.getName() : null);
+
+    }
+
+    private Brand ensureBrand(String name, User owner, String description, String logoUrl) {
+        return brandRepository.findByNameIgnoreCase(name).orElseGet(() -> brandRepository.save(Brand.builder()
+                .name(name)
+                .owner(owner)
+                .status(BrandStatus.ACTIVE)
+                .description(description)
+                .logoUrl(logoUrl)
+                .build()));
+    }
+
+    private Cinema ensureCinema(
+            Brand brand,
+            String name,
+            String address,
+            String provinceName,
+            String lat,
+            String lng,
+            String hotline,
+            boolean isPrimary,
+            User manager) {
+        Cinema cinema = cinemaRepository.findByNameAndBrand_Id(name, brand.getId())
+                .orElseGet(() -> cinemaRepository.save(Cinema.builder()
+                        .brand(brand)
+                        .name(name)
+                        .address(address)
+                        .provinceName(provinceName)
+                        .logoUrl(brand.getLogoUrl())
+                        .lat(new BigDecimal(lat))
+                        .lng(new BigDecimal(lng))
+                        .hotline(hotline)
+                        .isPrimary(isPrimary)
+                        .status(CinemaStatus.ACTIVE)
+                        .activatedBy(manager)
+                        .verifyAt(java.time.OffsetDateTime.now())
+                        .verifyBy("Hệ thống")
+                        .build()));
+
+        if (!Objects.equals(
+                cinema.getActivatedBy() != null ? cinema.getActivatedBy().getId() : null,
+                manager != null ? manager.getId() : null)) {
+            cinema.setActivatedBy(manager);
+            cinema = cinemaRepository.save(cinema);
+        }
+
+        return cinema;
+    }
+
+    private void validateAdminCredentials() {
+        if (!adminEmail.matches(EMAIL_REGEX)) {
+            throw new IllegalStateException();
+        }
+
+        int len = adminPassword.length();
+        if (len < 8 || len > 128) {
+            throw new IllegalStateException();
+        }
     }
 }

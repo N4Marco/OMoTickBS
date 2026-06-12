@@ -1,6 +1,13 @@
+# Frontend Structure — OMoTickBS Client
+
+> React, TypeScript, Vite, Tailwind CSS, Ant Design.  
+> Package root: `OMoTickBS-Client`
+
+---
+
 ## 1. Folder Structure
 
-> **Triết lý kiến trúc:** Dự án áp dụng mô hình **Layer-based (Horizontal Architecture)** phù hợp với quy trình Waterfall — mọi yêu cầu, thiết kế, và triển khai được định nghĩa rõ theo từng tầng trước khi code. Điều này giúp các team chuyên môn (UI, State, Data) làm việc độc lập theo từng tầng trong giai đoạn Implementation.
+> **Triết lý kiến trúc:** Dự án áp dụng mô hình **Layer-based (Horizontal Architecture)**. Giúp các team chuyên môn (UI, State, Data) làm việc độc lập theo từng tầng trong giai đoạn Implementation.
 
 ```
 src/
@@ -117,6 +124,15 @@ src/
 
 ---
 
+## 2. Coding Conventions
+
+Các quy ước lập trình (Naming conventions, TypeScript, Styling rules, JSDoc) và nguyên tắc thiết kế React Clean Code đã được tách ra một tài liệu riêng biệt để dễ theo dõi và tra cứu:
+
+👉 **[Frontend Conventions & React Clean Code](file:///c:/Users/HOANG/Projects/OMoTickBS/docs/04-project-structure/frontend-convention.md)**
+
+Vui lòng tham khảo tài liệu trên trước khi bắt đầu viết code hoặc refactor components.
+
+---
 
 ## 3. Component Rules
 
@@ -145,8 +161,7 @@ Mọi component có nhiều hơn 1 file **phải** đặt trong folder riêng:
 
 ```
 BookingCard/
-├── index.ts            # Re-export: export { BookingCard } from './BookingCard'
-├── BookingCard.tsx     # Component chính
+├── BookingCard.tsx       # Component chính
 ├── BookingCard.types.ts  # Props interface (nếu phức tạp)
 └── BookingCard.test.tsx  # Unit test
 ```
@@ -155,89 +170,6 @@ Component đơn giản (chỉ 1 file) — đặt thẳng, không cần folder:
 ```
 components/ui/
 └── Divider.tsx
-```
-
-### 3.3 Cấu trúc bên trong file component
-
-```tsx
-// 1. Imports — thứ tự: react → thư viện → internal absolute → relative
-import { useState } from 'react'
-import { Button } from 'antd'
-import { useBookingStore } from '@/store/booking.store'
-import { formatDate } from '@/utils/date.utils'
-import type { BookingCardProps } from './BookingCard.types'
-
-// 2. Types / Interfaces (nếu đơn giản, không cần file riêng)
-interface Props extends BookingCardProps {
-  className?: string
-}
-
-// 3. Sub-components / helpers (nếu nhỏ, chỉ dùng nội bộ)
-const StatusBadge = ({ status }: { status: string }) => (
-  <span className="...">{status}</span>
-)
-
-// 4. Component chính — named export
-export const BookingCard = ({ id, title, date, status, className }: Props) => {
-  // 4a. Hooks (luôn đặt trên cùng)
-  const { cancelBooking } = useBookingStore()
-  const [isExpanded, setIsExpanded] = useState(false)
-
-  // 4b. Derived state / memoized values
-  const formattedDate = formatDate(date)
-
-  // 4c. Event handlers
-  const handleCancel = async () => {
-    await cancelBooking(id)
-  }
-
-  // 4d. Early returns (loading, error, empty)
-  if (!id) return null
-
-  // 4e. Render
-  return (
-    <div className={cn('...', className)}>
-      ...
-    </div>
-  )
-}
-```
-
-### 3.4 Props
-
-```ts
-// ✅ Dùng interface cho props (không dùng type alias)
-interface BookingCardProps {
-  id: string
-  title: string
-  date: Date
-  onCancel?: (id: string) => void   // optional callback — prefix "on"
-}
-
-// ✅ Khai báo children tường minh
-interface LayoutProps {
-  children: React.ReactNode
-}
-
-// ❌ Không spread toàn bộ HTML attributes trừ khi cần
-interface BadProps extends React.HTMLAttributes<HTMLDivElement> { }  // Tránh
-
-// ✅ Forward ref đúng cách
-const Input = React.forwardRef<HTMLInputElement, InputProps>((props, ref) => {
-  return <input ref={ref} {...props} />
-})
-Input.displayName = 'Input'
-```
-
-### 3.5 Barrel exports (index.ts)
-
-```ts
-// features/booking/index.ts — chỉ export public API của feature
-export { BookingCard } from './components/BookingCard'
-export { BookingForm } from './components/BookingForm'
-export { useBooking } from './hooks/useBooking'
-export type { Booking, BookingStatus } from './types/booking.types'
-// Không export: store internals, API functions, schemas
 ```
 
 ---
@@ -255,7 +187,7 @@ URL state      → useSearchParams / router       [filters, pagination, tab]
 
 ### 4.2 Zustand store (tập trung tại src/store/)
 
-Tất cả Zustand stores được đặt trong `src/store/` để có cái nhìn toàn cảnh về luồng dữ liệu toàn ứng dụng, phù hợp với giai đoạn Design trong Waterfall.
+Tất cả Zustand stores được đặt trong `src/store/` để có cái nhìn toàn cảnh về luồng dữ liệu toàn ứng dụng.
 
 ```ts
 // store/auth.store.ts
@@ -285,29 +217,7 @@ export const useAuthStore = create<AuthState>()(
 )
 ```
 
-### 4.3 Root Store — Tài liệu hoá quan hệ giữa các Store
-
-> **Bắt buộc (Waterfall requirement):** File `store/index.ts` phải export tất cả stores và chứa comment tài liệu hoá rõ ràng sự tương tác giữa các stores. Quan hệ phụ thuộc chéo **phải được thiết kế và phê duyệt trước khi code** trong giai đoạn System Design.
-
-```ts
-// store/index.ts — Root Store Index
-/**
- * Root Store — Sơ đồ quan hệ giữa các Stores:
- *
- * [auth.store]  ──logout()──►  [cart.store].clearCart()
- *                            ──logout()──►  [ui.store].reset()
- *
- * [cart.store]  ──checkout──►  đọc [auth.store].token để gửi request
- *
- * Mọi thay đổi về quan hệ này phải được cập nhật ở đây
- * và qua review của Tech Lead.
- */
-export { useAuthStore } from './auth.store'
-export { useCartStore } from './cart.store'
-export { useUIStore } from './ui.store'
-```
-
-### 4.4 Query keys
+### 4.3 Query keys
 
 ```ts
 // constants/query-keys.constants.ts
@@ -335,8 +245,6 @@ export const QUERY_KEYS = {
 lib/axios.ts   → Base instance + interceptors (auth header, error handling)
 api/           → Toàn bộ API functions tập trung (một file per domain)
 ```
-
-Toàn bộ API contract được **định nghĩa và review tập trung** trong `src/api/`, giúp giai đoạn System Design của Waterfall dễ dàng kiểm soát và chốt cứng API endpoint trước khi triển khai.
 
 ```ts
 // lib/axios.ts
@@ -422,10 +330,9 @@ export const useCancelBooking = () => {
 
 ---
 
+## 6. Routing & Constants
 
-## 8. Routing & Constants
-
-### 8.1 Route Guards
+### 6.1 Route Guards
 
 Hệ thống có 2 lớp guard lồng nhau:
 
@@ -563,7 +470,7 @@ export type UserRole =
 
 ---
 
-### 8.2 Routes Constants
+### 6.2 Routes Constants
 
 ```ts
 // constants/routes.constants.ts
@@ -589,9 +496,7 @@ export const ROUTES = {
 navigate(ROUTES.EVENTS.DETAIL(id))
 ```
 
-### 8.2 Error Codes
-
-Trong Waterfall, toàn bộ bảng mã lỗi từ Backend phải được map và phê duyệt **trước khi code** ở giai đoạn System Design.
+### 6.3 Error Codes
 
 ```ts
 // constants/error-codes.constants.ts
@@ -613,7 +518,7 @@ export const ERROR_CODES = {
 export type ErrorCode = typeof ERROR_CODES[keyof typeof ERROR_CODES]
 ```
 
-### 8.3 Error Handler (lib/)
+### 6.4 Error Handler (lib/)
 
 ```ts
 // lib/error-handler.ts
@@ -638,7 +543,7 @@ export const getErrorMessage = (code: ErrorCode): string => {
 
 ---
 
-## 9. i18n
+## 7. i18n
 
 ```
 src/
@@ -676,5 +581,3 @@ t('booking:form.seatLabel')
 <Button>Đặt vé</Button>         // ❌
 <Button>{t('form.submitButton')}</Button>  // ✅
 ```
-
----

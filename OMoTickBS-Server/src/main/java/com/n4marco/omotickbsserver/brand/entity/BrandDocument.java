@@ -5,9 +5,8 @@ import com.n4marco.omotickbsserver.shared.entity.VerificationStatus;
 import com.n4marco.omotickbsserver.user.entity.User;
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.Fetch;
-import org.hibernate.annotations.FetchMode;
 
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -16,10 +15,7 @@ import java.util.List;
 import java.util.UUID;
 
 @Entity
-@Table(
-    name = "brand_documents",
-    uniqueConstraints = @UniqueConstraint(columnNames = {"brand_id", "document_type"})
-)
+@Table(name = "brand_documents", uniqueConstraints = @UniqueConstraint(columnNames = {"brand_id", "document_type"}))
 @Getter
 @Setter
 @NoArgsConstructor
@@ -38,8 +34,7 @@ public class BrandDocument {
     private Brand brand;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "document_type", nullable = false,
-            columnDefinition = "brand_document_type_enum")
+    @Column(name = "document_type", nullable = false, columnDefinition = "brand_document_type_enum")
     private BrandDocumentType documentType;
 
     @Column(name = "document_number", length = 100)
@@ -55,17 +50,12 @@ public class BrandDocument {
     private LocalDate expiryDate;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "verification_status", nullable = false,
-            columnDefinition = "verification_status_enum")
+    @Column(name = "verification_status", nullable = false, columnDefinition = "verification_status_enum")
     @Builder.Default
     private VerificationStatus verificationStatus = VerificationStatus.PENDING;
 
     @Column(name = "document_note", columnDefinition = "TEXT")
     private String documentNote;
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "verified_by")
-    private User verifiedBy;
 
     @Column(name = "verified_at")
     private OffsetDateTime verifiedAt;
@@ -74,8 +64,12 @@ public class BrandDocument {
     @Column(name = "created_at", updatable = false)
     private OffsetDateTime createdAt;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "verified_by")
+    private User verifiedBy;
+
     @OneToMany(mappedBy = "brandDocument", cascade = CascadeType.ALL, orphanRemoval = true)
-    @Fetch(FetchMode.SUBSELECT)
     @Builder.Default
+    @BatchSize(size = 5)
     private List<VerificationMedia> mediaList = new ArrayList<>();
 }

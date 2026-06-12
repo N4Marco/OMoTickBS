@@ -1,0 +1,137 @@
+package com.n4marco.omotickbsserver.brand.controller;
+
+import com.n4marco.omotickbsserver.brand.dto.*;
+import com.n4marco.omotickbsserver.brand.service.BrandKybService;
+import com.n4marco.omotickbsserver.brand.entity.BrandDocumentType;
+import com.n4marco.omotickbsserver.shared.validation.ValueOfEnum;
+import com.n4marco.omotickbsserver.shared.response.ApiResponse;
+import com.n4marco.omotickbsserver.user.entity.User;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import lombok.RequiredArgsConstructor;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/brands/kyb")
+@RequiredArgsConstructor
+@Validated
+public class BrandKybController {
+
+    private final BrandKybService brandKybService;
+
+    /**
+     * GET /api/v1/brands/kyb/check-name
+     *
+     * <p> Kiểm tra tên Brand có bị trùng lặp hay không.
+     */
+    @GetMapping("/check-name")
+    public ResponseEntity<ApiResponse<CheckNameResponse>> checkName(
+            @RequestParam
+            @NotBlank String name,
+            @RequestParam(required = false) UUID brandId
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(brandKybService.checkName(name, brandId)));
+    }
+
+    /**
+     * GET /api/v1/brands/kyb/draft
+     *
+     * <p> Tạo mới bản nháp hồ sơ Brand.
+     */
+    @PostMapping(value = "/draft", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ApiResponse<BrandKybCreateResponse>> createInfoDraft(
+            @Valid @ModelAttribute BrandKybCreateRequest request,
+            @AuthenticationPrincipal User currentUser
+    ) {
+        BrandKybCreateResponse result = brandKybService.createInfoDraft(request, currentUser);
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(result));
+    }
+
+    /**
+     * PATCH /api/v1/brands/kyb/{brandId}/draft
+     *
+     * <p> Cập nhật thông tin Brand.
+     */
+    @PatchMapping(value = "/{brandId}/draft", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ApiResponse<BrandKybUpdateResponse>> updateInfoDraft(
+            @PathVariable UUID brandId,
+            @Valid @ModelAttribute BrandKybUpdateRequest request,
+            @AuthenticationPrincipal User currentUser
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(brandKybService.updateInfoDraft(brandId, request, currentUser)));
+    }
+
+    /**
+     * POST /api/v1/brands/kyb/{brandId}/documents/{documentType}
+     *
+     * <p> Tải lên các tài liệu xác thực cho hồ sơ Brand theo từng loại.
+     */
+    @PostMapping(value = "/{brandId}/documents/{documentType}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ApiResponse<BrandDocKybUploadResponse>> uploadDocumentsDraft(
+            @PathVariable UUID brandId,
+            @PathVariable @ValueOfEnum(enumClass = BrandDocumentType.class) String documentType,
+            @Valid @ModelAttribute BrandDocKybRequest request,
+            @AuthenticationPrincipal User currentUser
+    ) {
+        BrandDocKybUploadResponse result = brandKybService.uploadDocumentsDraft(
+                brandId,
+                documentType,
+                request,
+                currentUser
+        );
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(result));
+    }
+
+    /**
+     * PATCH /api/v1/brands/kyb/{brandId}/documents/{documentType}
+     *
+     * <p> Update các tài liệu xác thực cho hồ sơ Brand theo từng loại.
+     */
+    @PatchMapping(value = "/{brandId}/documents/{documentType}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ApiResponse<BrandDocKybUpdateResponse>> updateDocumentDraft(
+            @PathVariable UUID brandId,
+            @PathVariable @ValueOfEnum(enumClass = BrandDocumentType.class) String documentType,
+            @Valid @ModelAttribute BrandDocKybRequest request,
+            @AuthenticationPrincipal User currentUser
+    ) {
+        BrandDocKybUpdateResponse result = brandKybService.updateDocumentDraft(
+                brandId,
+                documentType,
+                request,
+                currentUser
+        );
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(result));
+    }
+
+    /**
+     * POST /api/v1/brands/kyb/{brandId}/submit
+     *
+     * <p> Gửi hồ sơ Brand để chờ phê duyệt.
+     */
+    @PostMapping("/{brandId}/submit")
+    public ResponseEntity<ApiResponse<BrandKybSubmitResponse>> submit(
+            @PathVariable UUID brandId,
+            @AuthenticationPrincipal User currentUser
+    ) {
+        BrandKybSubmitResponse result = brandKybService.submit(brandId, currentUser);
+        return ResponseEntity.ok(ApiResponse.success(result));
+    }
+
+    /**
+     * GET /api/v1/brands/kyb/my-brand
+     *
+     * <p> Lấy hồ sơ Brand của người dùng hiện tại.
+     */
+    @GetMapping("/my-brand")
+    public ResponseEntity<ApiResponse<BrandKybOwnerResponse>> getMyBrand(@AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(ApiResponse.success(brandKybService.getMyBrand(currentUser)));
+    }
+}

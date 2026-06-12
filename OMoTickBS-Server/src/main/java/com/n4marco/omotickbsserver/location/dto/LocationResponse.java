@@ -1,11 +1,8 @@
 package com.n4marco.omotickbsserver.location.dto;
 
-public record LocationResponse(
-        String province
-) {
+/** Dto trả về khi chuyển lat long thành tên province */
+public record LocationResponse(String province) {
     public static LocationResponse from(String province) {
-        return new LocationResponse(
-                province
-        );
+        return new LocationResponse(province);
     }
 }

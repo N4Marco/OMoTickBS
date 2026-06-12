@@ -10,6 +10,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
@@ -20,42 +21,58 @@ public class AuthController {
 
     private final AuthService authService;
 
-    /** POST /api/v1/auth/register */
+    /**
+     * POST /api/v1/auth/register
+     *
+     * <p> Đăng ký tài khoản người dùng mới.
+     */
     @PostMapping("/register")
-    public ResponseEntity<ApiResponse<RegisterResponse>> register(
-            @Valid @RequestBody RegisterRequest request) {
+    public ResponseEntity<ApiResponse<RegisterResponse>> register(@Valid @RequestBody RegisterRequest request) {
         RegisterResponse result = authService.register(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(result));
     }
 
-    /** POST /api/v1/auth/login */
+    /**
+     * POST /api/v1/auth/login
+     *
+     * <p> Đăng nhập và nhận token.
+     */
     @PostMapping("/login")
     public ResponseEntity<ApiResponse<AuthTokenResponse>> login(
             @Valid @RequestBody LoginRequest request,
-            HttpServletResponse response) {
+            HttpServletResponse response
+    ) {
         AuthTokenResponse result = authService.login(request, response);
         return ResponseEntity.ok(ApiResponse.success(result));
     }
 
-    /** POST /api/v1/auth/refresh — refresh token sent automatically via HttpOnly cookie */
+    /**
+     * POST /api/v1/auth/refresh
+     *
+     * <p> Refresh token, tự động được gửi qua HttpOnly cookie.
+     */
     @PostMapping("/refresh")
     public ResponseEntity<ApiResponse<AuthTokenResponse>> refresh(
             HttpServletRequest request,
-            HttpServletResponse response) {
+            HttpServletResponse response
+    ) {
         AuthTokenResponse result = authService.refresh(request, response);
         return ResponseEntity.ok(ApiResponse.success(result));
     }
 
-    /** POST /api/v1/auth/logout — requires valid Bearer token */
+    /**
+     * POST /api/v1/auth/logout
+     *
+     * <p> Đăng xuất (yêu cầu Bearer token hợp lệ).
+     */
     @PostMapping("/logout")
-    public ResponseEntity<ApiResponse<Void>> logout(
-            HttpServletRequest request,
-            HttpServletResponse response) {
-        // Claims were stored as credentials by JwtAuthFilter
-        Claims claims = (Claims) SecurityContextHolder.getContext()
-                .getAuthentication()
-                .getCredentials();
-        authService.logout(claims, request, response);
+    public ResponseEntity<ApiResponse<Void>> logout(HttpServletRequest request, HttpServletResponse response) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        Claims claims = null;
+        if (auth != null && auth.getCredentials() instanceof Claims validClaims) {
+            claims = validClaims;
+        }
+        authService.logout(claims, response);
         return ResponseEntity.ok(ApiResponse.success(null));
     }
 }

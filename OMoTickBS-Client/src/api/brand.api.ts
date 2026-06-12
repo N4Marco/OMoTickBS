@@ -1,16 +1,19 @@
 import { apiClient } from '@/lib/axios'
-import type { ApiResponse, PaginatedResponse } from '@/types/api.types'
+import type { ApiResponse } from '@/types/shared/api.types'
 import type {
-  BrandResponse,
-  BrandSummaryResponse,
+  BrandKybCreateRequest,
+  BrandKybUpdateRequest,
+  BrandKybCreateResponse,
+  BrandKybUpdateResponse,
+  BrandKybOwnerResponse,
+  BrandKybSubmitResponse,
+  BrandDocKybUploadResponse,
+  BrandDocKybUpdateResponse,
   CheckNameResponse,
-  CreateBrandDraftRequest,
-  DocumentUploadResponse,
-  BrandStatus,
-  UpdateBrandDraftRequest,
-  UploadBrandDocumentRequest
-} from '@/types/brand.types'
-import type { BrandDocumentType } from '@/types/brand.types'
+  BrandDocumentType,
+  BrandDocumentUploadRequest,
+  BrandDocumentUpdateRequest
+} from '@/types/brand/brand.dto'
 
 /**
  * Kiểm tra tên thương hiệu có bị trùng lặp hay không.
@@ -23,145 +26,152 @@ export async function checkBrandName(
   brandId?: string | null
 ): Promise<CheckNameResponse> {
   const res = await apiClient.get<ApiResponse<CheckNameResponse>>(
-    '/brands/check-name',
+    '/brands/kyb/check-name',
     { params: { name, brandId } }
   )
   return res.data.data!
 }
 
 /**
- * Tạo mới một bản nháp hồ sơ thương hiệu (Bước 1).
- * @param {CreateBrandDraftRequest} data - Thông tin cơ bản của thương hiệu.
- * @returns {Promise<BrandResponse>} Thông tin hồ sơ vừa được tạo.
+ * Tạo mới một bản nháp hồ sơ thương hiệu.
+ * @param {BrandKybCreateRequest} data - Thông tin cơ bản của thương hiệu.
+ * @param {File} logoFile - File logo (kèm multipart).
+ * @returns {Promise<BrandKybCreateResponse>} Thông tin hồ sơ vừa được tạo.
  */
 export async function createBrandDraft(
-  data: CreateBrandDraftRequest
-): Promise<BrandResponse> {
-  const res = await apiClient.post<ApiResponse<BrandResponse>>(
-    '/brands/draft',
-    data
+  data: BrandKybCreateRequest,
+  logoFile?: File | null
+): Promise<BrandKybCreateResponse> {
+  const formData = new FormData()
+  formData.append('name', data.name)
+  if (data.description != null) formData.append('description', data.description)
+  if (data.hotline != null) formData.append('hotline', data.hotline)
+  if (logoFile) formData.append('logo', logoFile)
+
+  const res = await apiClient.post<ApiResponse<BrandKybCreateResponse>>(
+    '/brands/kyb/draft',
+    formData
   )
   return res.data.data!
 }
 
 /**
- * Cập nhật thông tin cơ bản của bản nháp thương hiệu.
+ * Cập nhật thông tin bản nháp thương hiệu (bao gồm logo nếu có).
  * @param {string} brandId - ID của thương hiệu cần cập nhật.
- * @param {UpdateBrandDraftRequest} data - Dữ liệu cập nhật bao gồm tên và mô tả.
- * @returns {Promise<BrandResponse>} Thông tin thương hiệu sau khi cập nhật.
+ * @param {BrandKybUpdateRequest} data - Dữ liệu cập nhật.
+ * @param {File | null} [logoFile] - File logo mới, hoặc null để xóa logo.
+ * @returns {Promise<BrandKybUpdateResponse>} Thông tin thương hiệu sau khi cập nhật.
  */
 export async function updateBrandDraft(
   brandId: string,
-  data: UpdateBrandDraftRequest
-): Promise<BrandResponse> {
+  data: BrandKybUpdateRequest,
+  logoFile?: File | null
+): Promise<BrandKybUpdateResponse> {
   const formData = new FormData()
-  formData.append('name', data.name)
-  if (data.description != null) {
+  if (data.name !== undefined && data.name !== null)
+    formData.append('name', data.name)
+  if (data.description !== undefined && data.description !== null)
     formData.append('description', data.description)
-  }
-
-  const res = await apiClient.patch<ApiResponse<BrandResponse>>(
-    `/brands/${brandId}`,
-    formData
-  )
-  return res.data.data!
-}
-
-/**
- * Cập nhật hoặc xóa logo của thương hiệu.
- * @param {string} brandId - ID của thương hiệu.
- * @param {File | null} logoFile - Tệp tin logo mới, hoặc null nếu muốn xóa logo hiện tại.
- * @returns {Promise<BrandResponse>} Thông tin thương hiệu sau khi cập nhật.
- */
-export async function updateBrandWithLogo(
-  brandId: string,
-  logoFile: File | null
-): Promise<BrandResponse> {
-  const formData = new FormData()
+  if (data.hotline !== undefined && data.hotline !== null)
+    formData.append('hotline', data.hotline)
   if (logoFile) {
     formData.append('logo', logoFile)
-  } else {
-    // Nếu gửi null, báo hiệu cho server xóa logo cũ
+  } else if (data.removeLogo) {
     formData.append('removeLogo', 'true')
   }
 
-  const res = await apiClient.patch<ApiResponse<BrandResponse>>(
-    `/brands/${brandId}`,
+  const res = await apiClient.patch<ApiResponse<BrandKybUpdateResponse>>(
+    `/brands/kyb/${brandId}/draft`,
     formData
   )
   return res.data.data!
 }
 
 /**
- * Cập nhật tài liệu pháp lý cho đúng một loại document bằng multipart/form-data.
- * Payload đại diện cho trạng thái cuối của document type đó.
+ * Tạo mới tài liệu pháp lý cho đúng một loại document.
  * @param {string} brandId - ID của thương hiệu.
- * @param {BrandDocumentType} documentType - Loại tài liệu cần cập nhật.
- * @param {UploadBrandDocumentRequest} payload - Dữ liệu tài liệu gửi lên.
- * @returns {Promise<DocumentUploadResponse>} Danh sách ID tài liệu sau khi lưu.
+ * @param {BrandDocumentType} documentType - Loại tài liệu cần tạo mới.
+ * @param {BrandDocumentUploadRequest} dto - Dữ liệu tài liệu tải lên.
+ * @returns {Promise<BrandDocKybUploadResponse>} Thông tin tài liệu sau khi lưu.
  */
 export async function uploadBrandDocument(
   brandId: string,
   documentType: BrandDocumentType,
-  payload: UploadBrandDocumentRequest
-): Promise<DocumentUploadResponse> {
+  dto: BrandDocumentUploadRequest
+): Promise<BrandDocKybUploadResponse> {
   const formData = new FormData()
+  dto.newFiles.forEach((file) => formData.append('newFiles', file))
+  if (dto.note) formData.append('note', dto.note)
+  if (dto.documentNumber) formData.append('documentNumber', dto.documentNumber)
+  if (dto.legalRepresentativeName)
+    formData.append('legalRepresentativeName', dto.legalRepresentativeName)
+  if (dto.issueDate) formData.append('issueDate', dto.issueDate)
+  if (dto.expiryDate) formData.append('expiryDate', dto.expiryDate)
 
-  payload.files?.forEach((file) => {
-    formData.append('files', file)
-  })
-
-  payload.existingFileUrls?.forEach((url) => {
-    formData.append('existingFileUrls', url)
-  })
-
-  formData.append('note', payload.note ?? '')
-
-  const res = await apiClient.post<ApiResponse<DocumentUploadResponse>>(
-    `/brands/${brandId}/documents/${documentType}`,
+  const res = await apiClient.post<ApiResponse<BrandDocKybUploadResponse>>(
+    `/brands/kyb/${brandId}/documents/${documentType}`,
     formData
   )
   return res.data.data!
 }
 
 /**
- * Gửi hồ sơ thương hiệu để phê duyệt chính thức (Bước cuối).
+ * Cập nhật tài liệu pháp lý cho đúng một loại document.
  * @param {string} brandId - ID của thương hiệu.
- * @returns {Promise<BrandResponse>} Thông tin hồ sơ sau khi gửi.
+ * @param {BrandDocumentType} documentType - Loại tài liệu cần cập nhật.
+ * @param {BrandDocumentUpdateRequest} dto - Dữ liệu tài liệu cập nhật.
+ * @returns {Promise<BrandDocKybUpdateResponse | null>} Thông tin tài liệu sau khi lưu, hoặc null nếu đã xóa hết.
  */
-export async function submitBrand(brandId: string): Promise<BrandResponse> {
-  const res = await apiClient.post<ApiResponse<BrandResponse>>(
-    `/brands/${brandId}/submit`
+export async function updateBrandDocument(
+  brandId: string,
+  documentType: BrandDocumentType,
+  dto: BrandDocumentUpdateRequest
+): Promise<BrandDocKybUpdateResponse | null> {
+  const formData = new FormData()
+  dto.newFiles?.forEach((file) => formData.append('newFiles', file))
+  dto.retainedIds?.forEach((id) => formData.append('retainedIds', id))
+  dto.deletedIds?.forEach((id) => formData.append('deletedIds', id))
+  if (dto.note !== undefined && dto.note !== null)
+    formData.append('note', dto.note)
+  if (dto.documentNumber !== undefined && dto.documentNumber !== null)
+    formData.append('documentNumber', dto.documentNumber)
+  if (
+    dto.legalRepresentativeName !== undefined &&
+    dto.legalRepresentativeName !== null
+  )
+    formData.append('legalRepresentativeName', dto.legalRepresentativeName)
+  if (dto.issueDate !== undefined && dto.issueDate !== null)
+    formData.append('issueDate', dto.issueDate)
+  if (dto.expiryDate !== undefined && dto.expiryDate !== null)
+    formData.append('expiryDate', dto.expiryDate)
+
+  const res = await apiClient.patch<
+    ApiResponse<BrandDocKybUpdateResponse | null>
+  >(`/brands/kyb/${brandId}/documents/${documentType}`, formData)
+  return res.data.data!
+}
+
+/**
+ * Gửi hồ sơ thương hiệu để phê duyệt chính thức.
+ * @param {string} brandId - ID của thương hiệu.
+ * @returns {Promise<BrandKybSubmitResponse>} Thông tin hồ sơ sau khi gửi.
+ */
+export async function submitBrand(
+  brandId: string
+): Promise<BrandKybSubmitResponse> {
+  const res = await apiClient.post<ApiResponse<BrandKybSubmitResponse>>(
+    `/brands/kyb/${brandId}/submit`
   )
   return res.data.data!
 }
 
 /**
- * Lấy danh sách toàn bộ hồ sơ đăng ký thương hiệu rút gọn của người dùng hiện tại.
- * @param {number} page - Trang hiện tại (0-indexed).
- * @param {number} size - Số lượng phần tử mỗi trang.
- * @param {BrandStatus} [status] - Lọc theo trạng thái.
- * @returns {Promise<PaginatedResponse<BrandSummaryResponse>>} Danh sách các hồ sơ rút gọn có phân trang.
+ * Lấy hồ sơ Brand của người dùng hiện tại.
+ * @returns {Promise<BrandKybOwnerResponse | null>} Thông tin chi tiết thương hiệu hoặc null nếu chưa có.
  */
-export async function getMyBrands(
-  page: number = 0,
-  size: number = 10,
-  status?: BrandStatus
-): Promise<PaginatedResponse<BrandSummaryResponse>> {
-  const res = await apiClient.get<
-    ApiResponse<PaginatedResponse<BrandSummaryResponse>>
-  >('/brands/my-requests', { params: { page, size, status } })
-  return res.data.data!
-}
-
-/**
- * Lấy thông tin chi tiết của một hồ sơ thương hiệu theo ID.
- * @param {string} brandId - ID của thương hiệu cần lấy.
- * @returns {Promise<BrandResponse>} Thông tin chi tiết thương hiệu.
- */
-export async function getBrandById(brandId: string): Promise<BrandResponse> {
-  const res = await apiClient.get<ApiResponse<BrandResponse>>(
-    `/brands/${brandId}`
+export async function getMyBrand(): Promise<BrandKybOwnerResponse | null> {
+  const res = await apiClient.get<ApiResponse<BrandKybOwnerResponse | null>>(
+    '/brands/kyb/my-brand'
   )
-  return res.data.data!
+  return res.data.data ?? null
 }

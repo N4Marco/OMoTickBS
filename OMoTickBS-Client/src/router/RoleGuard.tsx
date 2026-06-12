@@ -1,7 +1,7 @@
 import { Navigate, Outlet } from 'react-router-dom'
-import { useAuthStore, selectUserRole } from '@/store'
+import { useAuth } from '@/components/domain/auth/hooks/useAuth'
 import { ROUTES } from '@/constants/routes.constants'
-import type { UserRole } from '@/types/auth.types'
+import type { UserRole } from '@/types/auth/auth.dto'
 
 interface RoleGuardProps {
   allowedRoles: UserRole[]
@@ -12,7 +12,7 @@ interface RoleGuardProps {
  * Nếu không, redirect về trang Forbidden.
  */
 export const RoleGuard = ({ allowedRoles }: RoleGuardProps) => {
-  const role = useAuthStore(selectUserRole)
+  const { role } = useAuth()
 
   if (!role || !allowedRoles.includes(role)) {
     return <Navigate to={ROUTES.FORBIDDEN} replace />

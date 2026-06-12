@@ -74,5 +74,5 @@ public interface BrandRepository extends JpaRepository<Brand, UUID> {
     /**
      * Lấy brand của user.
      */
-    Optional<Brand> findByOwner(User owner);
+    Optional<Brand> findTop1ByOwner(User owner);
 }

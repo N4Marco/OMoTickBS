@@ -38,7 +38,7 @@ export function InfiniteCarousel({
   return (
     <div
       ref={containerRef}
-      className='flex overflow-x-auto cursor-grab touch-pan-x [&::-webkit-scrollbar]:hidden'
+      className='flex overflow-x-auto cursor-grab touch-pan-x hide-scrollbar'
       style={{ gap: `${gap}px` }}
       onScroll={handleScroll}
       onPointerDown={handlePointerDown}

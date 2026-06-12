@@ -1,0 +1,8 @@
+#!/usr/bin/env sh
+. "$(dirname -- "$0")/_/husky.sh"
+
+echo "🤖 Đang chạy lint-staged (Format & ESLint)..."
+npx lint-staged
+
+echo "🕵️ Đang kiểm tra TypeScript Type..."
+npx tsc --noEmit

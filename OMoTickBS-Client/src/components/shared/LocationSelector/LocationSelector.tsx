@@ -1,177 +1,142 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Modal, Button, Input } from 'antd'
-import { MapPin, Navigation, Search, CheckCircle2 } from 'lucide-react'
-import { useLocationStore } from '@/store'
-import { hanoiPict, danangPict, huePict, tphcmPict } from '@/assets'
-import { PROVINCES } from '@/constants/provinces.constants'
+import { MapPin, Navigation, Search } from 'lucide-react'
+import { useLocationStore } from '@/store/location.store'
+import hanoiPict from '@/assets/images/geo-locations/hanoi-location.jpg'
+import danangPict from '@/assets/images/geo-locations/danang-location.jpg'
+import huePict from '@/assets/images/geo-locations/hue-location.jpg'
+import tphcmPict from '@/assets/images/geo-locations/tphcm-location.jpg'
+import {
+  ALPHABET_LIST,
+  getLocationByName,
+  searchWithActiveLetter
+} from '@/constants/locations.constants'
 import { useReverseGeocode } from './hooks/use-reverse-geocode'
+import type { Location } from '@/types/location.types'
+import { LetterButton } from '@/components/ui/LetterButton'
+import { FamousLocCard } from '@/components/ui/FamousLocCard'
 
 const FAMOUS_LOCATIONS = [
-  {
-    id: 'hanoi',
-    name: 'Hà Nội',
-    subDivision: 'Quận Hoàn Kiếm',
-    image: hanoiPict,
-    lat: 21.028511,
-    lng: 105.804817
-  },
-  {
-    id: 'hcm',
-    name: 'TP. Hồ Chí Minh',
-    subDivision: 'Quận 1',
-    image: tphcmPict,
-    lat: 10.762622,
-    lng: 106.660172
-  },
-  {
-    id: 'danang',
-    name: 'Đà Nẵng',
-    subDivision: 'Quận Hải Châu',
-    image: danangPict,
-    lat: 16.054407,
-    lng: 108.202167
-  },
-  {
-    id: 'hue',
-    name: 'Thừa Thiên Huế',
-    subDivision: 'Phường Vĩnh Ninh',
-    displayName: 'Huế',
-    image: huePict,
-    lat: 16.4637,
-    lng: 107.5909
-  }
+  { name: 'Hà Nội', image: hanoiPict },
+  { name: 'TP. Hồ Chí Minh', image: tphcmPict },
+  { name: 'Đà Nẵng', image: danangPict },
+  { name: 'Thừa Thiên Huế', image: huePict }
 ]
-
-const ALPHABET = [...new Set(PROVINCES.map((p) => p.letter))].sort((a, b) =>
-  a.localeCompare(b, 'vi')
-)
 
 export function LocationSelector() {
   const [isOpen, setIsOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [activeLetter, setActiveLetter] = useState<string | null>(null)
-  const { province, subDivision, setLocation } = useLocationStore()
+
+  const { location: loc, setLocation } = useLocationStore()
   const { isLoadingLocation, handleUseCurrentLocation } = useReverseGeocode({
     setLocation,
     onCompleted: () => setIsOpen(false)
   })
 
-  const handleOpen = () => setIsOpen(true)
-  const handleClose = () => setIsOpen(false)
+  const filteredProvinces = useMemo(() => {
+    return searchWithActiveLetter(search, activeLetter)
+  }, [search, activeLetter])
 
-  const handleSelectLocation = (
-    name: string,
-    subDivision: string,
-    lat: number,
-    lng: number
-  ) => {
-    setLocation(name, subDivision, lat, lng)
-    handleClose()
+  const handleSelectLocation = (selected: Location) => {
+    setLocation(selected)
+    setIsOpen(false)
   }
-
-  const filteredProvinces = PROVINCES.filter((p) => {
-    const matchSearch = p.name.toLowerCase().includes(search.toLowerCase())
-    const matchLetter = activeLetter ? p.letter === activeLetter : true
-    return matchSearch && matchLetter
-  })
 
   return (
     <>
+      {/* Trigger button */}
       <div
-        className='flex items-center gap-2 cursor-pointer rounded-lg hover:bg-gray-50 px-2 py-1 transition-colors'
-        onClick={handleOpen}
+        className='flex items-center gap-2 cursor-pointer rounded-sm transition-colors hover:bg-brand-subtle'
+        onClick={() => setIsOpen(true)}
       >
-        <div className='flex h-8 w-8 items-center justify-center rounded-full bg-blue-50 text-blue-600'>
+        <div className='flex h-8 w-8 items-center justify-center rounded-full bg-brand-subtle text-brand'>
           <MapPin size={18} />
         </div>
-        <div className='flex flex-col text-sm'>
-          <span className='font-bold text-gray-900 leading-tight'>
-            {province}
+        <div className='flex flex-col text-sm max-w-45 sm:max-w-55'>
+          <span className='font-bold leading-tight truncate text-text'>
+            {loc.province}
           </span>
-          <span className='text-gray-500 text-xs leading-tight'>
-            {subDivision}
+          <span
+            className='text-xs leading-tight truncate text-text-subtle'
+            title={loc.subDivision}
+          >
+            {loc.subDivision}
           </span>
         </div>
       </div>
 
       <Modal
-        title={
-          <div className='text-lg font-bold text-gray-900'>Chọn Địa Điểm</div>
-        }
+        title={<div className='text-lg font-bold text-text'>Chọn Địa Điểm</div>}
         open={isOpen}
-        onCancel={handleClose}
+        onCancel={() => setIsOpen(false)}
         footer={null}
         width={700}
         centered
         className='location-modal'
       >
         <div className='py-4 space-y-6'>
-          {/* Nút dùng vị trí hiện tại */}
+          {/* Current location button */}
           <Button
             type='dashed'
             block
             size='large'
-            icon={<Navigation size={18} />}
+            icon={
+              <Navigation
+                size={18}
+                className={
+                  isLoadingLocation ? 'animate-bounce text-brand' : 'text-brand'
+                }
+              />
+            }
             loading={isLoadingLocation}
-            className='flex items-center justify-center font-semibold text-blue-600 border-blue-200 bg-blue-50 hover:bg-blue-100 hover:border-blue-300 h-12'
+            disabled={!!loc.isCurrentLocation || isLoadingLocation}
+            className={`flex items-center justify-center font-semibold h-12 transition-all relative overflow-hidden ${
+              isLoadingLocation
+                ? 'border-brand/40 bg-brand-subtle text-brand'
+                : loc.isCurrentLocation
+                  ? 'text-text-subtle border-border  cursor-not-allowed'
+                  : 'text-text-muted border-border hover:border-brand hover:text-brand  hover:bg-brand-subtle'
+            }`}
             onClick={handleUseCurrentLocation}
           >
-            {isLoadingLocation
-              ? 'Đang tìm vị trí...'
-              : 'Sử dụng vị trí hiện tại của tôi'}
+            {isLoadingLocation ? (
+              <span>Đang xác định vị trí hiện tại...</span>
+            ) : loc.isCurrentLocation ? (
+              <span className='truncate px-2' title={loc.province}>
+                Vị trí hiện tại: {loc.province}
+              </span>
+            ) : (
+              'Sử dụng vị trí hiện tại của tôi'
+            )}
           </Button>
 
-          {/* Các địa điểm nổi bật */}
+          {/* Famous locations */}
           <section>
-            <h3 className='text-sm font-semibold text-gray-500 mb-3 uppercase tracking-wider'>
+            <h3 className='text-sm font-semibold mb-3 uppercase tracking-wider text-brand'>
               Địa điểm phổ biến
             </h3>
             <div className='grid grid-cols-2 sm:grid-cols-4 gap-3'>
-              {FAMOUS_LOCATIONS.map((loc) => (
-                <div
-                  key={loc.id}
-                  className={`relative group cursor-pointer overflow-hidden rounded-xl border-2 transition-all ${
-                    province === loc.name
-                      ? 'border-blue-500 shadow-sm'
-                      : 'border-transparent hover:shadow-md'
-                  }`}
-                  onClick={() =>
-                    handleSelectLocation(
-                      loc.name,
-                      loc.subDivision,
-                      loc.lat,
-                      loc.lng
-                    )
-                  }
-                >
-                  <img
-                    src={loc.image}
-                    alt={loc.name}
-                    className='w-full aspect-square object-cover group-hover:scale-105 transition-transform duration-500'
-                  />
-                  <div className='absolute inset-0 bg-linear-to-t from-black/80 via-black/20 to-transparent flex items-end p-3'>
-                    <span className='text-white font-bold text-sm z-10'>
-                      {loc.displayName ?? loc.name}
-                    </span>
-                  </div>
-                  {province === loc.name && (
-                    <div className='absolute top-2 right-2 bg-blue-500 text-white rounded-full p-0.5 shadow-sm'>
-                      <CheckCircle2 size={16} />
-                    </div>
-                  )}
-                </div>
+              {FAMOUS_LOCATIONS.map((l) => (
+                <FamousLocCard
+                  key={l.name + l.image}
+                  loc={getLocationByName(l.name)}
+                  locImage={l.image}
+                  active={l.name === loc.province}
+                  onSelect={handleSelectLocation}
+                />
               ))}
             </div>
           </section>
 
-          {/* Tìm kiếm & Danh sách Tỉnh/Thành */}
+          {/* Province list */}
           <section>
             <div className='flex items-center justify-between mb-3'>
-              <h3 className='text-sm font-semibold text-gray-500 uppercase tracking-wider'>
+              <h3 className='text-sm font-semibold uppercase tracking-wider text-brand'>
                 Danh sách Tỉnh/Thành
               </h3>
               <Input
-                prefix={<Search size={16} className='text-gray-400' />}
+                prefix={<Search size={16} className='text-text-subtle' />}
                 placeholder='Tìm nhanh...'
                 className='w-48'
                 value={search}
@@ -180,59 +145,41 @@ export function LocationSelector() {
               />
             </div>
 
-            {/* Filter Alphabet */}
-            <div className='flex flex-wrap gap-1 mb-4 p-2 bg-gray-50 rounded-lg'>
-              <div
-                className={`cursor-pointer px-2 py-1 text-xs font-semibold rounded transition-colors ${
-                  activeLetter === null
-                    ? 'bg-blue-100 text-blue-600'
-                    : 'text-gray-600 hover:bg-gray-200'
-                }`}
+            {/* Alphabet filter */}
+            <div className='flex flex-wrap gap-1 mb-4 p-2 rounded-sm bg-surface border border-border'>
+              <LetterButton
+                label='TẤT CẢ'
+                active={activeLetter === null}
                 onClick={() => setActiveLetter(null)}
-              >
-                TẤT CẢ
-              </div>
-              {ALPHABET.map((letter) => {
-                const hasItems = PROVINCES.some((p) => p.letter === letter)
-                if (!hasItems) return null
-                return (
-                  <div
-                    key={letter}
-                    className={`cursor-pointer px-2 py-1 text-xs font-semibold rounded transition-colors ${
-                      activeLetter === letter
-                        ? 'bg-blue-100 text-blue-600'
-                        : 'text-gray-600 hover:bg-gray-200'
-                    }`}
-                    onClick={() =>
-                      setActiveLetter(activeLetter === letter ? null : letter)
-                    }
-                  >
-                    {letter}
-                  </div>
-                )
-              })}
+              />
+              {ALPHABET_LIST.map((l) => (
+                <LetterButton
+                  key={l}
+                  label={l}
+                  active={activeLetter === l}
+                  onClick={() => setActiveLetter(l)}
+                />
+              ))}
             </div>
 
-            {/* List */}
+            {/* Province grid */}
             <div className='grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-64 overflow-y-auto pr-2 custom-scrollbar'>
               {filteredProvinces.length > 0 ? (
                 filteredProvinces.map((p) => (
                   <div
-                    key={p.name}
-                    className={`cursor-pointer px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                      province === p.name
-                        ? 'bg-blue-50 text-blue-600 font-bold'
-                        : 'text-gray-700 hover:bg-gray-100'
+                    key={p.province}
+                    className={`cursor-pointer px-3 py-2 rounded-sm text-sm font-medium transition-colors ${
+                      loc.province === p.province
+                        ? 'bg-brand-subtle text-brand font-bold'
+                        : 'text-text-muted hover:bg-brand-subtle/50 hover:text-brand'
                     }`}
-                    onClick={() =>
-                      handleSelectLocation(p.name, p.subDivision, p.lat, p.lng)
-                    }
+                    onClick={() => handleSelectLocation(p)}
                   >
-                    {p.name}
+                    {p.province}
                   </div>
                 ))
               ) : (
-                <div className='col-span-full py-8 text-center text-gray-400 text-sm'>
+                <div className='col-span-full py-8 text-center text-sm text-text-subtle'>
                   Không tìm thấy kết quả phù hợp.
                 </div>
               )}
@@ -244,10 +191,11 @@ export function LocationSelector() {
       <style
         dangerouslySetInnerHTML={{
           __html: `
-        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
-        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 4px; }
-        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
-        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        .custom-scrollbar { scrollbar-width: thin; scrollbar-color: var(--brand) var(--bg-subtle); }
+        .custom-scrollbar::-webkit-scrollbar { display: block; width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: var(--bg-subtle); border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: var(--brand); opacity: 0.3; border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { opacity: 0.5; }
       `
         }}
       />

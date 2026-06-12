@@ -16,13 +16,15 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     boolean existsByPhone(String phone);
 
+    boolean existsByPhoneAndIdNot(String phone, UUID id);
+
     /**
-     * Loads user with all role scopes and their roles/permissions eagerly
+     * Loads user with all roles and their permissions eagerly
      * to avoid N+1 when building the security context.
      */
     @Query("""
             SELECT DISTINCT u FROM User u
-            LEFT JOIN FETCH u.roleScopes rs
+            LEFT JOIN FETCH u.userRoleScopes rs
             LEFT JOIN FETCH rs.role r
             LEFT JOIN FETCH r.permissions
             WHERE u.email = :email

@@ -2,6 +2,7 @@ package com.n4marco.omotickbsserver.user.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 import org.springframework.security.core.GrantedAuthority;
@@ -9,9 +10,12 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 @Entity
 @Table(name = "users")
@@ -20,21 +24,21 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-@EqualsAndHashCode(of = "userId")
+@EqualsAndHashCode(of = "id")
 public class User implements UserDetails {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
-    @Column(name = "user_id")
-    private UUID userId;
+    @Column(name = "id")
+    private UUID id;
 
-    @Column(name = "email", nullable = false, unique = true, length = 255)
+    @Column(name = "email", nullable = false, unique = true)
     private String email;
 
     @Column(name = "phone", unique = true, length = 15)
     private String phone;
 
-    @Column(name = "password_hash", nullable = false, length = 255)
+    @Column(name = "password_hash", nullable = false)
     private String passwordHash;
 
     @Column(name = "full_name", nullable = false, length = 100)
@@ -56,15 +60,39 @@ public class User implements UserDetails {
     private OffsetDateTime updatedAt;
 
     @OneToMany(mappedBy = "user", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<UserRoleScope> roleScopes;
+    private Set<UserRoleScope> userRoleScopes;
 
     // ─── UserDetails ─────────────────────────────────────────────────────────
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
-        if (roleScopes == null) return List.of();
-        return roleScopes.stream()
-                .map(scope -> new SimpleGrantedAuthority("ROLE_" + scope.getRole().getRoleName()))
+        if (userRoleScopes == null) return List.of();
+
+        // ROLE_* authorities
+        Stream<GrantedAuthority> roleAuthorities = userRoleScopes.stream()
+                .map(userRoleScope ->
+                        new SimpleGrantedAuthority("ROLE_" + userRoleScope.getRole().getRoleName())
+                );
+
+        // Scope authorities
+        Stream<GrantedAuthority> scopeAuthorities = userRoleScopes.stream()
+                .flatMap(scope -> {
+                    List<GrantedAuthority> authorities = new ArrayList<>();
+                    if (scope.getBrand() != null) {
+                        authorities.add(new SimpleGrantedAuthority("SCOPE_BRAND_" + scope.getBrand().getId()));
+                    }
+                    if (scope.getCinema() != null) {
+                        authorities.add(new SimpleGrantedAuthority("SCOPE_CINEMA_" + scope.getCinema().getId()));
+                    }
+                    return authorities.stream();
+                });
+
+        // Permission code authorities
+        Stream<GrantedAuthority> permissionAuthorities = userRoleScopes.stream()
+                .flatMap(userRoleScope -> userRoleScope.getRole().getPermissions().stream())
+                .map(p -> new SimpleGrantedAuthority(p.getCode()));
+
+        return Stream.concat(Stream.concat(roleAuthorities, scopeAuthorities), permissionAuthorities)
                 .distinct()
                 .toList();
     }
@@ -94,17 +122,21 @@ public class User implements UserDetails {
         return true;
     }
 
-    @Override
-    public boolean isEnabled() {
-        return isActive;
-    }
-
     /**
-     * Returns the first (primary) role name of this user, or null.
-     * Sufficient for JWT claim — more granular checks go through UserRoleScope.
+     * Trả về role đầu tiên (hoặc primary) của user, hoặc null.
+     * Ưu tiên các role có quyền cao hơn (SUPER_ADMIN > BRAND_ADMIN > CINEMA_MANAGER > TICKET_STAFF > MEMBER).
      */
     public String getPrimaryRole() {
-        if (roleScopes == null || roleScopes.isEmpty()) return null;
-        return roleScopes.get(0).getRole().getRoleName();
+        if (userRoleScopes == null || userRoleScopes.isEmpty()) return null;
+        
+        List<String> rolePriority = List.of("SUPER_ADMIN", "BRAND_ADMIN", "CINEMA_MANAGER", "TICKET_STAFF", "MEMBER");
+        
+        return userRoleScopes.stream()
+                .map(userRoleScope -> userRoleScope.getRole().getRoleName())
+                .min(java.util.Comparator.comparingInt(roleName -> {
+                    int index = rolePriority.indexOf(roleName);
+                    return index == -1 ? Integer.MAX_VALUE : index;
+                }))
+                .orElse(null);
     }
 }

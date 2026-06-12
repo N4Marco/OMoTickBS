@@ -9,23 +9,19 @@ import org.hibernate.annotations.CreationTimestamp;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
-/**
- * Maps a user to a role within an optional scope (brand or cinema).
- * NULL brand + NULL cinema = platform-level scope (SUPER_ADMIN, MEMBER).
- */
 @Entity
 @Table(name = "user_role_scopes")
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
-@EqualsAndHashCode(of = "userRoleScopesId")
+@EqualsAndHashCode(of = "id")
 public class UserRoleScope {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
-    @Column(name = "user_role_scopes_id")
-    private UUID userRoleScopesId;
+    @Column(name = "id")
+    private UUID id;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "user_id", nullable = false)

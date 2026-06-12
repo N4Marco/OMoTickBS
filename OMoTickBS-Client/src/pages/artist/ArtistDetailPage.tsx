@@ -1,5 +1,5 @@
-import { ArtistDetailView } from '@/components/domain/artist/ArtistDetailView'
+import { ArtistDetailContainer } from '@/components/domain/artist/ArtistDetailContainer'
 
 export default function ArtistDetailPage() {
-  return <ArtistDetailView />
+  return <ArtistDetailContainer />
 }

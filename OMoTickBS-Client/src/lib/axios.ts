@@ -3,17 +3,20 @@ import axios, {
   type AxiosError,
   type InternalAxiosRequestConfig
 } from 'axios'
-import { getErrorMessage } from '@/constants/error-codes.constants'
-import type { ApiResponse } from '@/types/api.types'
+import { API_BASE_URL } from '@/constants/env.constants'
+import {
+  buildApiError,
+  SYSTEM_ERROR_HTTP,
+  SYSTEM_ERROR_CODES
+} from './error-handler'
+import type { AuthTokenResponse } from '@/types/auth/auth.dto'
+import type { ApiResponse } from '@/types/shared/api.types'
+import { toast } from './toast'
+import { useAuthStore } from '@/store/auth.store'
 
 /** Shape của auth state được Zustand persist lưu vào localStorage */
 interface PersistedAuthState {
   state?: { accessToken?: string }
-}
-
-/** Response trả về từ POST /auth/refresh */
-interface RefreshTokenResponse {
-  accessToken: string
 }
 
 /** Request config mở rộng để đánh dấu request đã retry tránh vòng lặp */
@@ -27,23 +30,16 @@ interface QueuedRequest {
   reject: (err: unknown) => void
 }
 
-/** Lỗi API có gắn thêm thông điệp hiển thị cho người dùng */
-export interface ApiError extends AxiosError<{
-  error?: { code?: string; message?: string }
-}> {
-  userMessage: string
-}
-
 // ─── Khởi tạo axios instance ──────────────────────────────────────────────
 
 /**
  * Instance axios dùng cho toàn bộ API call.
  * - withCredentials: true → gửi cookie refresh_token theo mọi request
  * - Request interceptor: tự động gắn Bearer accessToken
- * - Response interceptor: silent refresh khi 401, gắn userMessage cho UI
+ * - Response interceptor: silent refresh khi 401, toast lỗi hệ thống
  */
 export const apiClient = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080/api/v1',
+  baseURL: API_BASE_URL,
   timeout: 15_000,
   headers: { 'Content-Type': 'application/json' },
   withCredentials: true
@@ -51,7 +47,7 @@ export const apiClient = axios.create({
 
 // ─── Helpers ─────────────────────────────────────────────────────────────
 
-/** Đọc accessToken từ Zustand persist (localStorage). Tránh circular import. */
+/** Đọc accessToken từ Zustand persist (localStorage). */
 function readAccessToken(): string | null {
   try {
     const raw = localStorage.getItem('auth-storage')
@@ -79,7 +75,7 @@ function writeAccessToken(token: string): void {
 /** Xóa session và chuyển về trang đăng nhập. */
 function forceLogout(): void {
   localStorage.removeItem('auth-storage')
-  window.location.href = '/auth/login'
+  useAuthStore.getState().setSessionExpired(true)
 }
 
 // ─── Silent refresh state ────────────────────────────────────────────────
@@ -127,27 +123,53 @@ apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
 // ─── Response interceptor ────────────────────────────────────────────────
 
 /**
+ * Instance dành riêng cho /auth/refresh.
+ */
+// Tách khỏi apiClient để né interceptor gây vòng lặp vô hạn nếu trả về lỗi không phải 401.
+const refreshClient = axios.create({
+  baseURL: API_BASE_URL,
+  timeout: 10_000,
+  withCredentials: true
+})
+
+/**
+ * Làm mới access token.
+ * @returns {Promise<AuthTokenResponse>} Access token mới.
+ */
+export async function refreshToken(): Promise<AuthTokenResponse> {
+  const response =
+    await refreshClient.post<ApiResponse<AuthTokenResponse>>('/auth/refresh')
+  return response.data.data!
+}
+
+/**
  * Xử lý 401 bằng silent refresh:
  * 1. Nếu đang refresh → xếp request vào hàng đợi, chờ token mới
  * 2. Gọi POST /auth/refresh (cookie tự được gửi qua withCredentials)
  * 3. Thành công → cập nhật localStorage, retry request gốc
  * 4. Thất bại → forceLogout
- * Gắn userMessage tiếng Việt vào mọi lỗi API để UI hiển thị.
  */
 apiClient.interceptors.response.use(
   (res) => res,
-  async (
-    error: AxiosError<{ error?: { code?: string; message?: string } }>
-  ) => {
+  async (error: AxiosError<{ error?: { code?: string } }>) => {
     const originalRequest = error.config as RetryableRequestConfig | undefined
     const status = error.response?.status
-    const errorCode = error.response?.data?.error?.code
 
     if (status === 401 && originalRequest && !originalRequest._retry) {
-      // Tránh vòng lặp vô hạn nếu chính /auth/refresh trả 401
-      if (originalRequest.url?.includes('/auth/refresh')) {
+      // Không cần silent refresh khi gặp lỗi ở các routes của auth
+      const url = originalRequest.url || ''
+      const isAuthAction =
+        url.includes('/auth/login') ||
+        url.includes('/auth/register') ||
+        url.includes('/auth/logout')
+
+      if (url.includes('/auth/refresh')) {
         forceLogout()
-        return Promise.reject(buildApiError(error, errorCode))
+        return handleResponseError(error)
+      }
+
+      if (isAuthAction) {
+        return handleResponseError(error)
       }
 
       // Đang refresh → xếp hàng chờ token mới
@@ -168,15 +190,8 @@ apiClient.interceptors.response.use(
       isRefreshing = true
 
       try {
-        const refreshResponse =
-          await apiClient.post<ApiResponse<RefreshTokenResponse>>(
-            '/auth/refresh'
-          )
-        const refreshedToken = refreshResponse.data.data?.accessToken
-
-        if (!refreshedToken) {
-          throw new Error('Refresh response không chứa accessToken.')
-        }
+        const refreshResponse = await refreshToken()
+        const refreshedToken = refreshResponse.accessToken
 
         writeAccessToken(refreshedToken)
         drainQueue(null, refreshedToken)
@@ -187,29 +202,37 @@ apiClient.interceptors.response.use(
       } catch (refreshErr: unknown) {
         drainQueue(refreshErr, null)
         forceLogout()
-        return Promise.reject(refreshErr)
+        throw buildApiError(refreshErr)
       } finally {
         isRefreshing = false
       }
     }
 
-    return Promise.reject(buildApiError(error, errorCode))
+    return handleResponseError(error)
   }
 )
 
-// ─── Helper nội bộ ────────────────────────────────────────────────────────
+// ─── Helpers: system error filter ───────────────────────────────────────────
 
 /**
- * Gắn userMessage tiếng Việt vào AxiosError để component UI hiển thị.
+ * Build ApiError và toast ngay nếu là lỗi hệ thống.
+ * Lỗi nghiệp vụ (4xx có error code cụ thể) được pass qua hook xử lý.
  */
-function buildApiError(
-  error: AxiosError<{ error?: { code?: string; message?: string } }>,
-  errorCode: string | undefined
-): ApiError {
-  const fallbackMessage = error.response?.data.error?.message
-  const userMessage = errorCode
-    ? getErrorMessage(errorCode, fallbackMessage)
-    : (fallbackMessage ?? 'Đã xảy ra lỗi. Vui lòng thử lại.')
+function handleResponseError(error: unknown): never {
+  const apiError = buildApiError(error)
 
-  return Object.assign(error, { userMessage }) as ApiError
+  // Đọc từ apiError (buildApiError đã extract) — không cast hay extract lại
+  const isNetworkError = !apiError.response
+  const isSystemHttpError =
+    apiError.httpStatus !== undefined &&
+    SYSTEM_ERROR_HTTP.has(apiError.httpStatus)
+  const isSystemCodeError =
+    apiError.errorCode !== undefined &&
+    SYSTEM_ERROR_CODES.has(apiError.errorCode)
+
+  if (isNetworkError || isSystemHttpError || isSystemCodeError) {
+    toast.error(apiError.userMessage || 'Đã có lỗi hệ thống xảy ra.')
+  }
+
+  throw apiError
 }

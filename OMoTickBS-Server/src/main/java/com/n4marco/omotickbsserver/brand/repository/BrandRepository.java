@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -19,43 +20,59 @@ public interface BrandRepository extends JpaRepository<Brand, UUID> {
      */
     Optional<Brand> findByNameIgnoreCase(String name);
 
-    boolean existsByNameIgnoreCase(String name);
-
+    /**
+     * Kiểm tra tồn tại theo tên trong 1 loại trạng thái (không phân biệt hoa thường).
+     */
     boolean existsByNameIgnoreCaseAndStatus(String name, BrandStatus status);
 
-    boolean existsByNameIgnoreCaseAndBrandIdNot(String name, UUID brandId);
-
-    boolean existsByNameIgnoreCaseAndStatusAndBrandIdNot(String name, BrandStatus status, UUID brandId);
-
-    boolean existsByNameIgnoreCaseAndOwner_UserIdNot(String name, UUID userId);
+    /**
+     * Kiểm tra tồn tại theo tên trong danh sách trạng thái (không phân biệt hoa thường).
+     */
+    boolean existsByNameIgnoreCaseAndStatusIn(String name, Collection<BrandStatus> statuses);
 
     /**
-     * Tải danh sách Brand theo status kèm owner (tránh N+1 khi map sang DTO).
-     * countQuery riêng để tránh lỗi khi Spring Data tự sinh count từ FETCH JOIN.
+     * Kiểm tra tồn tại theo tên trừ một id của brand (không phân biệt hoa thường).
      */
-    @Query(value = "SELECT b FROM Brand b LEFT JOIN FETCH b.owner WHERE b.status = :status",
-           countQuery = "SELECT COUNT(b) FROM Brand b WHERE b.status = :status")
-    Page<Brand> findAllByStatusWithOwner(@Param("status") BrandStatus status, Pageable pageable);
+    boolean existsByNameIgnoreCaseAndIdNot(String name, UUID id);
 
     /**
-     * Tải Brand kèm owner, toàn bộ brand_documents và media của từng document.
+     * Kiểm tra tồn tại theo tên trong các loại trạng thái và trừ một id của brand
+     * (không phân biệt hoa thường).
      */
-    @Query("SELECT DISTINCT b FROM Brand b " +
-           "LEFT JOIN FETCH b.owner " +
-           "WHERE b.brandId = :brandId")
-    Optional<Brand> findByIdWithOwnerAndDocuments(@Param("brandId") UUID brandId);
+    boolean existsByNameIgnoreCaseAndStatusInAndIdNot(String name, Collection<BrandStatus> statuses, UUID id);
 
     /**
-     * Tìm brand của user với phân trang (không lọc).
+     * Kiểm tra user đã là owner của bất kỳ brand nào chưa (không phân biệt trạng thái).
      */
-    @Query(value = "SELECT DISTINCT b FROM Brand b WHERE b.owner = :owner ORDER BY b.createdAt DESC",
-           countQuery = "SELECT COUNT(b) FROM Brand b WHERE b.owner = :owner")
-    Page<Brand> findMyBrandsWithPagination(@Param("owner") User owner, Pageable pageable);
+    boolean existsByOwner(User owner);
 
     /**
-     * Tìm brand của user với phân trang và bộ lọc status.
+     * Lấy danh sách Brand theo status kèm owner.
      */
-    @Query(value = "SELECT DISTINCT b FROM Brand b WHERE b.owner = :owner AND b.status = :status ORDER BY b.createdAt DESC",
-           countQuery = "SELECT COUNT(b) FROM Brand b WHERE b.owner = :owner AND b.status = :status")
-    Page<Brand> findMyBrandsByStatusWithPagination(@Param("owner") User owner, @Param("status") BrandStatus status, Pageable pageable);
+    @Query(value =
+            "SELECT b AS brand, c AS primaryCinema " +
+            "FROM Brand b " +
+            "LEFT JOIN FETCH b.owner " +
+            "LEFT JOIN Cinema c ON c.brand = b AND c.isPrimary = true " +
+            "WHERE b.status = :status",
+            countQuery =
+            "SELECT COUNT(b) FROM Brand b " +
+            "WHERE b.status = :status"
+    )
+    Page<Object[]> findAllByStatusWithOwnerAndPrimaryCinema(@Param("status") BrandStatus status, Pageable pageable);
+
+    /**
+     * Lấy Brand kèm owner
+     */
+    @Query(value =
+            "SELECT b FROM Brand b " +
+            "LEFT JOIN FETCH b.owner " +
+            "WHERE b.id = :id"
+    )
+    Optional<Brand> findByIdWithOwner(@Param("id") UUID id);
+
+    /**
+     * Lấy brand của user.
+     */
+    Optional<Brand> findTop1ByOwner(User owner);
 }

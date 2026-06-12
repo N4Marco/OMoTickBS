@@ -1,6 +1,6 @@
 import { useRef, useState, useEffect, useCallback } from 'react'
 
-interface UseInfiniteCarouselOptions {
+interface Props {
   itemsCount: number
   itemWidth: number
   gap: number
@@ -10,11 +10,7 @@ interface UseInfiniteCarouselOptions {
  * Custom hook quản lý logic cho Infinite Carousel.
  * Xử lý việc nhân bản item, tính toán khoảng cách cuộn và thao tác kéo thả (drag).
  */
-export function useInfiniteCarousel({
-  itemsCount,
-  itemWidth,
-  gap
-}: UseInfiniteCarouselOptions) {
+export function useInfiniteCarousel({ itemsCount, itemWidth, gap }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
 
   // Trạng thái kiểm soát quá trình kéo chuột

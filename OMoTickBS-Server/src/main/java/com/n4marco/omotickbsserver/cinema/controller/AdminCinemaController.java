@@ -1,17 +1,13 @@
 package com.n4marco.omotickbsserver.cinema.controller;
 
-import com.n4marco.omotickbsserver.cinema.dto.CinemaKybApproveResponse;
-import com.n4marco.omotickbsserver.cinema.dto.CinemaKybDetailResponse;
-import com.n4marco.omotickbsserver.cinema.dto.CinemaKybRejectRequest;
-import com.n4marco.omotickbsserver.cinema.dto.CinemaKybRejectResponse;
-import com.n4marco.omotickbsserver.cinema.dto.CinemaKybSummaryResponse;
+import com.n4marco.omotickbsserver.cinema.dto.*;
 import com.n4marco.omotickbsserver.cinema.entity.CinemaStatus;
-import com.n4marco.omotickbsserver.cinema.service.AdminCinemaKybService;
+import com.n4marco.omotickbsserver.cinema.service.AdminCinemaService;
 import com.n4marco.omotickbsserver.shared.response.ApiResponse;
 import com.n4marco.omotickbsserver.user.entity.User;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
@@ -19,82 +15,73 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
-import org.springframework.data.domain.Pageable;
+import java.util.List;
 import java.util.UUID;
 
-/**
- * Endpoints dành riêng cho Super Admin để xem và duyệt hồ sơ KYB Cinema (UC-032, BE-029).
- *
- * <p>Yêu cầu role SUPER_ADMIN trên tất cả các endpoints.
- */
 @RestController
-@RequestMapping("/admin/kyb")
+@RequestMapping("/admin/cinemas")
 @RequiredArgsConstructor
-@PreAuthorize("hasRole('SUPER_ADMIN')")
 public class AdminCinemaController {
 
-    private final AdminCinemaKybService adminCinemaKybService;
+    private final AdminCinemaService adminCinemaService;
 
     /**
-     * GET /api/v1/admin/kyb?status=PENDING&page=0&size=20&sort=submittedAt,asc
+     * GET /api/v1/admin/cinemas/review?status=PENDING&page=0&size=20&sort=submittedAt,asc
      *
-     * <p>Trả về danh sách Cinema KYB theo trạng thái, sắp xếp FIFO (submittedAt ASC mặc định).
-     * Dùng cho review queue của Super Admin.
+     * <p>Trả về danh sách Cinema KYB theo trạng thái để Super Admin review (FIFO).
+     * <p>Yêu cầu quyền {@code ADMIN_KYB_READ}.
      */
-    @GetMapping
-    public ResponseEntity<ApiResponse<Page<CinemaKybSummaryResponse>>> getKybQueue(
+    @GetMapping("/review")
+    @PreAuthorize("hasAuthority('kyb:read')")
+    public ResponseEntity<ApiResponse<List<CinemaReviewSummaryResponse>>> getKybQueue(
             @RequestParam(defaultValue = "PENDING") CinemaStatus status,
-            @PageableDefault(size = 20, sort = "submittedAt", direction = Sort.Direction.ASC) Pageable pageable) {
-        return ResponseEntity.ok(ApiResponse.success(adminCinemaKybService.getKybQueue(status, pageable)));
+            @PageableDefault(size = 20, sort = "submittedAt", direction = Sort.Direction.ASC) Pageable pageable
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(adminCinemaService.getKybQueue(status, pageable).getContent()));
     }
 
     /**
-     * GET /api/v1/admin/kyb/{cinemaId}
+     * GET /api/v1/admin/cinemas/review/{cinemaId}
      *
-     * <p>Trả về toàn bộ thông tin hồ sơ KYB Cinema để duyệt: thông tin rạp, brand, owner
-     * và danh sách giấy tờ pháp lý kèm file URLs (Cloudinary viewer).
+     * <p>Trả về toàn bộ thông tin hồ sơ KYB Cinema để duyệt.
+     * <p>Yêu cầu quyền {@code ADMIN_KYB_READ}.
      */
-    @GetMapping("/{cinemaId}")
-    public ResponseEntity<ApiResponse<CinemaKybDetailResponse>> getKybDetail(
-            @PathVariable UUID cinemaId) {
-        return ResponseEntity.ok(ApiResponse.success(adminCinemaKybService.getKybDetail(cinemaId)));
+    @GetMapping("/review/{cinemaId}")
+    @PreAuthorize("hasAuthority('kyb:read')")
+    public ResponseEntity<ApiResponse<CinemaReviewDetailResponse>> getKybDetail(@PathVariable UUID cinemaId) {
+        return ResponseEntity.ok(ApiResponse.success(adminCinemaService.getKybDetail(cinemaId)));
     }
 
     /**
-     * PATCH /api/v1/admin/kyb/{cinemaId}/approve
+     * PATCH /api/v1/admin/cinemas/review/{cinemaId}/approve
      *
-     * <p>Duyệt hồ sơ KYB Cinema (UC-032, nhánh 4A):
-     * <ul>
-     *   <li>Cinema documents → {@code VERIFIED}</li>
-     *   <li>Cinema → {@code ACTIVE}</li>
-     *   <li>Ghi audit log</li>
-     *   <li>Gửi thông báo qua RabbitMQ → NotificationWorker (BE-030)</li>
-     * </ul>
+     * <p>Duyệt hồ sơ KYB Cinema.
+     * <p>Yêu cầu quyền {@code KYB_APPROVE}.
      */
-    @PatchMapping("/{cinemaId}/approve")
+    @PatchMapping("/review/{cinemaId}/approve")
+    @PreAuthorize("hasAuthority('kyb:review')")
     public ResponseEntity<ApiResponse<CinemaKybApproveResponse>> approveKyb(
             @PathVariable UUID cinemaId,
-            @AuthenticationPrincipal User currentUser) {
-        return ResponseEntity.ok(ApiResponse.success(adminCinemaKybService.approveKyb(cinemaId, currentUser)));
+            @AuthenticationPrincipal User currentUser
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(adminCinemaService.approveKyb(cinemaId, currentUser)));
     }
 
     /**
-     * PATCH /api/v1/admin/kyb/{cinemaId}/reject
+     * PATCH /api/v1/admin/cinemas/review/{cinemaId}/reject
      *
-     * <p>Từ chối hồ sơ KYB Cinema (UC-032, nhánh 4B):
-     * <ul>
-     *   <li>Cinema giữ nguyên {@code PENDING} để Brand Admin có thể bổ sung và nộp lại</li>
-     *   <li>Cinema documents → {@code REJECTED} kèm lý do</li>
-     *   <li>Ghi audit log</li>
-     *   <li>Gửi thông báo qua RabbitMQ → NotificationWorker (BE-030)</li>
-     * </ul>
+     * <p>Từ chối hồ sơ KYB Cinema.
+     * <p>Yêu cầu quyền {@code KYB_REJECT}.
      */
-    @PatchMapping("/{cinemaId}/reject")
+    @PatchMapping("/review/{cinemaId}/reject")
+    @PreAuthorize("hasAuthority('kyb:review')")
     public ResponseEntity<ApiResponse<CinemaKybRejectResponse>> rejectKyb(
             @PathVariable UUID cinemaId,
             @Valid @RequestBody CinemaKybRejectRequest request,
-            @AuthenticationPrincipal User currentUser) {
+            @AuthenticationPrincipal User currentUser
+    ) {
         return ResponseEntity.ok(ApiResponse.success(
-                adminCinemaKybService.rejectKyb(cinemaId, request.reason(), currentUser)));
+                adminCinemaService.rejectKyb(cinemaId, request.reason(), currentUser)
+        ));
     }
 }

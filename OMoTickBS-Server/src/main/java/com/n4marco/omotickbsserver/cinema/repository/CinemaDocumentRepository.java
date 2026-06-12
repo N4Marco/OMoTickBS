@@ -11,15 +11,25 @@ import java.util.UUID;
 
 public interface CinemaDocumentRepository extends JpaRepository<CinemaDocument, UUID> {
 
-    List<CinemaDocument> findAllByCinema_CinemaId(UUID cinemaId);
+    /**
+     * Kiểm tra tồn tại của loại tài liệu này đối với rạp.
+     */
+    boolean existsByCinemaAndDocumentType(Cinema cinema, CinemaDocumentType documentType);
+
+    /**
+     * Trả về tất cả documents theo cinemaId.
+     */
+    List<CinemaDocument> findAllByCinema_Id(UUID cinemaId);
 
     /**
      * Trả về danh sách giấy tờ rạp có {@code document_number IS NOT NULL}.
      * Tài liệu tùy chọn không có document_number (FOOD_SAFETY_LICENSE, CINEMA_LOCATION_LICENSE)
-     * sẽ bị bỏ qua khi approve theo spec.
+     * sẽ bị bỏ qua khi approve.
      */
-    List<CinemaDocument> findAllByCinema_CinemaIdAndDocumentNumberIsNotNull(UUID cinemaId);
+    List<CinemaDocument> findAllByCinema_IdAndDocumentNumberIsNotNull(UUID cinemaId);
 
+    /**
+     * Trả về document theo document type.
+     */
     Optional<CinemaDocument> findByCinemaAndDocumentType(Cinema cinema, CinemaDocumentType documentType);
-
 }

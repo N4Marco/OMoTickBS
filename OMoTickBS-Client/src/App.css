@@ -1,145 +1,146 @@
+@import url('https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@600;700;800;900&family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap');
 @import "tailwindcss";
 
 /* ─── Dark-mode variant: toggle via <html class="dark"> ─────────────────────── */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* ─── Light mode (default) ──────────────────────────────────────────────────── */
+/* ─── Glacier Light Theme (default — light mode for public pages) ───────────────── */
 :root {
   color-scheme: light;
 
-  /* Backgrounds */
-  --bg:              #ffffff;
-  --bg-subtle:       #f8fafc;
-  --surface:         #f1f5f9;
-  --surface-raised:  #ffffff;
+  /* Backgrounds — Airy Arctic aesthetic */
+  --bg: #faf8ff;
+  --bg-subtle: #f0f9ff;
+  --surface: #ffffff;
 
-  /* Text */
-  --text:            #0f172a;
-  --text-muted:      #64748b;
-  --text-subtle:     #94a3b8;
-  --text-inverse:    #ffffff;
+  /* Text — Slate cool-toned dark */
+  --text: #131b2e;
+  --text-muted: #3e4850;
+  --text-subtle: #6e7881;
+  --text-inverse: #ffffff;
 
-  /* Borders */
-  --border:          #e2e8f0;
-  --border-strong:   #94a3b8;
+  /* Borders — solid colors */
+  --border: #d9e4f0;
+  --border-strong: #b8c8d8;
 
-  /* Brand */
-  --brand:           #2563eb;
-  --brand-hover:     #1d4ed8;
-  --brand-subtle:    #eff6ff;
+  /* Brand — primary/secondary blue */
+  --brand: #0ea5e9;
+  --brand-hover: #006591;
+  --brand-subtle: #e0f2fe;
+
+  /* Tertiary — soft purple */
+  --tertiary: #7c3aed;
+  --tertiary-subtle: #ebd9fc;
+
+  /* Fonts */
+  --font-display: "Hanken Grotesk", sans-serif;
+  --font-sans: "Inter", sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
 }
 
-/* ─── Dark mode (.dark class on <html>) ─────────────────────────────────────── */
+/* ─── Neon Dark Mode (enabled via .dark class inside Dashboard) ────────────────── */
 .dark {
   color-scheme: dark;
 
-  --bg:              #0f172a;
-  --bg-subtle:       #1e293b;
-  --surface:         #1e293b;
-  --surface-raised:  #334155;
+  /* Backgrounds — Deep dark navy */
+  --bg-subtle: #0f1524;
+  --bg: #0d1220;
+  --surface: #090e1a;
 
-  --text:            #f1f5f9;
-  --text-muted:      #94a3b8;
-  --text-subtle:     #475569;
-  --text-inverse:    #0f172a;
+  /* Text */
+  --text: #e8f4fd;
+  --text-muted: #94b4c8;
+  --text-subtle: #5a7a92;
+  --text-inverse: #090e1a;
 
-  --border:          #334155;
-  --border-strong:   #475569;
+  /* Borders */
+  --border: #1c3048;
+  --border-strong: #2e4a60;
 
-  --brand:           #3b82f6;
-  --brand-hover:     #60a5fa;
-  --brand-subtle:    #1e3a8a;
-}
+  /* Brand — Neon cyan */
+  --brand: #02dce7;
+  --brand-hover: #08bdf8;
+  --brand-subtle: #082f49;
 
-/* ─── OS-level fallback (when no .light / .dark class is set) ───────────────── */
-@media (prefers-color-scheme: dark) {
-  :root:not(.light) {
-    color-scheme: dark;
-
-    --bg:              #0f172a;
-    --bg-subtle:       #1e293b;
-    --surface:         #1e293b;
-    --surface-raised:  #334155;
-
-    --text:            #f1f5f9;
-    --text-muted:      #94a3b8;
-    --text-subtle:     #475569;
-    --text-inverse:    #0f172a;
-
-    --border:          #334155;
-    --border-strong:   #475569;
-
-    --brand:           #3b82f6;
-    --brand-hover:     #60a5fa;
-    --brand-subtle:    #1e3a8a;
-  }
+  /* Tertiary — soft lavender */
+  --tertiary: #c8a0f0;
+  --tertiary-subtle: #2e1065;
 }
 
 /* ─── Tailwind design tokens ─────────────────────────────────────────────────── */
 @theme {
-  /* ── Static palette: Primary / Blue ── */
-  --color-primary-50:  #eff6ff;
-  --color-primary-100: #dbeafe;
-  --color-primary-200: #bfdbfe;
-  --color-primary-300: #93c5fd;
-  --color-primary-400: #60a5fa;
-  --color-primary-500: #3b82f6;
-  --color-primary-600: #2563eb;
-  --color-primary-700: #1d4ed8;
-  --color-primary-800: #1e40af;
-  --color-primary-900: #1e3a8a;
-  --color-primary-950: #172554;
+  /* ── Glacier Primary palette — Ice Blue ── */
+  --color-primary-50: #f0f9ff;
+  --color-primary-100: #e0f2fe;
+  --color-primary-200: #bae6fd;
+  --color-primary-300: #7dd3fc;
+  --color-primary-400: #38bdf8;
+  --color-primary-500: #0ea5e9;
+  --color-primary-600: #0284c7;
+  --color-primary-700: #0369a1;
+  --color-primary-800: #075985;
+  --color-primary-900: #0c4a6e;
+  --color-primary-950: #082f49;
 
-  /* ── Static palette: Neutral / Slate ── */
-  --color-neutral-50:  #f8fafc;
-  --color-neutral-100: #f1f5f9;
-  --color-neutral-200: #e2e8f0;
-  --color-neutral-300: #cbd5e1;
-  --color-neutral-400: #94a3b8;
-  --color-neutral-500: #64748b;
-  --color-neutral-600: #475569;
-  --color-neutral-700: #334155;
-  --color-neutral-800: #1e293b;
-  --color-neutral-900: #0f172a;
-  --color-neutral-950: #020617;
+  /* ── Glacier Tertiary palette — Soft Lavender ── */
+  --color-tertiary-300: #c8a0f0;
+  --color-tertiary-400: #b480e8;
+  --color-tertiary-500: #a060e0;
+
+  /* ── Glacier Neutral palette — Navy tones ── */
+  --color-neutral-50: #f0f4f8;
+  --color-neutral-100: #d9e4f0;
+  --color-neutral-200: #b8c8d8;
+  --color-neutral-300: #94b4c8;
+  --color-neutral-400: #6a8fa8;
+  --color-neutral-500: #4a6a80;
+  --color-neutral-600: #2e4a60;
+  --color-neutral-700: #1c3048;
+  --color-neutral-800: #0f1f30;
+  --color-neutral-900: #0a0e1a;
+  --color-neutral-950: #060810;
 
   /* ── Static palette: Status ── */
-  --color-success-50:  #f0fdf4;
+  --color-success-50: #f0fdf4;
   --color-success-500: #22c55e;
   --color-success-700: #15803d;
 
-  --color-warning-50:  #fffbeb;
+  --color-warning-50: #fffbeb;
   --color-warning-500: #f59e0b;
   --color-warning-700: #b45309;
 
-  --color-error-50:  #fef2f2;
+  --color-error-50: #fef2f2;
   --color-error-500: #ef4444;
   --color-error-700: #b91c1c;
 
-  --color-info-50:  #ecfeff;
+  --color-info-50: #ecfeff;
   --color-info-500: #06b6d4;
   --color-info-700: #0e7490;
 
   /* ── Semantic colors (adaptive — reference CSS vars above) ── */
-  --color-bg:             var(--bg);
-  --color-bg-subtle:      var(--bg-subtle);
-  --color-surface:        var(--surface);
-  --color-surface-raised: var(--surface-raised);
+  --color-bg: var(--bg);
+  --color-bg-subtle: var(--bg-subtle);
+  --color-surface: var(--surface);
 
-  --color-text:           var(--text);
-  --color-text-muted:     var(--text-muted);
-  --color-text-subtle:    var(--text-subtle);
-  --color-text-inverse:   var(--text-inverse);
+  --color-text: var(--text);
+  --color-text-muted: var(--text-muted);
+  --color-text-subtle: var(--text-subtle);
+  --color-text-inverse: var(--text-inverse);
 
-  --color-border:         var(--border);
-  --color-border-strong:  var(--border-strong);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
 
-  --color-brand:          var(--brand);
-  --color-brand-hover:    var(--brand-hover);
-  --color-brand-subtle:   var(--brand-subtle);
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-subtle: var(--brand-subtle);
 
-  /* ── Typography ── */
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --color-tertiary: var(--tertiary);
+  --color-tertiary-subtle: var(--tertiary-subtle);
+
+  /* ── Typography mappings ── */
+  --font-sans: var(--font-sans);
+  --font-display: var(--font-display);
+  --font-mono: var(--font-mono);
 
   /* ── Border radius ── */
   --radius-sm: 0.375rem;
@@ -147,6 +148,44 @@
   --radius-lg: 0.75rem;
   --radius-xl: 1rem;
   --radius-2xl: 1.5rem;
+}
+
+/* ─── Layout containers ─────────────────────────────────────────────────────── */
+.container-boxed {
+  max-width: 1440px;
+  margin-left: auto;
+  margin-right: auto;
+  border-left: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  background-color: var(--bg);
+}
+
+/* ─── CSS Grid Area Layouts ─────────────────────────────────────────────────── */
+.layout-vertical {
+  display: grid;
+  grid-template-rows: 64px 1fr;
+  grid-template-columns: auto 1fr;
+  grid-template-areas:
+    "header header"
+    "sidebar content";
+}
+
+.layout-mixed {
+  display: grid;
+  grid-template-rows: 64px 1fr;
+  grid-template-columns: auto 1fr;
+  grid-template-areas:
+    "sidebar header"
+    "sidebar content";
+}
+
+.layout-horizontal {
+  display: grid;
+  grid-template-rows: 64px 1fr;
+  grid-template-columns: 1fr;
+  grid-template-areas:
+    "header"
+    "content";
 }
 
 /* ─── Base styles ────────────────────────────────────────────────────────────── */
@@ -160,3 +199,61 @@
       color 0.2s ease;
   }
 }
+
+/* ─── Global Custom Scrollbar ─── */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-neutral-200) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: var(--color-neutral-200);
+  border-radius: 99px;
+}
+
+.dark * {
+  scrollbar-color: var(--color-neutral-600) transparent;
+}
+.dark *::-webkit-scrollbar-thumb {
+  background-color: var(--color-neutral-600);
+}
+
+.hide-scrollbar {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+.hide-scrollbar::-webkit-scrollbar {
+  display: none !important;
+}
+
+.scroll-hover {
+  scrollbar-color: transparent transparent;
+}
+.scroll-hover::-webkit-scrollbar-thumb {
+  background-color: transparent;
+  transition: background-color 0.2s ease;
+}
+.scroll-hover:hover {
+  scrollbar-color: var(--color-neutral-300) transparent;
+}
+.scroll-hover:hover::-webkit-scrollbar-thumb {
+  background-color: var(--color-neutral-300);
+}
+.dark .scroll-hover:hover {
+  scrollbar-color: var(--color-neutral-600) transparent;
+}
+.dark .scroll-hover:hover::-webkit-scrollbar-thumb {
+  background-color: var(--color-neutral-600);
+}
+
+/* --- Glacier Components -------------------------------------------------------- */
+

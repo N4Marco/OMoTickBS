@@ -74,9 +74,9 @@ export function Step5PreviewOnboarding({
         </div>
       )}
 
-      {/* 2. Grid thông tin song song 2 cột */}
-      <div className='grid grid-cols-1 lg:grid-cols-2 gap-6 items-start'>
-        {/* Cột trái: Thông tin Brand */}
+      {/* Layout dọc: Brand → Cinema (cuộn từ 1 → 2 → 3) */}
+      <div className='flex flex-col gap-6'>
+        {/* 1. Thông tin Brand */}
         <section className='space-y-4'>
           <h3 className='text-lg font-bold text-brand border-b border-border pb-2'>
             1. Thông tin Brand
@@ -142,13 +142,12 @@ export function Step5PreviewOnboarding({
           </div>
         </section>
 
-        {/* Cột phải: Thông tin rạp chính */}
+        {/* 2. Thông tin rạp chính */}
         <section className='space-y-4'>
           <h3 className='text-lg font-bold text-brand border-b border-border pb-2'>
             2. Thông tin rạp chính
           </h3>
 
-          {/* Box 1: Thông tin cơ bản rạp chính (Bố cục đồng bộ với Brand) */}
           <div className='bg-surface border border-border p-5 rounded-sm flex gap-6 shadow-xs'>
             <Avatar
               src={brandDetail.primaryCinema?.logoUrl}
@@ -213,72 +212,73 @@ export function Step5PreviewOnboarding({
             </div>
           </div>
         </section>
-      </div>
 
-      {/* 3. Địa điểm & Bản đồ rạp chính (Tách xuống box riêng ở dưới) */}
-      {brandDetail.primaryCinema && (
-        <section className='mt-6 space-y-4'>
-          <h3 className='text-lg font-bold text-brand border-b border-border pb-2'>
-            3. Địa điểm & Bản đồ định vị rạp chính
-          </h3>
-          <div className='bg-surface border border-border p-5 rounded-sm space-y-4 text-sm shadow-xs'>
-            <div className='grid grid-cols-1 md:grid-cols-2 gap-4'>
-              <div>
-                <p className='text-xs font-semibold text-text-subtle uppercase'>
-                  Địa chỉ rạp chính
-                </p>
-                <p className='font-bold text-text'>
-                  {brandDetail.primaryCinema.address}
-                </p>
-              </div>
-              <div>
-                <p className='text-xs font-semibold text-text-subtle uppercase'>
-                  Tỉnh / Thành phố
-                </p>
-                <p className='font-bold text-text'>
-                  {brandDetail.primaryCinema.provinceName}
-                </p>
-              </div>
-            </div>
-
-            {/* Bản đồ định vị rạp */}
-            {brandDetail.primaryCinema.lat && brandDetail.primaryCinema.lng && (
-              <div className='space-y-1.5'>
-                <p className='text-xs font-semibold text-text-subtle uppercase'>
-                  Vị trí rạp chiếu phim
-                </p>
-                <div className='h-60 w-full overflow-hidden rounded-sm border border-border shadow-xs'>
-                  <MapboxMap
-                    latitude={brandDetail.primaryCinema.lat}
-                    longitude={brandDetail.primaryCinema.lng}
-                    zoom={15}
-                    showSearch={false}
-                  >
-                    <Marker
-                      longitude={brandDetail.primaryCinema.lng}
-                      latitude={brandDetail.primaryCinema.lat}
-                      anchor='bottom'
-                    >
-                      <div className='relative flex items-center justify-center'>
-                        <div className='absolute h-8 w-8 animate-ping rounded-full bg-brand opacity-30'></div>
-                        <div className='relative rounded-full border-2 border-white bg-brand p-1.5 shadow-lg'>
-                          <MapPin
-                            size={16}
-                            fill='white'
-                            className='text-white'
-                          />
-                        </div>
-                      </div>
-                      {/* Pin tail */}
-                      <div className='mx-auto mt-0.5 h-0 w-0 border-l-[6px] border-r-[6px] border-t-8 border-l-transparent border-r-transparent border-t-brand'></div>
-                    </Marker>
-                  </MapboxMap>
+        {/* 3. Địa điểm & Bản đồ rạp chính */}
+        {brandDetail.primaryCinema && (
+          <section className='space-y-4'>
+            <h3 className='text-lg font-bold text-brand border-b border-border pb-2'>
+              3. Địa điểm & Bản đồ định vị rạp chính
+            </h3>
+            <div className='bg-surface border border-border p-5 rounded-sm space-y-4 text-sm shadow-xs'>
+              <div className='grid grid-cols-1 md:grid-cols-2 gap-4'>
+                <div>
+                  <p className='text-xs font-semibold text-text-subtle uppercase'>
+                    Địa chỉ rạp chính
+                  </p>
+                  <p className='font-bold text-text'>
+                    {brandDetail.primaryCinema.address}
+                  </p>
+                </div>
+                <div>
+                  <p className='text-xs font-semibold text-text-subtle uppercase'>
+                    Tỉnh / Thành phố
+                  </p>
+                  <p className='font-bold text-text'>
+                    {brandDetail.primaryCinema.provinceName}
+                  </p>
                 </div>
               </div>
-            )}
-          </div>
-        </section>
-      )}
+
+              {/* Bản đồ định vị rạp */}
+              {brandDetail.primaryCinema.lat &&
+                brandDetail.primaryCinema.lng && (
+                  <div className='space-y-1.5'>
+                    <p className='text-xs font-semibold text-text-subtle uppercase'>
+                      Vị trí rạp chiếu phim
+                    </p>
+                    <div className='h-60 w-full overflow-hidden rounded-sm border border-border shadow-xs'>
+                      <MapboxMap
+                        latitude={brandDetail.primaryCinema.lat}
+                        longitude={brandDetail.primaryCinema.lng}
+                        zoom={15}
+                        showSearch={false}
+                      >
+                        <Marker
+                          longitude={brandDetail.primaryCinema.lng}
+                          latitude={brandDetail.primaryCinema.lat}
+                          anchor='bottom'
+                        >
+                          <div className='relative flex items-center justify-center'>
+                            <div className='absolute h-8 w-8 animate-ping rounded-full bg-brand opacity-30'></div>
+                            <div className='relative rounded-full border-2 border-white bg-brand p-1.5 shadow-lg'>
+                              <MapPin
+                                size={16}
+                                fill='white'
+                                className='text-white'
+                              />
+                            </div>
+                          </div>
+                          {/* Pin tail */}
+                          <div className='mx-auto mt-0.5 h-0 w-0 border-l-[6px] border-r-[6px] border-t-8 border-l-transparent border-r-transparent border-t-brand'></div>
+                        </Marker>
+                      </MapboxMap>
+                    </div>
+                  </div>
+                )}
+            </div>
+          </section>
+        )}
+      </div>
 
       {/* 4. Checkbox Điều khoản (Nếu không phải ReadOnly) */}
       {!isReadOnly && (
@@ -334,9 +334,6 @@ export const DocumentSection = ({
   const [isOpen, setIsOpen] = useState(false)
 
   if (!medias || medias.length === 0) return null
-
-  const displayIssueDate = issueDate ? formatDate(issueDate) : ''
-  const displayExpiryDate = expiryDate ? formatDate(expiryDate) : ''
 
   return (
     <div className='mb-3 rounded-sm border border-border /50 overflow-hidden transition-all duration-200'>
@@ -398,10 +395,11 @@ export const DocumentSection = ({
             {legalRepresentativeName ?? ''}
           </p>
           <p>
-            <strong>Ngày cấp:</strong> {displayIssueDate}
+            <strong>Ngày cấp:</strong> {issueDate ? formatDate(issueDate) : ''}
           </p>
           <p>
-            <strong>Ngày hết hạn:</strong> {displayExpiryDate}
+            <strong>Ngày hết hạn:</strong>
+            {expiryDate ? formatDate(expiryDate) : ''}
           </p>
           <p className='md:col-span-2'>
             <strong>Ghi chú kiểm duyệt:</strong> {note ?? ''}

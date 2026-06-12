@@ -82,13 +82,13 @@ export default function DocumentUploader({
       </div>
 
       <div className='bg-surface border border-border p-4 space-y-4 rounded-sm shadow-sm'>
-        <div className='grid grid-cols-2 gap-3 sm:grid-cols-4'>
+        <div className='grid grid-cols-[repeat(auto-fill,minmax(100px,1fr))] gap-3'>
           {slots.map((slot, index) => {
             if ('type' in slot && slot.type === 'empty') {
               return (
                 <div
                   key={`empty-${index}`}
-                  className='flex h-24 w-full cursor-pointer flex-col items-center justify-center rounded-sm border-2 border-dashed border-border  transition-colors hover:border-brand hover:bg-surface'
+                  className='flex aspect-square w-full cursor-pointer flex-col items-center justify-center rounded-sm border-2 border-dashed border-border transition-colors hover:border-brand hover:bg-surface'
                   onClick={() => inputRef.current?.click()}
                 >
                   <UploadCloudIcon className='h-5 w-5 text-text-subtle mb-1' />

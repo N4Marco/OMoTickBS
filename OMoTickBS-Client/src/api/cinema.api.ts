@@ -11,7 +11,7 @@ import type {
   CinemaKybOwnerDetailResponse,
   CinemaDocKybUploadResponse,
   CinemaDocKybUpdateResponse,
-  CinemaReviewSummaryResponse,
+  CinemaKybOwnerSummaryDto,
   CinemaDocumentType,
   CinemaDocumentUploadRequest,
   CinemaDocumentUpdateRequest
@@ -97,6 +97,8 @@ export async function updateCinemaDraft(
     formData.append('lng', String(request.lng))
   if (request.sameAsBrand !== undefined && request.sameAsBrand !== null)
     formData.append('sameAsBrand', String(request.sameAsBrand))
+  if (request.removeLogo !== undefined && request.removeLogo !== null)
+    formData.append('removeLogo', String(request.removeLogo))
   if (request.logo) {
     formData.append('logo', request.logo)
   }
@@ -200,8 +202,8 @@ export async function submitCinema(
  */
 export async function getCinemasByBrand(
   brandId: string
-): Promise<CinemaReviewSummaryResponse[]> {
-  const res = await apiClient.get<ApiResponse<CinemaReviewSummaryResponse[]>>(
+): Promise<CinemaKybOwnerSummaryDto[]> {
+  const res = await apiClient.get<ApiResponse<CinemaKybOwnerSummaryDto[]>>(
     `/cinemas/kyb/${brandId}/cinemas`
   )
   return res.data.data!

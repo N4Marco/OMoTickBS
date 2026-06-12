@@ -119,13 +119,14 @@ export interface CinemaKybSubmitResponse {
 export interface CinemaKybOwnerSummaryDto {
   id: string
   name: string
-  address: string
+  logoUrl: string | null
+  isPrimary: boolean
   status: CinemaStatus
   verifyAt: string | null
   verifyBy: string | null
-  rejectionMessage: string | null
   submittedAt: string | null
-  updatedAt: string
+  createdAt: string
+  rejectionMessage: string | null
 }
 
 // ─── DTO lồng nhau dùng trong CinemaKybOwnerDetailResponse ──────────────────

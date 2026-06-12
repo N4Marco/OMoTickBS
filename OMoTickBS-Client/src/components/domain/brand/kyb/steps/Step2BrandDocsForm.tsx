@@ -87,11 +87,16 @@ export function Step2BrandDocsForm({
   // Hàm save 1 doctype
   const handleSave = async (field: FieldName, docType: BrandDocumentType) => {
     const item = getValues(field)
-    setSavingField(field)
-    const savedItem = await onSaveDocument(docType, item)
-    setSavingField(null)
-    if (savedItem) {
-      resetField(field, { defaultValue: savedItem })
+    if (!item) return
+    try {
+      setSavingField(field)
+      const savedItem = await onSaveDocument(docType, item)
+      setSavingField(null)
+      if (savedItem) {
+        resetField(field, { defaultValue: savedItem })
+      }
+    } catch {
+      setSavingField(null)
     }
   }
 

@@ -1,7 +1,5 @@
-import type {
-  CinemaDocumentType,
-  CinemaDocumentsFormValues
-} from '@/types/cinema.types'
+import type { CinemaDocumentType } from '@/types/cinema/cinema.dto'
+import type { CinemaDocumentsFormValues } from '@/types/cinema/cinema.form'
 
 export const CINEMA_DOCUMENT_TYPE_TO_FORM_KEY: Record<
   CinemaDocumentType,

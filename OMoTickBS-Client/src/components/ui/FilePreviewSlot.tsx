@@ -41,7 +41,7 @@ export default function FilePreviewSlot({
       className='relative flex flex-col group rounded-sm border border-border p-1 bg-surface cursor-pointer hover:border-brand transition-colors'
       onClick={() => onPreview(previewUrl || '', Boolean(isPdf))}
     >
-      <div className='relative w-full h-24 overflow-hidden rounded-sm'>
+      <div className='relative w-full aspect-square overflow-hidden rounded-sm'>
         {isPdf ? (
           <div className='flex h-full w-full items-center justify-center bg-error-500/10'>
             <FileIcon className='h-8 w-8 text-error-500' />

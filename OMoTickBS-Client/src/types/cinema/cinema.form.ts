@@ -1,9 +1,11 @@
 import type { DocumentUploadItem } from '@/types/brand/brand.form'
 
+export type { DocumentUploadItem }
+
 /**
- * Dữ liệu form cho quy trình onboarding Cinema — bước thông tin cơ bản.
+ * Thông tin cơ bản của rạp (không bao gồm các trường xử lý logo).
  */
-export interface CinemaBasicInfoValues {
+export interface CinemaBasicInfoCoreValues {
   name: string
   address: string
   provinceName: string
@@ -11,19 +13,17 @@ export interface CinemaBasicInfoValues {
   lng: number
   hotline: string
   description: string
-  sameAsBrand: boolean
-  removeLogo?: boolean
-  logoFile: File | null
   hasExistingLogo?: boolean
 }
 
 /**
- * Tập con của CinemaBasicInfoValues không bao gồm các trường logo.
+ * Dữ liệu form đầy đủ bước thông tin cơ bản của rạp, bao gồm thêm các trường xử lý logo.
  */
-export type CinemaBasicInfoCoreValues = Omit<
-  CinemaBasicInfoValues,
-  'sameAsBrand' | 'logoFile' | 'removeLogo'
->
+export interface CinemaBasicInfoValues extends CinemaBasicInfoCoreValues {
+  sameAsBrand: boolean
+  removeLogo?: boolean
+  logoFile: File | null
+}
 
 /**
  * Dữ liệu form cho phần tài liệu pháp lý Cinema.
@@ -34,14 +34,6 @@ export interface CinemaDocumentsFormValues {
   foodSafetyLicense: DocumentUploadItem
   premisesLeaseContract: DocumentUploadItem
   cinemaLocationLicense: DocumentUploadItem
-}
-
-/**
- * Dữ liệu form tổng hợp cho toàn bộ quy trình onboarding Cinema.
- */
-export interface CinemaOnboardingFormData {
-  basicInfo: CinemaBasicInfoCoreValues
-  documents: CinemaDocumentsFormValues
 }
 
 /**

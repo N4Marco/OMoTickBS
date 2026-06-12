@@ -8,6 +8,8 @@ import type {
   UserProfileResponse
 } from '@/types/user/user.dto'
 import { QUERY_KEYS } from '@/constants/query-keys.constants'
+import { useEffect } from 'react'
+import type { ApiError } from '@/lib/error-handler'
 
 export function useUserProfile() {
   const queryClient = useQueryClient()
@@ -17,11 +19,14 @@ export function useUserProfile() {
     data: profile,
     refetch,
     isLoading,
-    isError
-  } = useQuery({
+    error
+  } = useQuery<UserProfileResponse, ApiError>({
     queryKey: QUERY_KEYS.users.profile,
     queryFn: getProfile
   })
+  useEffect(() => {
+    if (error) handleError(error)
+  }, [error, handleError])
 
   const updateProfileMutation = useMutation({
     mutationFn: updateProfile,
@@ -41,7 +46,7 @@ export function useUserProfile() {
     onError: handleError
   })
 
-  const handleUpdateProfile = async (
+  const handleUpdateProfile = (
     values: UpdateProfileFormValues,
     dirtyFields: Partial<Record<keyof UpdateProfileFormValues, boolean>>
   ) => {
@@ -60,13 +65,12 @@ export function useUserProfile() {
       request.removeAvatar = values.removeAvatar
     }
 
-    return updateProfileMutation.mutateAsync(request)
+    return updateProfileMutation.mutate(request)
   }
 
   return {
     profile,
     isLoading,
-    isError,
     refetch,
     handleUpdateProfile,
     isUpdatingProfile: updateProfileMutation.isPending
